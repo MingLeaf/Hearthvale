@@ -1,0 +1,76 @@
+# ---------------------------------------------------------------------------
+# Hearthvale / Unity 2022.3
+# Commit Assets/, Packages/, ProjectSettings/ and all required .meta files.
+# Never ignore *.meta files.
+# ---------------------------------------------------------------------------
+
+# Unity-generated caches and local editor state
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+[Ee]xport/
+
+# Crash and diagnostic artifacts
+sysinfo.txt
+*.stackdump
+*.pidb
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.sln
+*.suo
+*.user
+*.userprefs
+*.unityproj
+*.csproj
+*.tmp
+*.bak
+
+# IDE-generated files
+.vs/
+.idea/
+.vscode/
+*.DotSettings.user
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Build and package outputs
+*.apk
+*.aab
+*.app
+*.ipa
+*.unitypackage
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+secrets/
+*.secret
+*.keystore
+*.jks
+
+# Runtime saves, databases and sidecar files
+# These are local state and must not enter version control.
+[Rr]untimeData/
+[Ss]aves/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+
+# OpenSpec local state
+openspec/.cache/
