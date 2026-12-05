@@ -1,9 +1,9 @@
 # Hearthvale 技术设计文档 V1.0
 
-- 文档状态：Phase 0 技术基线，待人工审核
+- 文档状态：Phase 1 工程基础已验收，后续系统按独立 Change 推进
 - 最后更新：2026-12-05
-- 技术基线：Windows + Unity 2022.3.62f3c1 LTS
-- 说明：本文定义整体设计原则和稳定边界；具体接口签名、数据表和算法在同功能 OpenSpec Change 中定稿，不在 Phase 0 写代码。
+- 技术基线：Windows + Unity 2022.3.62f3c1 LTS + URP 14.0.12 + Input System 1.14.2
+- 说明：本文定义整体设计原则和稳定边界；具体接口签名、数据表和算法在同功能 OpenSpec Change 中定稿，本文不承载具体 Change 的实现细节。
 
 ## 1. 技术目标
 
@@ -19,11 +19,14 @@
 ## 2. 当前工程事实
 
 - Unity Editor 版本文件记录为 `2022.3.62f3c1`，修订号 `1623fc0bbb97`。
-- 当前 Packages 是 Unity 默认依赖，包含 UGUI、TextMeshPro、Timeline、Visual Scripting 和开发功能包。
-- 当前尚未配置 URP、Input System、AI Navigation、Newtonsoft.Json 或 SQLite 依赖。
-- 当前 GraphicsSettings 未指定自定义渲染管线，Input System 仍处于旧输入处理模式。
-- 当前存在默认 `Assets/Scenes/SampleScene.unity`；Phase 0 不修改场景。
-- 以上缺口属于后续功能 Change 的依赖和配置任务，Phase 0 不安装插件、不修改 ProjectSettings 功能项。
+- Packages 已解析 URP `14.0.12` 和 Input System `1.14.2`，并保留 UGUI `1.0.0`、TextMeshPro `3.0.7`、Test Framework `1.1.33`。
+- AI Navigation、Newtonsoft.Json 和 SQLite 尚未安装，等待后续对应 Change。
+- Graphics 与全部 Quality Level 引用同一 URP Asset；使用单一 Forward Universal Renderer，无自定义 Renderer Feature。
+- Player Settings 使用 Input System only；当前没有旧输入 API 或后续玩法输入控制器。
+- Force Text 和 Visible Meta Files 已启用，新增场景、材质、渲染设置与测试资源的 `.meta` 完整。
+- `Assets/_Project/Scenes/Village.unity` 是 Build Settings 首个场景；`Assets/Scenes/SampleScene.unity` 保留但不加入 Build Settings。
+- Phase 1 工程基础 Change 已完成编译、EditMode、PlayMode、工程重开和人工灰盒视觉验收。
+- 后续 AI Navigation、具体输入映射、NPC、玩法系统和持久化由独立 Change 配置。
 
 ## 3. 设计原则
 
@@ -223,7 +226,7 @@
 - `MonoBehaviour` 作为输入、生命周期、场景对象和 UI 的适配器，不承载核心模拟规则。
 - Presentation 通过命令和查询接口调用游戏核心。
 - ScriptableObject 用于静态配置和编辑器资产，不保存可变权威运行时状态。
-- Input System、URP、AI Navigation、NavMesh、Animator、UGUI 和 TextMeshPro 在对应功能 Change 中逐项配置。
+- URP 与 Input System 已在 Phase 1 工程基础 Change 中配置；AI Navigation、NavMesh、具体输入映射、UGUI 和 TextMeshPro 的后续功能接入在对应 Change 中逐项完成。
 - 所有 Unity `.meta` 文件和 GUID 必须保留；资源移动通过 Unity Editor 或可验证流程完成。
 - 运行时禁止在后台线程访问 Unity 对象、UI 组件或不可线程安全的引擎 API。
 
@@ -232,7 +235,7 @@
 - 所有依赖必须兼容 Unity 2022.3。
 - `Packages/manifest.json` 和 `Packages/packages-lock.json` 纳入 Git。
 - 新增依赖前需要说明用途、版本、许可证、原生库、平台兼容性和回滚方案。
-- URP、Input System、AI Navigation、Newtonsoft.Json、SQLite 的具体版本暂不锁定，也不在 Phase 0 安装。
+- URP `14.0.12` 与 Input System `1.14.2` 已由 Phase 1 工程基础 Change 锁定并验证；AI Navigation、Newtonsoft.Json、SQLite 的具体版本仍待对应 Change 锁定。
 - Assembly Definition 按真实模块边界逐步引入，避免循环依赖和空程序集。
 - 禁止修改 `Assets/ThirdParty/` 中第三方源码；需要补丁时优先隔离适配层并记录原因。
 
@@ -285,8 +288,6 @@
 ## 15. 待决技术问题
 
 - SQLite 在 Unity Windows/编辑器环境的兼容实现与线程模型；
-- URP 初始包版本、渲染管线和项目升级步骤；
-- Input System 迁移及默认输入方案；
 - AI Navigation 版本、烘焙策略和导航数据存档方式；
 - LLM/Embedding Provider 的实际端点、模型、维度和上下文预算；
 - 强类型 EventBus 的最小实现边界；

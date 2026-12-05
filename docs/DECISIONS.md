@@ -1,6 +1,7 @@
 # Hearthvale 设计决策记录 V1.0
 
-- 文档状态：Phase 0 决策基线，待人工审核
+- 文档状态：Phase 1 工程基础已验收，后续系统按独立 Change 推进
+- 技术基线：Unity 2022.3.62f3c1 LTS + URP 14.0.12 + Input System 1.14.2
 - 最后更新：2026-12-05
 - 记录规则：重要架构决策必须先获得人工批准；本文只记录已明确或本轮用于消除计划歧义的决定。
 
@@ -107,7 +108,7 @@
 - 状态：已确定
 - 决策：URP、Input System、AI Navigation、Newtonsoft.Json、SQLite 等依赖的具体版本不在 Phase 0 盲目锁定或安装。
 - 原因：需要基于 Unity 2022.3 兼容性、许可证、原生库和实际功能需求验证。
-- 影响：当前工程仍是默认 Packages 与内置渲染/旧输入配置；后续 Change 必须记录依赖变更和回滚方案。
+- 影响：URP 与 Input System 的版本和工程基线已由 D-019 确定；AI Navigation、Newtonsoft.Json、SQLite 等依赖仍由后续对应 Change 验证并记录。
 
 ## D-016 纵向里程碑优先，完整存档仍属 Phase 7
 
@@ -130,16 +131,23 @@
 - 原因：保持认知隔离和 NPC 有限视角，防止调试功能改变模拟真实性。
 - 影响：查询接口需要区分开发者诊断访问与 NPC 上下文访问；UI 不得直接访问私有存储。
 
+## D-019 Phase 1 工程基础锁定 URP 与 Input System
+
+- 状态：已确定
+- 决策：渲染基线迁移到 Universal Render Pipeline `14.0.12`，使用单一 Forward Universal Renderer；输入基线切换到 Input System `1.14.2`，采用 Input System only。
+- 保留依赖：UGUI `1.0.0`、TextMeshPro `3.0.7` 和 Test Framework `1.1.33` 继续保留；AI Navigation、SQLite、Newtonsoft.Json 不在本阶段安装。
+- 工程配置：Graphics 与全部 Quality Level 引用同一 URP Asset；Village 是唯一 Build Settings 场景；Force Text、Visible Meta Files 和必要 `.meta` 保持有效。
+- 回滚：版本解析或兼容性失败时停止并报告，不自动替换版本；回滚时恢复本 Change 记录的 Packages、ProjectSettings 和渲染资产，再重新验证 Built-in/旧输入处理模式。
+- 原因：固定后续 Phase 1 功能的渲染与输入基线，避免依赖漂移和不一致配置。
+
 ## 待决问题
 
 以下问题尚未形成已决架构，需由后续 OpenSpec Change 经人工审核：
 
 1. SQLite 具体实现、线程模型、加密与完整性策略。
-2. URP 初始版本、管线资产和项目迁移步骤。
-3. Input System 的启用、迁移和默认输入映射。
-4. AI Navigation 包版本、NavMesh 烘焙与存档方式。
-5. DeepSeek/Ollama 端点、模型、Embedding 维度、Token 预算和重试策略。
-6. EventBus 的最小实现、事件作用域和取消订阅生命周期。
-7. Utility 评分、需求衰减、经济配方和委托模板的具体参数。
-8. 五名 NPC 的身份、性格、初始关系、日程和村庄布局。
-9. 性能测试硬件、地图规模和最终性能预算。
+2. AI Navigation 包版本、NavMesh 烘焙与存档方式。
+3. DeepSeek/Ollama 端点、模型、Embedding 维度、Token 预算和重试策略。
+4. EventBus 的最小实现、事件作用域和取消订阅生命周期。
+5. Utility 评分、需求衰减、经济配方和委托模板的具体参数。
+6. 五名 NPC 的身份、性格、初始关系、日程和村庄布局。
+7. 性能测试硬件、地图规模和最终性能预算。

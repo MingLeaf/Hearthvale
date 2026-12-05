@@ -74,3 +74,6 @@ secrets/
 
 # OpenSpec local state
 openspec/.cache/
+
+# Local third-party art downloads (not Unity assets)
+/download/
