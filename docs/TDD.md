@@ -1,6 +1,6 @@
 # Hearthvale 技术设计文档 V1.0
 
-- 文档状态：Phase 1 工程基础已验收，后续系统按独立 Change 推进
+- 文档状态：长期技术设计基线；当前实施进度与阶段顺序见 `docs/ROADMAP.md`
 - 最后更新：2026-12-05
 - 技术基线：Windows + Unity 2022.3.62f3c1 LTS + URP 14.0.12 + Input System 1.14.2
 - 说明：本文定义整体设计原则和稳定边界；具体接口签名、数据表和算法在同功能 OpenSpec Change 中定稿，本文不承载具体 Change 的实现细节。
@@ -25,7 +25,7 @@
 - Player Settings 使用 Input System only；当前没有旧输入 API 或后续玩法输入控制器。
 - Force Text 和 Visible Meta Files 已启用，新增场景、材质、渲染设置与测试资源的 `.meta` 完整。
 - `Assets/_Project/Scenes/Village.unity` 是 Build Settings 首个场景；`Assets/Scenes/SampleScene.unity` 保留但不加入 Build Settings。
-- Phase 1 工程基础 Change 已完成编译、EditMode、PlayMode、工程重开和人工灰盒视觉验收。
+- 工程基础验收已完成编译、EditMode、PlayMode、工程重开和人工灰盒视觉验收。
 - 后续 AI Navigation、具体输入映射、NPC、玩法系统和持久化由独立 Change 配置。
 
 ## 3. 设计原则
@@ -66,7 +66,7 @@
 - `UI`：HUD、对话、交易、委托、观察模式面板。
 - `Debugging`：决策、记忆、事件与错误可视化。
 
-模块和 Assembly Definition 随实际实现建立，不在 Phase 0 生成空程序集。
+模块和 Assembly Definition 随实际实现建立，不为未知需求预生成空程序集。
 
 ## 5. 权威世界与动作管线
 
@@ -133,7 +133,7 @@
 - Mock Provider 用于离线开发和测试；
 - 后续可增加完全本地 LLM/Embedding 实现。
 
-模型名称、端点、上下文窗口和响应格式不在 Phase 0 锁定，必须先完成兼容性验证和对应 Change。
+模型名称、端点、上下文窗口和响应格式必须由对应 Change 在兼容性验证后确定，不得提前猜测。
 
 ### 7.2 提示上下文
 
@@ -226,7 +226,7 @@
 - `MonoBehaviour` 作为输入、生命周期、场景对象和 UI 的适配器，不承载核心模拟规则。
 - Presentation 通过命令和查询接口调用游戏核心。
 - ScriptableObject 用于静态配置和编辑器资产，不保存可变权威运行时状态。
-- URP 与 Input System 已在 Phase 1 工程基础 Change 中配置；AI Navigation、NavMesh、具体输入映射、UGUI 和 TextMeshPro 的后续功能接入在对应 Change 中逐项完成。
+- URP 与 Input System 已由工程基础 Change 配置；AI Navigation、NavMesh、具体输入映射、UGUI 和 TextMeshPro 的后续功能接入在对应 Change 中逐项完成。
 - 所有 Unity `.meta` 文件和 GUID 必须保留；资源移动通过 Unity Editor 或可验证流程完成。
 - 运行时禁止在后台线程访问 Unity 对象、UI 组件或不可线程安全的引擎 API。
 

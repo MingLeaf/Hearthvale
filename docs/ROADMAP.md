@@ -1,7 +1,9 @@
-# Hearthvale 开发路线与里程碑 V1.0
+# Hearthvale 开发路线与里程碑 V1.1
 
-- 文档状态：Phase 0 计划基线，待人工审核
+- 文档状态：当前开发阶段、阶段顺序、完成状态、下一里程碑与阶段退出条件的唯一来源
 - 最后更新：2026-12-05
+- 已完成：`phase1-project-foundation`（2026-12-05）
+- 下一计划：`phase1-village-art-integration`（尚未创建或批准为 OpenSpec Change）
 - 目标：以可玩纵向闭环为主线推进，逐步扩展至完整 MVP。
 
 ## 1. 执行原则
@@ -11,6 +13,8 @@
 - 所有功能开发先创建 OpenSpec Change，获得人工批准后进入 Apply。
 - 阶段退出条件必须通过实际行为、测试或构建检查证明。
 - 未实际验证的内容不能因任务勾选或文档存在而视为完成。
+- 当前阶段和 Change 顺序只在本文件维护；长期规范文档可引用本文件，但不得复制临时阶段限制。
+- README 等概览文档只同步摘要，发生差异时以本文件为准。
 
 ## 2. OpenSpec 验收闸门
 
@@ -27,38 +31,51 @@
 
 ### Phase 0：工程初始化、文档、Git、OpenSpec
 
-**目标**
+**状态：已完成**
 
-- 建立 Unity 工程基线、Git 忽略规则、长期开发规范与核心文档。
-- 验证 OpenSpec CLI、项目根目录和 Codex 工作流。
-- 不编写业务代码、不修改场景、不安装 Unity 插件。
+- Unity 工程基线、Git 忽略规则、长期开发规范、核心文档和 OpenSpec 项目配置已建立。
+- OpenSpec CLI、项目根目录和 Codex 工作流已完成验证。
+- Phase 0 的临时业务限制不延续到后续阶段；当前进度和阶段顺序由本文件管理。
 
-**退出条件**
+### Phase 1：工程基础、正式美术与世界运行时
 
-- `AGENTS.md`、GDD、TDD、ROADMAP、DECISIONS、README 和 `.gitignore` 完成人工审核。
-- Unity 版本、Packages、ProjectSettings、Git、OpenSpec 状态已记录。
-- OpenSpec 项目上下文和规范约束可被 CLI 正确读取。
-- 文档间无未报告冲突。
-- 人工确认进入 Phase 1。
+本阶段按以下 Change 顺序推进。Change 名称只表示路线位置，不表示 Change 已创建、批准或进入 Apply。
 
-**当前状态**：本轮初始化产物已生成，待人工审核；尚未提交 Git。
+#### 1.1 `phase1-project-foundation`：已完成
 
-### Phase 1：灰盒场景、时间、玩家控制、双模式摄像机、基础事件
+- 完成日期：2026-12-05。
+- Git 提交：`33c4a41`（`feat: establish Unity project foundation and village greybox`）。
+- 归档位置：`openspec/changes/archive/2026-12-05-phase1-project-foundation/`。
+- 结果：Unity `2022.3.62f3c1` 工程可正常打开；URP `14.0.12`、Input System `1.14.2` 和保留依赖成功解析；Village 灰盒场景、URP 材质、灯光、临时斜俯视摄像机与自动测试完成；人工视觉和 Play Mode 验收结果为 PASS。
+- 正式规格：`unity-project-foundation` 与 `village-greybox` 已同步。
 
-**目标**
+#### 1.2 `phase1-village-art-integration`：下一阶段，尚未创建
 
-- 建立可运行的灰盒村庄场景。
-- 实现游戏时钟、昼夜阶段、暂停/恢复/加速。
-- 实现居民模式基础移动与观察模式摄像机。
-- 建立强类型 EventBus 和最小模块装配。
-- 建立最少量化调试输出，用于观察时间与事件。
+- 目标：在已验收灰盒基础上完成第三方美术资源导入、村庄场景替换和 URP 兼容性验证，为后续世界运行时提供稳定的正式场景基础。
+- 计划资源：
+  - Medieval Village Pack
+  - Ultimate Animated Character Pack
+  - Stylized Nature MegaKit
+  - Fantasy Props MegaKit
+- 顺序：必须先于 `world-runtime` 完成。
+- 当前边界：`download/` 中四套资源仅作为本地归档保留，已由 Git 忽略；在独立 Change 获得人工批准并进入 Apply 前，不得解压、导入、删除或修改这些资源。
+- 提案要求：正式边界、导入映射、碰撞与通行保留、材质/Shader 兼容、场景层级、性能验证、回滚方式、许可证信息和人工验收标准必须由该 Change 的 Proposal 提交人工审核，不得以路线描述替代规格。
+- 本文件不表示该 Change 已创建、已批准或已开始实施。
 
-**退出条件**
+#### 1.3 `world-runtime`：后续 Change，尚未创建
 
-- 可在 Unity Editor 和 Windows 构建中进入场景。
+- 依赖：在 `phase1-village-art-integration` 完成并通过人工验收后启动。
+- 目标：在正式场景基础上实现游戏时钟、昼夜阶段、暂停/恢复/加速、居民模式基础移动、观察模式摄像机、强类型 EventBus 和最小模块装配。
+- 原因：先稳定正式美术资源、场景引用和碰撞基础，再建设运行时行为，减少灰盒替换导致的返工。
+- 具体输入映射、摄像机行为、时间推进规则和事件契约由对应 OpenSpec Change 定义；本路线不提前实现后续功能。
+
+**Phase 1 退出条件**
+
+- 工程与正式村庄场景可在 Unity Editor 和 Windows 构建中正常进入。
 - 时间暂停、恢复和加速行为可观察，顺序可测试。
 - 居民/观察模式切换保持同一持续世界。
 - 事件不会造成不受控状态修改或主线程阻塞。
+- 场景、材质、碰撞及必要 `.meta` 在资源替换和工程重开后保持有效。
 
 ### Phase 2：NPC 需求、Utility AI、行为树、导航及基础自主行为
 
@@ -185,13 +202,17 @@ VS-1 从 Phase 1-4 抽取闭环所需能力，并包含 Phase 7 的最小持久�
 - 功能、测试和性能陈述与实际产物一致。
 - MVP 人工验收完成，相关 Change 已按规格归档。
 
-## 4. 近期建议
+## 4. 下一项工作
 
-建议首个 OpenSpec Change 为 **`foundation-vertical-slice-bootstrap`** 或等价的有限范围提案，内容只覆盖：
+下一项路线工作为 **`phase1-village-art-integration`**。截至本文件更新时，该项只是已规划的独立 Change，尚未创建 Proposal，也未获得 Apply 授权。
 
-- 首个灰盒场景与模块装配的最小骨架；
-- 时间、玩家、摄像机或 EventBus 中为 VS-1 所必需的部分；
-- 明确依赖导入顺序；
-- 定义 VS-1 的验收场景与后续拆分。
+后续单独授权进入 Proposal 时，应优先在提案中明确：
 
-该 Change 不应一次性纳入全部五名 NPC、完整经济和完整认知系统。具体边界需在 Proposal 中经人工确认。
+- 四套下载资源的实际内容、许可证和导入清单；
+- 第三方资源在 `Assets/ThirdParty/` 下的归属目录；
+- 灰盒区域到正式资产的映射与可回滚替换路径；
+- URP 材质/Shader、碰撞体、通行净距和出生点的保持方式；
+- 场景层级与后续运行时、NPC、寻路的接入边界；
+- 自动化测试、工程重开验证和人工视觉验收步骤。
+
+该 Change 不应提前实现玩家控制、双模式摄像机、游戏时钟、EventBus、NPC 或存档系统。具体范围必须由 Proposal 提交人工审核。

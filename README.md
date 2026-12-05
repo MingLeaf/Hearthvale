@@ -2,7 +2,7 @@
 
 一款面向 Windows PC 的 Unity 单机 AI 沙盒社会模拟游戏。玩家可以作为村庄居民参与生活，也可以切到观察模式查看 NPC 的需求、记忆、关系、计划和行为，并向世界投放事件。
 
-> 当前状态：**Phase 0 工程与文档初始化，待人工审核**。目前尚无可玩的游戏业务功能，场景、依赖和业务代码将在后续经批准的 OpenSpec Change 中逐步建立。
+> 当前状态：**`phase1-project-foundation` 已完成并通过人工验收**。工程已配置 URP `14.0.12` 与 Input System `1.14.2`，并提供可运行的 Village 灰盒场景；目前尚无可玩的玩家或 NPC 游戏流程。下一计划为 `phase1-village-art-integration`，其后为 `world-runtime`。当前进度以 [docs/ROADMAP.md](docs/ROADMAP.md) 为准。
 
 ## 项目目标
 
@@ -26,17 +26,19 @@
 - Windows
 - Unity `2022.3.62f3c1 LTS`
 - C#
+- Universal Render Pipeline `14.0.12`（单一 Forward Universal Renderer）
+- Input System `1.14.2`（Input System only）
 - UGUI `1.0.0`
 - TextMeshPro `3.0.7`
 - Unity Test Framework `1.1.33`（由 Development 功能包引入）
 - Git
 - OpenSpec CLI `2.3.0`
 
-当前 Packages 仍为 Unity 默认集合，尚未配置 URP、Input System、AI Navigation、Newtonsoft.Json 或 SQLite。
+`Assets/_Project/Scenes/Village.unity` 是当前 Build Settings 的首个场景。AI Navigation、Newtonsoft.Json 和 SQLite 尚未安装；`download/` 中的第三方美术归档已由 Git 忽略，尚未解压或导入。
 
 ### 计划采用
 
-- URP、Input System、AI Navigation、NavMesh、Animator
+- AI Navigation、NavMesh、Animator
 - 纯 C# 业务架构与 Assembly Definition
 - 自研 Utility AI、Behavior Tree、强类型 EventBus
 - UnityWebRequest、async/await、CancellationToken
@@ -62,7 +64,7 @@ NPC 决策采用 LLM + Utility AI + Behavior Tree 混合架构。LLM 只能提�
 - [AGENTS.md](AGENTS.md)：长期开发规范与不可协商规则。
 - [docs/GDD.md](docs/GDD.md)：游戏策划案 V1.0。
 - [docs/TDD.md](docs/TDD.md)：技术设计文档 V1.0。
-- [docs/ROADMAP.md](docs/ROADMAP.md)：阶段路线、首个纵向里程碑与验收条件。
+- [docs/ROADMAP.md](docs/ROADMAP.md)：当前开发进度、阶段顺序、首个纵向里程碑与验收条件的唯一来源。
 - [docs/DECISIONS.md](docs/DECISIONS.md)：已确定设计决策、原因与待决问题。
 - [openspec/config.yaml](openspec/config.yaml)：OpenSpec 项目上下文与规范约束。
 
@@ -104,7 +106,7 @@ Hearthvale/
 1. 使用 Unity Hub 安装或选择 Unity `2022.3.62f3c1`。
 2. 用该版本打开仓库根目录。
 3. 首次打开会重新生成 `Library/` 等本地缓存，这些目录不会进入 Git。
-4. 当前阶段只用于审阅工程和文档，不包含可玩的游戏流程。
+4. 当前可打开 Village 灰盒场景进行检查，但尚不包含玩家控制、NPC 或可玩的游戏流程。
 
 ## 安全与版本控制
 
@@ -115,8 +117,8 @@ Hearthvale/
 
 ## 当前已知缺口
 
-- 尚未配置 URP 和渲染管线资产。
-- 尚未安装 Input System、AI Navigation、Newtonsoft.Json、SQLite。
-- 尚无游戏业务代码、玩法场景或可运行构建。
-- OpenSpec 正式 Specs 和 Change 尚未创建。
-- 本轮文档与工程初始化等待人工审核。
+- Village 仍为灰盒场景，四套第三方美术资源尚未导入或替换。
+- 尚无玩家移动、双模式摄像机、游戏时钟、EventBus、NPC 或可运行的玩法闭环。
+- 尚未安装 AI Navigation、Newtonsoft.Json 或 SQLite。
+- 尚无 Windows 可运行构建。
+- `phase1-village-art-integration` 尚未创建或批准为 OpenSpec Change。

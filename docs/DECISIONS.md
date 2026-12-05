@@ -1,6 +1,6 @@
 # Hearthvale 设计决策记录 V1.0
 
-- 文档状态：Phase 1 工程基础已验收，后续系统按独立 Change 推进
+- 文档状态：长期设计决策记录；当前实施进度与阶段顺序见 `docs/ROADMAP.md`
 - 技术基线：Unity 2022.3.62f3c1 LTS + URP 14.0.12 + Input System 1.14.2
 - 最后更新：2026-12-05
 - 记录规则：重要架构决策必须先获得人工批准；本文只记录已明确或本轮用于消除计划歧义的决定。
@@ -139,6 +139,15 @@
 - 工程配置：Graphics 与全部 Quality Level 引用同一 URP Asset；Village 是唯一 Build Settings 场景；Force Text、Visible Meta Files 和必要 `.meta` 保持有效。
 - 回滚：版本解析或兼容性失败时停止并报告，不自动替换版本；回滚时恢复本 Change 记录的 Packages、ProjectSettings 和渲染资产，再重新验证 Built-in/旧输入处理模式。
 - 原因：固定后续 Phase 1 功能的渲染与输入基线，避免依赖漂移和不一致配置。
+
+## D-020 治理文档与阶段进度分离，并调整 Phase 1 Change 顺序
+
+- 状态：已确定
+- 决策：当前开发阶段、阶段顺序、完成状态和下一里程碑统一由 `docs/ROADMAP.md` 管理；长期规范、GDD、TDD 与决策记录只保存长期约束、需求和已决事项，不固化临时阶段限制。
+- 顺序：`phase1-project-foundation` 已完成，下一阶段为 `phase1-village-art-integration`，完成后再进入 `world-runtime`。
+- 原因：先在已验收灰盒基础上完成正式美术导入、场景替换和资源管线验证，再建设世界运行时，可减少灰盒资产替换造成的返工，并尽早暴露第三方资源、材质、碰撞和工程重开问题。
+- 影响：阶段切换时更新 ROADMAP 及必要的概览摘要，不要求在 `AGENTS.md` 或 OpenSpec 项目配置中写入当前阶段限制；任何功能仍须通过独立、经人工批准的 OpenSpec Change 实施。
+- 资源边界：`download/` 继续由 Git 忽略；四套第三方美术资源在 `phase1-village-art-integration` 获得人工批准并进入 Apply 前不得解压、导入、删除或修改。
 
 ## 待决问题
 
