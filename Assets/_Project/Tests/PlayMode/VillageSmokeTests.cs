@@ -10,6 +10,7 @@ namespace Hearthvale.Tests.PlayMode
     public sealed class VillageSmokeTests
     {
         private const string VillageScenePath = "Assets/_Project/Scenes/Village.unity";
+        private const string UrpLitShader = "Universal Render Pipeline/Lit";
 
         [UnityTest]
         public IEnumerator VillageLoadsRendersAndUnloadsCleanly()
@@ -62,12 +63,40 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(renderers, Is.Not.Empty);
             foreach (var renderer in renderers)
             {
-                Assert.That(renderer.sharedMaterial, Is.Not.Null, $"{renderer.name} has no shared material.");
-                Assert.That(renderer.sharedMaterial.shader, Is.Not.Null, $"{renderer.name} has no shader.");
-                Assert.That(
-                    renderer.sharedMaterial.shader.name.StartsWith("Universal Render Pipeline/"),
-                    Is.True,
-                    $"{renderer.name} uses unsupported shader {renderer.sharedMaterial.shader.name}.");
+                var rendererPath = GetPath(renderer.transform);
+                var materials = renderer.sharedMaterials;
+                Assert.That(materials, Is.Not.Empty, $"{rendererPath} has no material slots.");
+                for (var slot = 0; slot < materials.Length; slot++)
+                {
+                    var material = materials[slot];
+                    Assert.That(material, Is.Not.Null, $"{rendererPath} has a null material at slot {slot}.");
+                    Assert.That(material.shader, Is.Not.Null, $"{rendererPath} slot {slot} has no shader.");
+                    Assert.That(
+                        material.shader.name,
+                        Is.EqualTo(UrpLitShader),
+                        $"{rendererPath} slot {slot} uses unsupported shader {material.shader.name}.");
+                    Assert.That(
+                        material.HasProperty("_BaseMap"),
+                        Is.True,
+                        $"{rendererPath} slot {slot} material lacks _BaseMap.");
+                    foreach (var propertyName in material.GetTexturePropertyNames())
+                    {
+                        var texture = material.GetTexture(propertyName);
+                        if (texture == null)
+                        {
+                            continue;
+                        }
+
+                        Assert.That(
+                            texture.width,
+                            Is.GreaterThan(0),
+                            $"{rendererPath} slot {slot} texture {propertyName} has invalid width.");
+                        Assert.That(
+                            texture.height,
+                            Is.GreaterThan(0),
+                            $"{rendererPath} slot {slot} texture {propertyName} has invalid height.");
+                    }
+                }
             }
 
             var spawn = FindTransform(roots[0].transform, "Village/Markers/PlayerSpawn");
@@ -116,6 +145,17 @@ namespace Hearthvale.Tests.PlayMode
             }
 
             return current;
+        }
+
+        private static string GetPath(Transform transform)
+        {
+            var segments = new System.Collections.Generic.Stack<string>();
+            for (var current = transform; current != null; current = current.parent)
+            {
+                segments.Push(current.name);
+            }
+
+            return string.Join("/", segments.ToArray());
         }
     }
 }

@@ -1,9 +1,10 @@
 # Hearthvale 开发路线与里程碑 V1.1
 
 - 文档状态：当前开发阶段、阶段顺序、完成状态、下一里程碑与阶段退出条件的唯一来源
-- 最后更新：2026-12-05
-- 已完成：`phase1-project-foundation`（2026-12-05）
-- 下一计划：`phase1-village-art-integration`（尚未创建或批准为 OpenSpec Change）
+- 最后更新：2026-12-06
+- 已完成：`phase1-project-foundation`（2026-12-05）、`phase1-village-art-integration`（2026-12-06）
+- 当前 Change：无
+- 下一计划：`phase1-world-runtime`（尚未创建）
 - 目标：以可玩纵向闭环为主线推进，逐步扩展至完整 MVP。
 
 ## 1. 执行原则
@@ -49,20 +50,24 @@
 - 结果：Unity `2022.3.62f3c1` 工程可正常打开；URP `14.0.12`、Input System `1.14.2` 和保留依赖成功解析；Village 灰盒场景、URP 材质、灯光、临时斜俯视摄像机与自动测试完成；人工视觉和 Play Mode 验收结果为 PASS。
 - 正式规格：`unity-project-foundation` 与 `village-greybox` 已同步。
 
-#### 1.2 `phase1-village-art-integration`：下一阶段，尚未创建
+#### 1.2 `phase1-village-art-integration`：已完成
 
 - 目标：在已验收灰盒基础上完成第三方美术资源导入、村庄场景替换和 URP 兼容性验证，为后续世界运行时提供稳定的正式场景基础。
-- 计划资源：
+- 资源范围：
   - Medieval Village Pack
-  - Ultimate Animated Character Pack
   - Stylized Nature MegaKit
   - Fantasy Props MegaKit
-- 顺序：必须先于 `world-runtime` 完成。
-- 当前边界：`download/` 中四套资源仅作为本地归档保留，已由 Git 忽略；在独立 Change 获得人工批准并进入 Apply 前，不得解压、导入、删除或修改这些资源。
-- 提案要求：正式边界、导入映射、碰撞与通行保留、材质/Shader 兼容、场景层级、性能验证、回滚方式、许可证信息和人工验收标准必须由该 Change 的 Proposal 提交人工审核，不得以路线描述替代规格。
-- 本文件不表示该 Change 已创建、已批准或已开始实施。
+  - Ultimate Animated Character Pack（仅调查和角色选型，本轮未导入）
+- 实施结果：选择性导入 57 个 FBX、13 张纹理和 3 份 License；Village 已替换为统一 Low Poly 正式场景，保留 80 × 80 米地图、既有区域、PlayerSpawn、场景 GUID 和 Build Settings。
+- 安全边界：地面外缘已设置四段不可见的非 Trigger BoxCollider，闭合且不侵入道路、出生点、入口或空间锚点净空；不代表已进行 NavMesh 或运行时寻路验证。
+- 自动化结果：Unity 编译通过；EditMode 44 / 44、PlayMode 1 / 1 通过；Build 二次执行无重复对象且场景 SHA-256 稳定；静态 Validator 无错误。
+- 人工结果：七张实际 Unity 场景截图已于 2026-12-06 通过人工视觉验收。
+- 归档位置：`openspec/changes/archive/2026-12-06-phase1-village-art-integration/`。
+- 顺序：必须先于 `phase1-world-runtime` 完成。
+- 当前边界：`download/` 中四套原始归档继续保持 Git ignored 且未被修改；未启用 Git LFS，未导入 Character Pack，未提前实现玩家、NPC、NavMesh 或其他后续玩法系统。
+- 场景状态：正式美术已冻结；FPS、Draw Call、GPU Frame Time 未测量，NavMesh 与玩家运行时碰撞尚未验证。
 
-#### 1.3 `world-runtime`：后续 Change，尚未创建
+#### 1.3 `phase1-world-runtime`：后续 Change，尚未创建
 
 - 依赖：在 `phase1-village-art-integration` 完成并通过人工验收后启动。
 - 目标：在正式场景基础上实现游戏时钟、昼夜阶段、暂停/恢复/加速、居民模式基础移动、观察模式摄像机、强类型 EventBus 和最小模块装配。
@@ -204,15 +209,6 @@ VS-1 从 Phase 1-4 抽取闭环所需能力，并包含 Phase 7 的最小持久�
 
 ## 4. 下一项工作
 
-下一项路线工作为 **`phase1-village-art-integration`**。截至本文件更新时，该项只是已规划的独立 Change，尚未创建 Proposal，也未获得 Apply 授权。
+**`phase1-village-art-integration`** 已完成人工视觉验收、OpenSpec Archive 与本地 Git 提交。正式场景美术已冻结；当前未测量 FPS、Draw Call 或 GPU Frame Time，也未验证 NavMesh 或玩家运行时碰撞。
 
-后续单独授权进入 Proposal 时，应优先在提案中明确：
-
-- 四套下载资源的实际内容、许可证和导入清单；
-- 第三方资源在 `Assets/ThirdParty/` 下的归属目录；
-- 灰盒区域到正式资产的映射与可回滚替换路径；
-- URP 材质/Shader、碰撞体、通行净距和出生点的保持方式；
-- 场景层级与后续运行时、NPC、寻路的接入边界；
-- 自动化测试、工程重开验证和人工视觉验收步骤。
-
-该 Change 不应提前实现玩家控制、双模式摄像机、游戏时钟、EventBus、NPC 或存档系统。具体范围必须由 Proposal 提交人工审核。
+下一项路线工作为 **`phase1-world-runtime`**。该 Change 尚未创建，须单独编写 OpenSpec Proposal 并获得人工批准，不得提前实现玩家控制、双模式摄像机、游戏时钟、EventBus、NPC、NavMesh 或存档系统。

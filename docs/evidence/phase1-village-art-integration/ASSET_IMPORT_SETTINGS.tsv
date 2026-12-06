@@ -1,0 +1,73 @@
+asset	use_file_scale	global_scale	import_animation	animation_type	readable	add_colliders	blend_shapes	cameras	lights	visibility	preserve_hierarchy	material_import_mode	mesh_compression	normals	tangents	secondary_uv
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/Anvil.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/Anvil_Log.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/Axe_Bronze.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/Banner_1.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/Bottle_1.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/Bucket_Metal.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/Chair_1.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/FarmCrate_Apple.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/FarmCrate_Carrot.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/FarmCrate_Empty.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/Lantern_Wall.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/Mug.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/Pickaxe_Bronze.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/Pot_1.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/Stool.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/Table_Large.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/WeaponStand.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/Whetstone.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Models/Workbench.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Buildings/Blacksmith.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Buildings/House_1.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Buildings/House_2.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Buildings/House_3.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Buildings/House_4.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Buildings/Inn.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Buildings/Stable.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Props/Bag_Open.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Props/Bags.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Props/Barrel.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Props/Bench_1.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Props/Bench_2.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Props/Bonfire_Lit.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Props/Cart.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Props/Cauldron.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Props/Crate.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Props/Fence.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Props/Hay.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Props/MarketStand_1.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Props/MarketStand_2.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Props/Package_1.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/MedievalVillagePack/Models/Props/Well.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Models/Bush_Common.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Models/Bush_Common_Flowers.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Models/CommonTree_1.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Models/CommonTree_2.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Models/CommonTree_3.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Models/Fern_1.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Models/Flower_3_Group.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Models/Flower_4_Group.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Models/Grass_Common_Tall.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Models/Grass_Wispy_Tall.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Models/Pebble_Round_1.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Models/Pine_1.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Models/Pine_2.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Models/Pine_3.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Models/Rock_Medium_1.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Models/Rock_Medium_2.fbx	True	1.000	False	None	False	False	False	False	False	False	True	ImportViaMaterialDescription	Off	Import	CalculateMikk	False
+
+asset	texture_type	srgb	mipmaps	wrap	filter	alpha_source	alpha_is_transparency	compression	normal_space
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Textures/T_Trim_Cloth_BaseColor.png	Default	True	True	Repeat	Bilinear	FromInput	False	Compressed	n/a
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Textures/T_Trim_Furniture_BaseColor.png	Default	True	True	Repeat	Bilinear	FromInput	False	Compressed	n/a
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Textures/T_Trim_Metal_BaseColor.png	Default	True	True	Repeat	Bilinear	FromInput	False	Compressed	n/a
+Assets/ThirdParty/Quaternius/FantasyPropsMegaKit/Textures/T_Trim_Props_BaseColor.png	Default	True	True	Repeat	Bilinear	FromInput	False	Compressed	n/a
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Textures/Bark_NormalTree.png	Default	True	True	Repeat	Bilinear	FromInput	False	Compressed	n/a
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Textures/Bark_NormalTree_Normal.png	NormalMap	False	True	Repeat	Bilinear	FromInput	False	Compressed	True
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Textures/Flowers.png	Default	True	True	Repeat	Bilinear	FromInput	True	Compressed	n/a
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Textures/Grass.png	Default	True	True	Repeat	Bilinear	FromInput	False	Compressed	n/a
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Textures/Leaf_Pine_C.png	Default	True	True	Repeat	Bilinear	FromInput	True	Compressed	n/a
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Textures/Leaves.png	Default	True	True	Repeat	Bilinear	FromInput	True	Compressed	n/a
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Textures/Leaves_NormalTree_C.png	Default	True	True	Repeat	Bilinear	FromInput	True	Compressed	n/a
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Textures/PathRocks_Diffuse.png	Default	True	True	Repeat	Bilinear	FromInput	False	Compressed	n/a
+Assets/ThirdParty/Quaternius/StylizedNatureMegaKit/Textures/Rocks_Diffuse.png	Default	True	True	Repeat	Bilinear	FromInput	False	Compressed	n/a

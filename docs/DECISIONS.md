@@ -2,7 +2,7 @@
 
 - 文档状态：长期设计决策记录；当前实施进度与阶段顺序见 `docs/ROADMAP.md`
 - 技术基线：Unity 2022.3.62f3c1 LTS + URP 14.0.12 + Input System 1.14.2
-- 最后更新：2026-12-05
+- 最后更新：2026-12-06
 - 记录规则：重要架构决策必须先获得人工批准；本文只记录已明确或本轮用于消除计划歧义的决定。
 
 ## D-001 使用 Unity 2022.3 Windows 单机技术基线
@@ -144,10 +144,23 @@
 
 - 状态：已确定
 - 决策：当前开发阶段、阶段顺序、完成状态和下一里程碑统一由 `docs/ROADMAP.md` 管理；长期规范、GDD、TDD 与决策记录只保存长期约束、需求和已决事项，不固化临时阶段限制。
-- 顺序：`phase1-project-foundation` 已完成，下一阶段为 `phase1-village-art-integration`，完成后再进入 `world-runtime`。
+- 顺序：`phase1-project-foundation` 与 `phase1-village-art-integration` 已完成，下一阶段为 `phase1-world-runtime`。
 - 原因：先在已验收灰盒基础上完成正式美术导入、场景替换和资源管线验证，再建设世界运行时，可减少灰盒资产替换造成的返工，并尽早暴露第三方资源、材质、碰撞和工程重开问题。
 - 影响：阶段切换时更新 ROADMAP 及必要的概览摘要，不要求在 `AGENTS.md` 或 OpenSpec 项目配置中写入当前阶段限制；任何功能仍须通过独立、经人工批准的 OpenSpec Change 实施。
 - 资源边界：`download/` 继续由 Git 忽略；四套第三方美术资源在 `phase1-village-art-integration` 获得人工批准并进入 Apply 前不得解压、导入、删除或修改。
+
+## D-021 Village 正式美术集成与静态安全边界
+
+- 状态：已确定；人工视觉验收 `PASS`，场景美术冻结。
+- 资源策略：从 Quaternius CC0 资源中选择性导入 57 个 FBX、13 张 PNG 和 3 份许可证；`Assets/ThirdParty/` 只保留场景实际使用或已审计的白名单资源，原始 `download/` ZIP 保持 Git ignored 且未修改。
+- 角色策略：Ultimate Animated Character Pack 本轮只调查，不正式导入；玩家与 NPC 角色、动画及动画状态机由后续 Change 处理。
+- Prefab 契约：建筑与主要交互场所统一采用根对象下的 `Visual`、`Collision`、`Anchors` 分离结构。Renderer 位于 `Visual`，基础 Collider 位于 `Collision`，17 个入口/工作/交互锚点为普通 `Transform`，不承载运行时注册或交互逻辑。
+- 空间约束：保留 80 × 80 米地图、既有区域布局、PlayerSpawn、Village 场景 GUID 与 Build Settings；主路净宽至少 4 米、支路至少 3 米、建筑与大型障碍至少 2 米净距。道路和净距按实际 Collider 验证，Visual Bounds 仅用于悬浮、穿插和视觉遮挡检查。
+- 安全边界：`Village/Environment/SafetyBoundary` 由四段启用的非 Trigger `BoxCollider` 闭合组成，内表面对齐 80 × 80 米 Ground Collider 外缘，四角重叠；无 Renderer、Rigidbody、MonoBehaviour 或材质，不启用 `NavigationStatic`，不侵入道路、PlayerSpawn、入口或锚点净空。
+- 构建策略：使用有限范围的 Unity Editor 工具完成导入设置、材质适配、Prefab 构建、场景摆放和验证；连续执行必须复用既有工具所有权对象，不覆盖手工修改或删除未知对象，不手工拼接 Unity YAML。
+- 版本控制：未启用 Git LFS；当前最大导入文件为 4,384,496 字节，未达到单文件 100 MiB 阻断阈值。Character Pack 未纳入 Git。
+- 冻结范围：本轮接受当前地图边缘、地面表现和全局镜头下建筑尺度等非阻断限制，不再进行非必要美术优化。
+- 未验证边界：FPS、Draw Call、GPU Frame Time 未测量；NavMesh 烘焙、寻路和玩家 CharacterController 运行时碰撞未验证。
 
 ## 待决问题
 

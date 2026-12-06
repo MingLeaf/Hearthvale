@@ -2,7 +2,7 @@
 
 一款面向 Windows PC 的 Unity 单机 AI 沙盒社会模拟游戏。玩家可以作为村庄居民参与生活，也可以切到观察模式查看 NPC 的需求、记忆、关系、计划和行为，并向世界投放事件。
 
-> 当前状态：**`phase1-project-foundation` 已完成并通过人工验收**。工程已配置 URP `14.0.12` 与 Input System `1.14.2`，并提供可运行的 Village 灰盒场景；目前尚无可玩的玩家或 NPC 游戏流程。下一计划为 `phase1-village-art-integration`，其后为 `world-runtime`。当前进度以 [docs/ROADMAP.md](docs/ROADMAP.md) 为准。
+> 当前状态：**`phase1-village-art-integration` 已完成实施、人工视觉验收归档与本地提交，场景美术已冻结**。工程已配置 URP `14.0.12` 与 Input System `1.14.2`，Village 已替换为统一 Low Poly 的正式中世纪村庄基础场景，并在地图外缘设置不可见安全 Collider；目前尚无可玩的玩家或 NPC 游戏流程。下一项路线工作为 `phase1-world-runtime`，尚未创建 Change，当前进度以 [docs/ROADMAP.md](docs/ROADMAP.md) 为准。
 
 ## 项目目标
 
@@ -34,7 +34,9 @@
 - Git
 - OpenSpec CLI `2.3.0`
 
-`Assets/_Project/Scenes/Village.unity` 是当前 Build Settings 的首个场景。AI Navigation、Newtonsoft.Json 和 SQLite 尚未安装；`download/` 中的第三方美术归档已由 Git 忽略，尚未解压或导入。
+`Assets/_Project/Scenes/Village.unity` 是当前 Build Settings 的首个场景。该 Change 已从 `download/` 选择性导入 Quaternius CC0 资源中的 57 个 FBX、13 张纹理和 3 份 License；原始 ZIP 仍由 Git 忽略且未被修改，Ultimate Animated Character Pack 仅调查、未导入。AI Navigation、Newtonsoft.Json 和 SQLite 尚未安装。
+
+正式场景当前实测包含 1,669 个 Transform、292 个 Renderer、31 个不同材质、12 张不同纹理和 54 个不同 Mesh；静态场景字段口径下为 116,419 个独立三角面、681,432 个实例化三角面。Draw Call、FPS 与 GPU Frame Time 尚未测量。
 
 ### 计划采用
 
@@ -106,7 +108,7 @@ Hearthvale/
 1. 使用 Unity Hub 安装或选择 Unity `2022.3.62f3c1`。
 2. 用该版本打开仓库根目录。
 3. 首次打开会重新生成 `Library/` 等本地缓存，这些目录不会进入 Git。
-4. 当前可打开 Village 灰盒场景进行检查，但尚不包含玩家控制、NPC 或可玩的游戏流程。
+4. 当前可打开 Village 正式 Low Poly 场景进行检查；场景尚不包含玩家控制、NPC 或可玩的游戏流程。
 
 ## 安全与版本控制
 
@@ -117,8 +119,8 @@ Hearthvale/
 
 ## 当前已知缺口
 
-- Village 仍为灰盒场景，四套第三方美术资源尚未导入或替换。
+- Village 已完成正式 Low Poly 美术替换、17 个空间锚点、基础 Collider 和四段不可见地图安全边界；场景美术已冻结，Character Pack 仍仅完成调查。
 - 尚无玩家移动、双模式摄像机、游戏时钟、EventBus、NPC 或可运行的玩法闭环。
 - 尚未安装 AI Navigation、Newtonsoft.Json 或 SQLite。
 - 尚无 Windows 可运行构建。
-- `phase1-village-art-integration` 尚未创建或批准为 OpenSpec Change。
+- NavMesh、玩家 CharacterController 碰撞和运行时通行尚未验证；FPS、Draw Call 与 GPU Frame Time 尚未测量。

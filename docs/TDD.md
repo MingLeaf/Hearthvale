@@ -1,7 +1,7 @@
 # Hearthvale 技术设计文档 V1.0
 
 - 文档状态：长期技术设计基线；当前实施进度与阶段顺序见 `docs/ROADMAP.md`
-- 最后更新：2026-12-05
+- 最后更新：2026-12-06
 - 技术基线：Windows + Unity 2022.3.62f3c1 LTS + URP 14.0.12 + Input System 1.14.2
 - 说明：本文定义整体设计原则和稳定边界；具体接口签名、数据表和算法在同功能 OpenSpec Change 中定稿，本文不承载具体 Change 的实现细节。
 
@@ -23,9 +23,14 @@
 - AI Navigation、Newtonsoft.Json 和 SQLite 尚未安装，等待后续对应 Change。
 - Graphics 与全部 Quality Level 引用同一 URP Asset；使用单一 Forward Universal Renderer，无自定义 Renderer Feature。
 - Player Settings 使用 Input System only；当前没有旧输入 API 或后续玩法输入控制器。
-- Force Text 和 Visible Meta Files 已启用，新增场景、材质、渲染设置与测试资源的 `.meta` 完整。
+- Force Text 和 Visible Meta Files 已启用；第三方模型、纹理、自研 Prefab、材质、渲染设置与测试资源的 `.meta` 审计完整。
 - `Assets/_Project/Scenes/Village.unity` 是 Build Settings 首个场景；`Assets/Scenes/SampleScene.unity` 保留但不加入 Build Settings。
-- 工程基础验收已完成编译、EditMode、PlayMode、工程重开和人工灰盒视觉验收。
+- Village 保留 GUID `48d50c9e36743b5478872439d8aacf31`、80 × 80 米地图、既有功能区域和 PlayerSpawn，并已完成人工视觉验收 `PASS`；正式场景美术已冻结。
+- 第三方资源采用选择性导入：Quaternius CC0 资源中的 57 个 FBX、13 张 PNG 和 3 份许可证；原始 ZIP 保持 Git ignored，Character Pack 未导入，未启用 Git LFS。
+- 建筑及主要交互 Prefab 使用 `Visual`、`Collision`、`Anchors` 分离契约；当前场景共有 17 个普通 Transform 空间锚点。地图外缘设置四段不可见、非 Trigger 的静态 `BoxCollider`，不参与渲染或导航烘焙。
+- 本轮已完成 Unity 编译、44 项 EditMode、1 项 PlayMode、工程关闭重开、Build 幂等性、场景静态验证和资源引用审计；编辑工具连续构建后对象数保持 1,669，场景 SHA-256 稳定为 `0B8936AE88BE59832DCA381E7FD7FBE6B21DAACD4ED32EF6188AA53A196EFC61`。
+- 正式场景实测包含 1,669 个 Transform、292 个 Renderer、31 个不同材质、12 张不同纹理、54 个不同 Mesh、116,419 个独立三角面和 681,432 个实例化三角面。
+- Draw Call、FPS 与 GPU Frame Time 未测量；NavMesh、寻路和玩家 CharacterController 运行时碰撞尚未验证，静态 Collider 与净距检查不能替代此类验证。
 - 后续 AI Navigation、具体输入映射、NPC、玩法系统和持久化由独立 Change 配置。
 
 ## 3. 设计原则
@@ -227,6 +232,7 @@
 - Presentation 通过命令和查询接口调用游戏核心。
 - ScriptableObject 用于静态配置和编辑器资产，不保存可变权威运行时状态。
 - URP 与 Input System 已由工程基础 Change 配置；AI Navigation、NavMesh、具体输入映射、UGUI 和 TextMeshPro 的后续功能接入在对应 Change 中逐项完成。
+- Village 美术与布局由有限的 Unity Editor 构建和验证工具维护；工具只更新其所有权范围内的导入设置、Prefab、材质引用和场景对象，不覆盖手工修改或删除未知对象。
 - 所有 Unity `.meta` 文件和 GUID 必须保留；资源移动通过 Unity Editor 或可验证流程完成。
 - 运行时禁止在后台线程访问 Unity 对象、UI 组件或不可线程安全的引擎 API。
 
@@ -280,7 +286,7 @@
 ## 14. 性能与可观测性
 
 - 不提前虚构帧率、延迟或内存指标。
-- 在灰盒地图和代表性 NPC 数量稳定后建立性能基准，再由性能 Change 定义预算。
+- 在正式 Village 和代表性 NPC 数量稳定后建立性能基准，再由性能 Change 定义预算；当前没有可引用的 FPS、Draw Call 或 GPU Frame Time 基线。
 - Unity Profiler 重点检查 `Update()` 热点、主线程 I/O、GC 分配、导航、UI 重建和异步回调。
 - 调试器需展示请求状态、队列长度、超时、目标评分、行为状态、记忆命中和拒绝原因。
 - 日志与调试数据需要按 SaveId/NPC ID 关联，但避免泄露私人内容。
