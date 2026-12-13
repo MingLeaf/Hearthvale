@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Linq;
+using Hearthvale.Presentation;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -11,6 +12,7 @@ namespace Hearthvale.Tests.PlayMode
     {
         private const string VillageScenePath = "Assets/_Project/Scenes/Village.unity";
         private const string UrpLitShader = "Universal Render Pipeline/Lit";
+        private const string TestHostSceneName = "WorldRuntimeTestHost";
 
         [UnityTest]
         public IEnumerator VillageLoadsRendersAndUnloadsCleanly()
@@ -23,7 +25,7 @@ namespace Hearthvale.Tests.PlayMode
                 yield return null;
             }
 
-            var loadOperation = SceneManager.LoadSceneAsync(VillageScenePath, LoadSceneMode.Additive);
+            var loadOperation = SceneManager.LoadSceneAsync(VillageScenePath, LoadSceneMode.Single);
             Assert.That(loadOperation, Is.Not.Null, "Village scene load operation was not created.");
             yield return loadOperation;
 
@@ -33,22 +35,32 @@ namespace Hearthvale.Tests.PlayMode
 
             var requiredPaths = new[]
             {
+                "Village/AuthorLayout/Visual/FullScene",
                 "Village/Environment",
-                "Village/Environment/Ground",
-                "Village/Environment/Roads",
                 "Village/Environment/Woodland",
+                "Village/Environment/Collision",
+                "Village/Environment/SafetyBoundary",
                 "Village/Landmarks",
                 "Village/Landmarks/Market",
                 "Village/Landmarks/Farm",
                 "Village/Landmarks/Smithy",
                 "Village/Landmarks/Tavern",
                 "Village/Landmarks/Residences",
-                "Village/Markers",
-                "Village/Markers/PlayerSpawn",
+                "Village/Spawn",
+                "Village/Spawn/PlayerSpawn",
                 "Village/Lighting",
                 "Village/Lighting/Directional Light",
+                "Village/Lighting/NightFill",
+                "Village/Lighting/NightSockets/Bonfire",
+                "Village/Lighting/NightSockets/Lantern",
+                "Village/Lighting/NightLights/Bonfire Light",
+                "Village/Lighting/NightLights/Lantern Light",
                 "Village/Camera",
-                "Village/Camera/VillageCamera"
+                "Village/Camera/VillageCamera",
+                "Village/WorldRuntime",
+                "Village/WorldRuntime/DayNightCycle",
+                "Village/DebugCanvas",
+                "Village/EventSystem"
             };
 
             var roots = villageScene.GetRootGameObjects();
@@ -59,7 +71,9 @@ namespace Hearthvale.Tests.PlayMode
                 Assert.That(FindTransform(roots[0].transform, path), Is.Not.Null, $"Missing required object: {path}");
             }
 
-            var renderers = roots[0].GetComponentsInChildren<Renderer>(true);
+            var renderers = roots[0].GetComponentsInChildren<Renderer>(true)
+                .Where(renderer => !IsUnderDebugSurface(renderer.transform))
+                .ToArray();
             Assert.That(renderers, Is.Not.Empty);
             foreach (var renderer in renderers)
             {
@@ -99,26 +113,41 @@ namespace Hearthvale.Tests.PlayMode
                 }
             }
 
-            var spawn = FindTransform(roots[0].transform, "Village/Markers/PlayerSpawn");
+            var spawn = FindTransform(roots[0].transform, "Village/Spawn/PlayerSpawn");
             Assert.That(spawn, Is.Not.Null);
             Assert.That(spawn.position.y, Is.GreaterThan(0f));
 
-            var directionalLights = roots[0].GetComponentsInChildren<Light>(true)
-                .Where(light => light.type == LightType.Directional && light.shadows == LightShadows.Soft)
-                .ToArray();
-            Assert.That(directionalLights, Has.Length.EqualTo(1));
+            var lights = roots[0].GetComponentsInChildren<Light>(true);
+            Assert.That(lights, Has.Length.EqualTo(4));
+            var directionalLights = lights.Where(light => light.type == LightType.Directional).ToArray();
+            Assert.That(directionalLights, Has.Length.EqualTo(2));
+            Assert.That(directionalLights.Count(light => light.shadows == LightShadows.Soft), Is.EqualTo(1));
+            Assert.That(directionalLights.Count(light => light.shadows == LightShadows.None), Is.EqualTo(1));
 
             var mainCamera = Camera.main;
             Assert.That(mainCamera, Is.Not.Null);
             Assert.That(mainCamera.transform.IsChildOf(roots[0].transform), Is.True);
             Assert.That(mainCamera.fieldOfView, Is.EqualTo(45f).Within(0.01f));
 
-            var gameplayScripts = roots[0].GetComponentsInChildren<MonoBehaviour>(true);
             Assert.That(
-                gameplayScripts,
-                Is.Empty,
-                "Village must not contain deferred gameplay scripts in this foundation change.");
+                RuntimeScenePolicy.TryValidate(roots[0], out var runtimeErrors),
+                Is.True,
+                string.Join("\n", runtimeErrors));
 
+            var runtimeTransform = FindTransform(roots[0].transform, "Village/WorldRuntime");
+            Assert.That(runtimeTransform, Is.Not.Null);
+            var bootstrap = runtimeTransform.GetComponent<Hearthvale.World.WorldBootstrap>();
+            Assert.That(bootstrap, Is.Not.Null);
+            bootstrap.enabled = false;
+            yield return null;
+
+            if (SceneManager.sceneCount == 1)
+            {
+                var host = SceneManager.CreateScene(TestHostSceneName);
+                Assert.That(host.IsValid() && host.isLoaded, Is.True,
+                    "Could not create the PlayMode scene-isolation host.");
+                SceneManager.SetActiveScene(host);
+            }
             var unloadOperation = SceneManager.UnloadSceneAsync(villageScene);
             Assert.That(unloadOperation, Is.Not.Null, "Village scene unload operation was not created.");
             yield return unloadOperation;
@@ -128,6 +157,13 @@ namespace Hearthvale.Tests.PlayMode
             {
                 SceneManager.SetActiveScene(originalActiveScene);
             }
+        }
+
+        private static bool IsUnderDebugSurface(Transform transform)
+        {
+            var path = GetPath(transform);
+            return path == "Village/DebugCanvas" ||
+                   path.StartsWith("Village/DebugCanvas/", System.StringComparison.Ordinal);
         }
 
         private static Transform FindTransform(Transform root, string path)

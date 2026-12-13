@@ -151,7 +151,7 @@
 
 ## D-021 Village 正式美术集成与静态安全边界
 
-- 状态：已确定；人工视觉验收 `PASS`，场景美术冻结。
+- 状态：历史已确定并完成人工视觉验收 `PASS`。下列 Quaternius 选择、80 × 80 米地图、旧 Prefab 内部结构与四段安全边界已被 `phase1-village-scene-replacement` 取代，保留为历史决策；当前正式约束以该 Change 的 Delta Specs 与证据为准。
 - 资源策略：从 Quaternius CC0 资源中选择性导入 57 个 FBX、13 张 PNG 和 3 份许可证；`Assets/ThirdParty/` 只保留场景实际使用或已审计的白名单资源，原始 `download/` ZIP 保持 Git ignored 且未修改。
 - 角色策略：Ultimate Animated Character Pack 本轮只调查，不正式导入；玩家与 NPC 角色、动画及动画状态机由后续 Change 处理。
 - Prefab 契约：建筑与主要交互场所统一采用根对象下的 `Visual`、`Collision`、`Anchors` 分离结构。Renderer 位于 `Visual`，基础 Collider 位于 `Collision`，17 个入口/工作/交互锚点为普通 `Transform`，不承载运行时注册或交互逻辑。
@@ -161,7 +161,34 @@
 - 版本控制：未启用 Git LFS；当前最大导入文件为 4,384,496 字节，未达到单文件 100 MiB 阻断阈值。Character Pack 未纳入 Git。
 - 冻结范围：本轮接受当前地图边缘、地面表现和全局镜头下建筑尺度等非阻断限制，不再进行非必要美术优化。
 - 未验证边界：FPS、Draw Call、GPU Frame Time 未测量；NavMesh 烘焙、寻路和玩家 CharacterController 运行时碰撞未验证。
+- 当前演进：正式场景继续使用原路径和 GUID，视觉布局改为单次实例化的 OccaSoftware 作者完整场景；六类功能区域、PlayerSpawn、17 个普通 Transform 锚点、项目 Collider 代理和四段安全边界已建立。固定光向、暖橙黄白天、深蓝午夜、`1x/2x/4x/10x`、编辑态无全屏雾和 Shutdown 基线恢复已通过定向 EditMode/PlayMode 验证；此前完整 EditMode 结果仅作为历史证据，最终全量回归仍需复跑。Runtime 安装器已切换到新 NightSockets，旧 Builder 在 replacement 所有权检查后、任何写入前失败关闭。本条历史 80 × 80 米参数仅记录旧地图阶段，不是当前地图约束；实际角色移动和 NPC 寻路仍未验收。
 
+## D-022 统一权威游戏时间、逐边界事件与单场景生命周期
+
+- 状态：已确定；World Runtime Change 人工架构审核批准。
+- 时间模型：`WorldClock` 是唯一权威时间来源，以一个 `double` 总游戏秒和 Kahan 补偿累计保存时间；批准倍率固定为 1x、2x、4x、10x。Day 范围 `1..1,000,000`，单次推进最多 7 个游戏日，非法或超范围请求必须在状态修改和事件发布前拒绝。
+- 推进规则：正常 Village 仅由唯一 `WorldBootstrap` 使用 unscaled real time 推进。每次推进先提交最终状态，再按单调分钟索引生成边界；每个 Minute、Hour、Day 边界携带自身不可变快照，共享边界顺序固定为 Minute -> Hour -> Day。
+- 故障语义：回调期间禁止重入 Advance、暂停、倍率或任何权威时间修改。发布失败不回滚最终状态、不自动重放；所有边界各尝试一次后聚合报告。暂停时真实增量不消费。
+- 生命周期：每次 OnEnable 从配置创建全新会话；OnDisable 和场景卸载释放时钟推进、EventBus、订阅、UI 监听与昼夜表现所有权。重复 Bootstrap 仅有一个确定性 owner，未授权的 additive 组合在推进前失败。
+- 范围：仅支持单个独立 Village 场景卸载/重载，不提前建设通用多场景框架。居民移动、玩家角色和观察模式摄像机由后续独立 Change 负责。
+
+## D-023 EventBus 与三程序集运行边界
+
+- 状态：已确定；World Runtime Change 人工架构审核批准。
+- 程序集：`Hearthvale.Core` 不引用 Unity；`Hearthvale.World` 依赖 Core 与 Unity；`Hearthvale.Presentation` 依赖 Core、World、UGUI、TextMeshPro 与 Input System。依赖方向固定为 `Presentation -> World -> Core`，运行时不反向引用 Editor。
+- EventBus：实例所有、owner 主线程校验、强类型、同步 depth-first 重入分发、不可变订阅快照。同类型相同 delegate 重复订阅被拒绝；发布期间新增仅下一次生效，取消不改变当前快照。Bus 或句柄 Dispose 幂等。
+- 异常隔离：单监听器异常不阻断其余监听器，经 `IEventErrorReporter` 报告；reporter 自身失败也必须可见并计入聚合异常。
+- UI 兼容：Debug UI 只通过显式生命周期握手和受控命令访问运行时；按钮使用 `Button.onClick`，EventSystem 使用 `InputSystemUIInputModule`，禁止旧输入 API。TMP 资源仅允许官方 `3.0.7` Essential Resources 的必要范围。
+
+## D-024 Replacement Village 所有权、碰撞代理与光色驱动昼夜
+
+- 状态：已确定；`phase1-village-scene-replacement` 架构审核批准。
+- 场景所有权：正式 `Assets/_Project/Scenes/Village.unity` 保留原路径和 GUID；作者源 Demo Scene 保持只读参考，项目只通过 `Village/AuthorLayout/Visual/FullScene` 单次实例化作者布局。项目自有区域、锚点、碰撞、灯光、Runtime、UI 与 EventSystem 位于正式场景的自研层级。
+- 旧工具边界：旧 `Build Art Village` 在检测到 Replacement Scene 后、执行任何场景写入前失败关闭；作者视觉源、Demo Scene、FBX、材质和纹理不被项目工具改写。
+- 碰撞所有权：作者 FBX 自动 Collider 保留在实例层并全部禁用；正式玩法使用项目自有 `Environment/Collision`、`Landmarks/<Area>/Collision`、`Woodland/Collision` 和 `Environment/SafetyBoundary`。地面、道路、桥梁、悬崖与建筑采用贴合静态网格代理；树木和大型障碍优先使用简化代理；安全边界按实际可达范围闭合。
+- 验收边界：静态 Physics、支撑面、站立半径与净空检查不代表 CharacterController 移动、跳跃或 NavMesh/NPC 寻路验收；本轮不安装 AI Navigation、不实现玩家或摄像机控制。
+- 昼夜表现：主方向光在所有视觉样本与运行状态下保持固定世界朝向；昼夜变化由光色、强度与 Trilight 环境光驱动，白天偏暖橙黄、午夜为深蓝并保留基本环境可见度。编辑态保存无全屏雾；Runtime 开始表现后使用环境色、`0.001` 密度雾并在 Shutdown 恢复完整 Fog 基线。Debug UI 固定倍率为 `1x/2x/4x/10x`。NightFill 保持固定补光方向，Bonfire 与 Lantern 只映射到正式 NightSockets 和批准局部灯位置。
+- 资源与版本控制：OccaSoftware 资源适用 Standard Unity Asset Store EULA，免费获取不等于公开再分发许可；受限原始资源与含实际资产数据的派生文件保持本地导入和精确 Git ignore，未启用 LFS，未获得另行授权不暂存、提交或推送。
 ## 待决问题
 
 以下问题尚未形成已决架构，需由后续 OpenSpec Change 经人工审核：

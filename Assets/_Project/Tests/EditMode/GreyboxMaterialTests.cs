@@ -97,6 +97,8 @@ namespace Hearthvale.Tests.EditMode
                 Assert.That(basePath, Does.EndWith("_basecolor.png"), $"Fantasy material '{materialName}' does not use a BaseColor texture.");
                 Assert.That(basePath, Does.Not.Contain("orm"), $"Fantasy material '{materialName}' incorrectly maps an ORM texture.");
                 Assert.That(material.GetTexture("_BumpMap"), Is.Null, $"Fantasy material '{materialName}' must not map the unapproved Unreal normal set.");
+                Assert.That(material.GetTexture("_MetallicGlossMap"), Is.Null, $"Fantasy material '{materialName}' must not map an unapproved ORM metallic channel.");
+                Assert.That(material.GetTexture("_OcclusionMap"), Is.Null, $"Fantasy material '{materialName}' must not map an unapproved ORM occlusion channel.");
             }
         }
 

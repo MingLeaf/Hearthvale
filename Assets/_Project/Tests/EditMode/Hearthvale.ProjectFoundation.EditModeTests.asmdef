@@ -5,7 +5,13 @@
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
     "Unity.RenderPipelines.Universal.Runtime",
-    "Hearthvale.ProjectFoundation.Editor"
+    "Hearthvale.ProjectFoundation.Editor",
+    "Hearthvale.Core",
+    "Hearthvale.World",
+    "Hearthvale.Presentation",
+    "UnityEngine.UI",
+    "Unity.TextMeshPro",
+    "Unity.InputSystem"
   ],
   "includePlatforms": [
     "Editor"

@@ -1,0 +1,23 @@
+{
+    "name": "Hearthvale.Presentation",
+    "rootNamespace": "Hearthvale.Presentation",
+    "references": [
+        "Hearthvale.Core",
+        "Hearthvale.World",
+        "UnityEngine.CoreModule",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "UnityEngine.UIModule",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

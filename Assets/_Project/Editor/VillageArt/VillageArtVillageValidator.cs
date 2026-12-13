@@ -4,6 +4,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Hearthvale.Presentation;
+using Hearthvale.Editor.VillageReplacement;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -84,6 +86,7 @@ namespace Hearthvale.Editor.VillageArt
     {
         public const string ValidateMenuPath = "Tools/Hearthvale/Validate Village";
         public const string EvidenceFileName = "VILLAGE_VALIDATION_REPORT.md";
+        public const string ReplacementEvidenceRoot = "docs/evidence/phase1-village-scene-replacement";
         public const string OwnershipMarkerName = VillageArtVillageBuilder.OwnershipMarkerName;
 
         private const float MeasurementTolerance = 0.01f;
@@ -117,6 +120,27 @@ namespace Hearthvale.Editor.VillageArt
                 $"Village passed static scene validation.\nReport: {EvidencePath()}", "OK");
         }
 
+        public static void ValidateFromCommandLine()
+        {
+            try
+            {
+                var result = ValidateAndRecordEvidence();
+                Debug.Log("VILLAGE_VALIDATION_OK;errors=" + result.Errors.Length.ToString());
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                Debug.LogError("VILLAGE_VALIDATION_FAILED");
+                if (Application.isBatchMode)
+                {
+                    EditorApplication.Exit(1);
+                    return;
+                }
+
+                throw;
+            }
+        }
+
         public static VillageArtValidationResult ValidateAndRecordEvidence()
         {
             var result = ValidateFormalScene();
@@ -131,6 +155,7 @@ namespace Hearthvale.Editor.VillageArt
 
         public static VillageArtValidationResult ValidateFormalScene()
         {
+            var previousActive = SceneManager.GetActiveScene();
             var scene = SceneManager.GetSceneByPath(VillageArtBuildManifest.ScenePath);
             var opened = false;
             if (!scene.IsValid() || !scene.isLoaded)
@@ -138,9 +163,21 @@ namespace Hearthvale.Editor.VillageArt
                 scene = EditorSceneManager.OpenScene(VillageArtBuildManifest.ScenePath, OpenSceneMode.Additive);
                 opened = true;
             }
+
+            var activatedForValidation = SceneManager.GetActiveScene() != scene;
+            if (activatedForValidation)
+            {
+                EditorSceneManager.SetActiveScene(scene);
+            }
+
             try { return ValidateScene(scene, VillageArtBuildManifest.ScenePath, false); }
             finally
             {
+                if (activatedForValidation && previousActive.IsValid() && previousActive.isLoaded)
+                {
+                    EditorSceneManager.SetActiveScene(previousActive);
+                }
+
                 if (opened && scene.IsValid() && scene.isLoaded) EditorSceneManager.CloseScene(scene, true);
             }
         }
@@ -157,6 +194,11 @@ namespace Hearthvale.Editor.VillageArt
             if (root == null)
             {
                 return BuildResult(scenePath, checks, visualRows, anchorRows, metrics);
+            }
+
+            if (VillageReplacementSpatialInstaller.FindOptional(root, VillageReplacementSpatialInstaller.FullScenePath) != null)
+            {
+                return ValidateReplacementScene(scenePath, root, checks, visualRows, anchorRows, metrics);
             }
 
             RunCheck(checks, "Builder final-state contract", errors =>
@@ -212,11 +254,11 @@ namespace Hearthvale.Editor.VillageArt
         }
 
         private static string EvidencePath() =>
-            Path.Combine(VillageArtBuildManifest.EvidenceRoot, EvidenceFileName);
+            Path.Combine(ReplacementEvidenceRoot, EvidenceFileName);
 
         private static void WriteReport(VillageArtValidationResult result)
         {
-            Directory.CreateDirectory(VillageArtBuildManifest.EvidenceRoot);
+            Directory.CreateDirectory(ReplacementEvidenceRoot);
             File.WriteAllText(EvidencePath(), result.Report, new UTF8Encoding(false));
         }
 
@@ -260,6 +302,247 @@ namespace Hearthvale.Editor.VillageArt
                 !string.Equals(enabledScenes[0].path, VillageArtBuildManifest.ScenePath, StringComparison.Ordinal))
             {
                 errors.Add($"Build Settings must contain exactly the enabled Village scene: {VillageArtBuildManifest.ScenePath}");
+            }
+        }
+
+        private static VillageArtValidationResult ValidateReplacementScene(
+            string scenePath,
+            Transform root,
+            ICollection<ValidationCheck> checks,
+            ICollection<VisualMeasurement> visualRows,
+            ICollection<AnchorMeasurement> anchorRows,
+            SceneMetrics metrics)
+        {
+            ValidateReplacementZones(checks, root);
+            RunCheck(checks, "Missing component, mesh and material references", errors =>
+                ValidateMissingReferences(root, errors));
+            RunCheck(checks, "Replacement collision, safety boundary, Spawn and 17 anchors", errors =>
+            {
+                if (!VillageReplacementSpatialInstaller.TryValidateInstalledCollision(root, out var collisionFailure))
+                {
+                    errors.Add(collisionFailure);
+                }
+
+                ValidateReplacementVisualAndColliderBounds(root, visualRows, errors);
+            });
+            RunCheck(checks, "URP renderers, materials and textures", errors =>
+                ValidateReplacementRenderersAndMaterials(root, metrics, errors));
+            RunCheck(checks, "Replacement light ownership and fixed camera", errors =>
+                ValidateReplacementLightingAndCamera(root, errors));
+            RunCheck(checks, "Deferred runtime gameplay components", errors =>
+                ValidateReplacementDeferredComponents(root, errors));
+            CompleteMetrics(root, metrics);
+            metrics.AnchorCount = 17;
+            return BuildResult(
+                scenePath,
+                checks.ToArray(),
+                visualRows.ToArray(),
+                anchorRows.ToArray(),
+                metrics);
+        }
+
+        private static void ValidateReplacementZones(
+            ICollection<ValidationCheck> checks,
+            Transform root)
+        {
+            RunCheck(checks, "Replacement scene identity and author ownership", errors =>
+            {
+                var fullScene = VillageReplacementSpatialInstaller.FindOptional(
+                    root,
+                    VillageReplacementSpatialInstaller.FullScenePath);
+                if (fullScene == null)
+                {
+                    errors.Add("Approved author FullScene is missing.");
+                }
+                else if (!PrefabUtility.IsPartOfPrefabInstance(fullScene.gameObject))
+                {
+                    errors.Add("Approved author FullScene is no longer a prefab instance.");
+                }
+                else
+                {
+                    var source = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(fullScene.gameObject);
+                    var expected = "/Samples/Demo/Scene/Village.fbx";
+                    if (!source.EndsWith(expected, StringComparison.Ordinal))
+                    {
+                        errors.Add($"FullScene does not resolve to the approved author FBX: {source}");
+                    }
+                }
+
+                foreach (var region in VillageReplacementSpatialInstaller.Regions)
+                {
+                    var path = region.Name == "Woodland"
+                        ? VillageReplacementSpatialInstaller.WoodlandPath
+                        : VillageReplacementSpatialInstaller.LandmarksPath + "/" + region.Name;
+                    if (VillageReplacementSpatialInstaller.FindOptional(root, path) == null)
+                    {
+                        errors.Add($"Required replacement region is missing: {path}");
+                    }
+                }
+            });
+        }
+
+        private static void ValidateReplacementVisualAndColliderBounds(
+            Transform root,
+            ICollection<VisualMeasurement> visualRows,
+            ICollection<string> errors)
+        {
+            var environment = VillageReplacementSpatialInstaller.FindOptional(
+                root,
+                VillageReplacementSpatialInstaller.EnvironmentCollisionPath);
+            if (environment == null)
+            {
+                errors.Add("Replacement Environment/Collision hierarchy is missing.");
+                return;
+            }
+
+            var fullScene = VillageReplacementSpatialInstaller.FindOptional(
+                root,
+                VillageReplacementSpatialInstaller.FullScenePath);
+            if (fullScene != null)
+            {
+                foreach (var renderer in fullScene.GetComponentsInChildren<Renderer>(true).Where(renderer => renderer.enabled))
+                {
+                    visualRows.Add(new VisualMeasurement
+                    {
+                        Kind = "AuthorVisual",
+                        Path = GetPath(renderer.transform),
+                        VisualBounds = renderer.bounds,
+                        HasVisualBounds = true
+                    });
+                }
+            }
+
+            foreach (var collider in root.GetComponentsInChildren<Collider>(true)
+                         .Where(collider => VillageReplacementSpatialInstaller.IsProjectCollisionProxy(root, collider.transform)))
+            {
+                if (!collider.enabled)
+                {
+                    errors.Add($"Project collision proxy must be enabled: {GetPath(collider.transform)}");
+                    continue;
+                }
+
+                visualRows.Add(new VisualMeasurement
+                {
+                    Kind = "ProjectCollider/" + collider.GetType().Name,
+                    Path = GetPath(collider.transform),
+                    ColliderBounds = collider.bounds,
+                    HasColliderBounds = true
+                });
+            }
+        }
+
+        private static void ValidateReplacementRenderersAndMaterials(
+            Transform root,
+            SceneMetrics metrics,
+            ICollection<string> errors)
+        {
+            var renderers = root.GetComponentsInChildren<Renderer>(true)
+                .Where(renderer => renderer.enabled)
+                .ToArray();
+            var materials = new HashSet<Material>();
+            var textures = new HashSet<Texture>();
+            foreach (var renderer in renderers)
+            {
+                var path = GetPath(renderer.transform);
+                foreach (var material in renderer.sharedMaterials)
+                {
+                    if (material == null || !AssetDatabase.Contains(material))
+                    {
+                        errors.Add($"Enabled Renderer has a missing or non-persistent material: {path}");
+                        continue;
+                    }
+
+                    materials.Add(material);
+                    if (material.shader == null ||
+                        (!material.shader.name.StartsWith("Universal Render Pipeline/", StringComparison.Ordinal) &&
+                         !material.shader.name.StartsWith("Sprites/", StringComparison.Ordinal) &&
+                         !material.shader.name.StartsWith("UI/", StringComparison.Ordinal)))
+                    {
+                        errors.Add($"Renderer uses an unsupported shader: {path}; shader={(material.shader == null ? "<null>" : material.shader.name)}");
+                    }
+
+                    ValidateMaterialTextures(material, AssetDatabase.GetAssetPath(material), textures, errors);
+                }
+            }
+
+            metrics.RendererCount = renderers.Length;
+            metrics.MaterialCount = materials.Count;
+            metrics.TextureCount = textures.Count;
+            metrics.SafetyBoundaryColliderCount = VillageReplacementSpatialInstaller.FindOptional(
+                    root,
+                    VillageReplacementSpatialInstaller.SafetyBoundaryPath)?
+                .GetComponentsInChildren<BoxCollider>(true)
+                .Length ?? 0;
+        }
+
+        private static void ValidateReplacementLightingAndCamera(
+            Transform root,
+            ICollection<string> errors)
+        {
+            ValidateSpawnLightingAndCamera(root, errors);
+            var cameras = root.GetComponentsInChildren<Camera>(true);
+            if (cameras.Length != 1)
+            {
+                errors.Add($"Village must contain exactly one Camera; actual={cameras.Length}");
+            }
+
+            var camera = VillageArtVillageBuilder.FindTransform(root, "Village/Camera/VillageCamera")?.GetComponent<Camera>();
+            if (camera == null)
+            {
+                errors.Add("VillageCamera component is missing.");
+            }
+            else if (!camera.CompareTag("MainCamera") || !camera.enabled)
+            {
+                errors.Add("VillageCamera must be the enabled MainCamera.");
+            }
+
+            if (camera != null && camera.GetComponents<MonoBehaviour>().Length > 0)
+            {
+                errors.Add("VillageCamera contains an unapproved MonoBehaviour");
+            }
+
+            var eventSystems = root.GetComponentsInChildren<UnityEngine.EventSystems.EventSystem>(true)
+                .Where(eventSystem => eventSystem.isActiveAndEnabled)
+                .ToArray();
+            if (eventSystems.Length != 1)
+            {
+                errors.Add($"Village must contain exactly one active EventSystem; actual={eventSystems.Length}");
+            }
+
+            var bootstraps = root.GetComponentsInChildren<MonoBehaviour>(true)
+                .Where(component => component != null && component.GetType().Name == "WorldBootstrap")
+                .ToArray();
+            if (bootstraps.Length != 1)
+            {
+                errors.Add($"Village must contain exactly one WorldBootstrap; actual={bootstraps.Length}");
+            }
+        }
+
+        private static void ValidateReplacementDeferredComponents(
+            Transform root,
+            ICollection<string> errors)
+        {
+            if (!RuntimeScenePolicy.TryValidate(root.gameObject, out var runtimeErrors))
+            {
+                foreach (var error in runtimeErrors)
+                {
+                    errors.Add($"Runtime scene allowlist rejected component: {error}");
+                }
+            }
+
+            foreach (var body in root.GetComponentsInChildren<Rigidbody>(true))
+            {
+                errors.Add($"Deferred runtime Rigidbody is not allowed: {GetPath(body.transform)}");
+            }
+
+            foreach (var animator in root.GetComponentsInChildren<Animator>(true))
+            {
+                errors.Add($"Deferred runtime Animator is not allowed: {GetPath(animator.transform)}");
+            }
+
+            foreach (var controller in root.GetComponentsInChildren<CharacterController>(true))
+            {
+                errors.Add($"Deferred CharacterController is not allowed: {GetPath(controller.transform)}");
             }
         }
 
@@ -760,79 +1043,182 @@ namespace Hearthvale.Editor.VillageArt
 
         private static void ValidateSpawnLightingAndCamera(Transform root, ICollection<string> errors)
         {
-            TryGetSingleEnabledBoxCollider(root, "Village/Environment/Ground", errors, out var groundBounds);
-            var spawn = VillageArtVillageBuilder.FindTransform(root, "Village/Markers/PlayerSpawn");
-            if (spawn == null)
+            var isReplacement = VillageReplacementSpatialInstaller.FindOptional(
+                root,
+                VillageReplacementSpatialInstaller.FullScenePath) != null;
+            if (!isReplacement)
             {
-                errors.Add("PlayerSpawn is missing.");
-            }
-            else
-            {
-                if (!Approximately(spawn.position, new Vector3(0f, 0.1f, -24f)))
+                TryGetSingleEnabledBoxCollider(root, "Village/Environment/Ground", errors, out var groundBounds);
+                var spawn = VillageArtVillageBuilder.FindTransform(root, "Village/Markers/PlayerSpawn");
+                if (spawn == null)
                 {
-                    errors.Add($"PlayerSpawn position changed: actual={spawn.position:F3}");
+                    errors.Add("PlayerSpawn is missing.");
                 }
-                if (spawn.position.y < 0.01f || spawn.position.y > 0.5f)
+                else
                 {
-                    errors.Add($"PlayerSpawn is not at a usable height: y={spawn.position.y:F3}");
-                }
-                if (!ContainsPlanarPoint(groundBounds, spawn.position))
-                {
-                    errors.Add($"PlayerSpawn lies outside the Ground Collider: {spawn.position:F3}");
-                }
+                    if (!Approximately(spawn.position, new Vector3(0f, 0.1f, -24f)))
+                    {
+                        errors.Add($"PlayerSpawn position changed: actual={spawn.position:F3}");
+                    }
+                    if (spawn.position.y < 0.01f || spawn.position.y > 0.5f)
+                    {
+                        errors.Add($"PlayerSpawn is not at a usable height: y={spawn.position.y:F3}");
+                    }
+                    if (!ContainsPlanarPoint(groundBounds, spawn.position))
+                    {
+                        errors.Add($"PlayerSpawn lies outside the Ground Collider: {spawn.position:F3}");
+                    }
 
-                var obstacles = root.GetComponentsInChildren<Collider>(true)
-                    .Where(collider => collider.enabled && !collider.isTrigger && !IsSurfaceCollider(collider.transform))
-                    .ToArray();
-                var clearance = obstacles.Length == 0
-                    ? float.PositiveInfinity
-                    : obstacles.Min(collider => VillageArtPlanarGeometry.Clearance(spawn.position, collider));
-                if (clearance < 1f - MeasurementTolerance)
-                {
-                    errors.Add($"PlayerSpawn lacks 1 m Collider clearance: clearance={clearance:F3}");
+                    var obstacles = root.GetComponentsInChildren<Collider>(true)
+                        .Where(collider => collider.enabled && !collider.isTrigger && !IsSurfaceCollider(collider.transform))
+                        .ToArray();
+                    var clearance = obstacles.Length == 0
+                        ? float.PositiveInfinity
+                        : obstacles.Min(collider => VillageArtPlanarGeometry.Clearance(spawn.position, collider));
+                    if (clearance < 1f - MeasurementTolerance)
+                    {
+                        errors.Add($"PlayerSpawn lacks 1 m Collider clearance: clearance={clearance:F3}");
+                    }
                 }
             }
 
             var lights = root.GetComponentsInChildren<Light>(true);
-            var directionalLights = lights.Where(light => light.type == LightType.Directional).ToArray();
-            if (directionalLights.Length != 1)
+            if (lights.Length != 4)
             {
-                errors.Add($"Village must contain exactly one Directional Light; actual={directionalLights.Length}");
+                errors.Add($"Village must contain exactly four approved Lights; actual={lights.Length}");
             }
 
-            var light = VillageArtVillageBuilder.FindTransform(root, "Village/Lighting/Directional Light")?.GetComponent<Light>();
+            var activeDirectionalLights = lights
+                .Where(light => light.type == LightType.Directional && light.enabled)
+                .ToArray();
+            if (activeDirectionalLights.Length != 2)
+            {
+                errors.Add($"Village must contain exactly two enabled Directional Lights; actual={activeDirectionalLights.Length}");
+            }
+
+            var directionalLightTransform = VillageArtVillageBuilder.FindTransform(
+                root,
+                "Village/Lighting/Directional Light");
+            var directionalLightComponents = directionalLightTransform?.GetComponents<Light>() ?? Array.Empty<Light>();
+            if (directionalLightComponents.Length != 1)
+            {
+                errors.Add(
+                    $"Village/Lighting/Directional Light must contain exactly one Light component; actual={directionalLightComponents.Length}");
+            }
+
+            var light = directionalLightComponents.Length > 0 ? directionalLightComponents[0] : null;
             if (light == null)
             {
                 errors.Add("Directional Light component is missing.");
             }
             else
             {
-                if (directionalLights.Length == 1 && directionalLights[0] != light)
+                if (!light.enabled || light.type != LightType.Directional)
                 {
-                    errors.Add("The only Directional Light is not the approved Village/Lighting/Directional Light.");
+                    errors.Add("The approved Village/Lighting/Directional Light must be an enabled Directional Light.");
                 }
-                if (!ApproximatelyEuler(light.transform.localEulerAngles, new Vector3(50f, 330f, 0f)))
+
+                if (light.shadows != LightShadows.Soft)
                 {
-                    errors.Add($"Directional Light rotation changed: actual={light.transform.localEulerAngles:F3}");
+                    errors.Add("Directional Light must keep Soft Shadows.");
                 }
-                if (!ColorApproximately(light.color, new Color(1f, 0.93f, 0.82f)) ||
-                    Mathf.Abs(light.intensity - 1.25f) > MeasurementTolerance ||
-                    light.shadows != LightShadows.Soft ||
-                    Mathf.Abs(light.shadowStrength - 0.72f) > MeasurementTolerance)
+            }
+
+            var nightFillTransform = VillageArtVillageBuilder.FindTransform(
+                root,
+                "Village/Lighting/NightFill");
+            var nightFillComponents = nightFillTransform?.GetComponents<Light>() ?? Array.Empty<Light>();
+            if (nightFillComponents.Length != 1)
+            {
+                errors.Add($"Village/Lighting/NightFill must contain exactly one Light component; actual={nightFillComponents.Length}");
+            }
+
+            var nightFillLight = nightFillComponents.Length > 0 ? nightFillComponents[0] : null;
+            if (nightFillLight == null)
+            {
+                errors.Add("NightFill Light component is missing.");
+            }
+            else
+            {
+                if (!nightFillLight.enabled || nightFillLight.type != LightType.Directional)
                 {
-                    errors.Add("Directional Light warm color, intensity, soft shadows or shadow strength differs from the approved baseline.");
+                    errors.Add("NightFill must be the enabled approved Directional Light.");
+                }
+
+                if (nightFillLight.shadows != LightShadows.None)
+                {
+                    errors.Add("NightFill must keep shadows disabled.");
+                }
+            }
+
+            foreach (var activeDirectional in activeDirectionalLights)
+            {
+                if (activeDirectional != light && activeDirectional != nightFillLight)
+                {
+                    errors.Add(
+                        $"Unapproved enabled Directional Light is not allowed: {GetPath(activeDirectional.transform)}");
+                }
+            }
+
+            var bonfireLight = ValidateApprovedLocalPointLight(
+                root,
+                "Village/Lighting/NightLights/Bonfire Light",
+                errors);
+            var lanternLight = ValidateApprovedLocalPointLight(
+                root,
+                "Village/Lighting/NightLights/Lantern Light",
+                errors);
+            var approvedLocalLights = new[] { bonfireLight, lanternLight }
+                .Where(candidate => candidate != null)
+                .Distinct()
+                .ToArray();
+            if (approvedLocalLights.Length != 2)
+            {
+                errors.Add($"Village must reference exactly two distinct approved local Point Lights; actual={approvedLocalLights.Length}");
+            }
+
+            var pointLights = lights.Where(candidate => candidate.type == LightType.Point).ToArray();
+            if (pointLights.Length != 2)
+            {
+                errors.Add($"Village must contain exactly two Point Lights; actual={pointLights.Length}");
+            }
+
+            foreach (var pointLight in pointLights)
+            {
+                if (!approvedLocalLights.Contains(pointLight))
+                {
+                    errors.Add($"Unapproved Point Light is not allowed: {GetPath(pointLight.transform)}");
+                }
+            }
+
+            foreach (var extraLight in lights.Where(candidate =>
+                         candidate.type != LightType.Directional && candidate.type != LightType.Point))
+            {
+                errors.Add($"Unapproved {extraLight.type} Light is not allowed: {GetPath(extraLight.transform)}");
+            }
+
+            var approvedLights = new[] { light, nightFillLight, bonfireLight, lanternLight }
+                .Where(candidate => candidate != null)
+                .Distinct()
+                .ToArray();
+            if (approvedLights.Length != 4)
+            {
+                errors.Add($"Village must reference exactly four distinct approved Lights; actual={approvedLights.Length}");
+            }
+
+            foreach (var candidate in lights)
+            {
+                if (!approvedLights.Contains(candidate))
+                {
+                    errors.Add($"Unapproved {candidate.type} Light is not allowed: {GetPath(candidate.transform)}");
                 }
             }
 
             if (RenderSettings.sun != light ||
                 RenderSettings.ambientMode != AmbientMode.Trilight ||
-                !ColorApproximately(RenderSettings.ambientSkyColor, new Color(0.56f, 0.67f, 0.84f)) ||
-                !ColorApproximately(RenderSettings.ambientEquatorColor, new Color(0.72f, 0.68f, 0.58f)) ||
-                !ColorApproximately(RenderSettings.ambientGroundColor, new Color(0.34f, 0.31f, 0.24f)) ||
-                Mathf.Abs(RenderSettings.reflectionIntensity - 0.65f) > MeasurementTolerance ||
                 RenderSettings.fog)
             {
-                errors.Add("RenderSettings do not match the approved warm, bright Trilight baseline or fog is enabled.");
+                errors.Add("RenderSettings must keep the approved Directional Light as sun, use Trilight ambient mode and disable fog.");
             }
 
             var cameras = root.GetComponentsInChildren<Camera>(true);
@@ -868,11 +1254,47 @@ namespace Hearthvale.Editor.VillageArt
             }
         }
 
+        private static Light ValidateApprovedLocalPointLight(
+            Transform root,
+            string path,
+            ICollection<string> errors)
+        {
+            var transform = VillageArtVillageBuilder.FindTransform(root, path);
+            if (transform == null)
+            {
+                errors.Add($"Approved local Point Light is missing: {path}");
+                return null;
+            }
+
+            var components = transform.GetComponents<Light>();
+            if (components.Length != 1)
+            {
+                errors.Add($"{path} must contain exactly one Light component; actual={components.Length}");
+            }
+
+            if (components.Length == 0)
+            {
+                return null;
+            }
+
+            var light = components[0];
+            if (light.type != LightType.Point)
+            {
+                errors.Add($"{path} must use LightType.Point; actual={light.type}");
+                return null;
+            }
+
+            return light;
+        }
+
         private static void ValidateDeferredRuntimeComponents(Transform root, ICollection<string> errors)
         {
-            foreach (var behaviour in root.GetComponentsInChildren<MonoBehaviour>(true))
+            if (!RuntimeScenePolicy.TryValidate(root.gameObject, out var runtimeErrors))
             {
-                errors.Add($"Deferred runtime MonoBehaviour is not allowed: {GetPath(behaviour.transform)} -> {behaviour.GetType().Name}");
+                foreach (var error in runtimeErrors)
+                {
+                    errors.Add($"Runtime scene allowlist rejected component: {error}");
+                }
             }
 
             foreach (var body in root.GetComponentsInChildren<Rigidbody>(true))

@@ -15,15 +15,27 @@
 
 ### Requirement: Required village zones are visually identifiable
 
-Village SHALL 包含地面、村庄道路、中央集市、农场、铁匠铺、酒馆、住宅区、林地和玩家出生点的稳定空间根，并以正式 Low Poly 美术使各功能区域在 Scene 视图与 Game 视图中可辨识。
+Village SHALL 使用作者已验收的完整 Low Poly 场景布局提供地面、道路、集市、农场、铁匠铺、酒馆、住宅区、林地与玩家出生点；Market 使用开放广场及现有设施，Farm 与 Smithy 可使用既有房屋/庭院和相邻绿地映射，Tavern 与 Residences 使用现有建筑群，Woodland 使用既有林带。六个功能区域 MUST 在不依赖场景层级名称时仍可辨认。
 
 #### Scenario: Greybox exposes every required zone
-- **WHEN** 开发者在 Scene 视图和 Play Mode 中查看正式 Village
-- **THEN** 九类必需区域均存在，六个功能区域具有不依赖场景层级名称也能辨认的视觉与空间特征
+
+- **WHEN** 检查正式 Replacement Scene 中由作者布局与自研功能标记组成的空间映射
+- **THEN** Market、Farm、Smithy、Tavern、Residences、Woodland 与 PlayerSpawn 均具有明确、可达且互不混淆的区域表达；不再通过旧 graybox 程序化管理器重建地图，也不要求保留旧地图的小路、广场网格或灰盒对象
 
 #### Scenario: Formal village exposes every required area
-- **WHEN** 开发者在 Scene 视图和 Play Mode 中查看正式 Village
-- **THEN** 地面、道路、中央集市、农场、铁匠铺、酒馆、住宅区、林地和玩家出生点均存在，且六个功能区域具有不依赖场景层级名称也能辨认的视觉与空间特征
+
+- **WHEN** 开发者在 Scene View 和 Play Mode 中查看正式 Village
+- **THEN** 地面、道路、集市、农场、铁匠铺、酒馆、住宅区、林地和玩家出生点均存在，且六个功能区域具有不依赖场景层级名称也能辨认的视觉与空间特征
+
+#### Scenario: Existing authored venues are reused
+
+- **WHEN** 新场景没有专用农场建筑、铁匠铺建筑或集市摊位时
+- **THEN** 方案复用现有房屋、庭院、开放广场、长椅、箱笼、桥梁或其他已导入设施表达对应用途，不新增大规模自研美术或要求保持旧地图对象数量
+
+#### Scenario: Functional mapping is recorded
+
+- **WHEN** 审核 Replace Change 的布局证据
+- **THEN** Market、Farm、Smithy、Tavern、Residences、Woodland 与 PlayerSpawn 均记录正式层级路径、可辨识依据和映射限制，且地图不追求旧 `80 × 80 m` 尺寸、道路布局或建筑坐标
 
 ### Requirement: Layout preserves traversal clearance
 Village 的主通路 SHALL 保持至少 4 米净宽，支路 SHALL 保持至少 3 米净宽，建筑与大型障碍边界之间 SHALL 保持至少 2 米净距，并连接各主要区域入口。
@@ -53,22 +65,96 @@ Village 的所有可见 Renderer SHALL 使用非空、URP 兼容的材质与完�
 
 ### Requirement: Lighting and camera frame the formal village
 
-Village SHALL 包含提供统一、温暖且明亮自然基础光照的方向光，以及固定斜俯视主摄像机，使正式村庄核心区域在进入场景时清晰可见；摄像机不得增加控制或双模式逻辑。
+Village SHALL contain one fixed oblique main camera, one main directional light, one always-enabled fixed NightFill directional light and exactly two approved local point lights. Day-night SHALL keep one main-light direction and vary color, intensity and ambient color; daytime MUST read warm orange-yellow, midnight deep blue with minimum visibility. The camera MUST contain no input, follow, switching or controller logic.
+
+#### Scenario: Initial morning baseline is reproducible
+
+- **WHEN** 从重建的工程或干净场景状态打开正式 Village，并将权威时间设为 Day 1 `08:00`
+- **THEN** 固定相机取景、主方向光、环境光、夜光补灯、两盏局部灯与后处理恢复为 Apply 记录的批准值，Game View 可重复得到与证据截图一致的初始早晨画面
 
 #### Scenario: Scene opens with a usable overview
-- **WHEN** 加载 Village 并查看 Game 视图
-- **THEN** 场景具有有效方向光、标记为主摄像机的固定斜俯视视图且核心区域可辨识，没有全黑、明显过曝或粉色材质造成的观察障碍
+
+- **WHEN** Village 打开并处于权威初始时间 Day 1 `08:00`
+- **THEN** 新作者布局的主村庄、集市、农场、铁匠映射、酒馆、住宅、林地和可活动道路在固定斜俯视画面中可辨认，没有裁切主要可玩区域或明显遮挡
+
+#### Scenario: Camera and lighting baseline is reproducible
+
+- **WHEN** World Runtime 被禁用或关闭并恢复其拥有的表现基线
+- **THEN** 场景只有一个启用的主摄像机、一个主方向光、一个固定 NightFill 和两盏批准局部灯；相机位置、旋转、FOV、音频监听器与灯光初始值恢复为 Apply 中记录的最终验收值，画面与证据截图一致
 
 #### Scenario: Camera framing changes only affect acceptance framing
-- **WHEN** 为展示六个区域和道路而调整主摄像机位置或旋转
-- **THEN** 摄像机保持斜俯视构图与单一固定模式，不引入运行时输入、跟随、切换或控制器脚本
+
+- **WHEN** 主摄像机被检查或为新地图调整取景
+- **THEN** 它仍是 `Village/Camera/VillageCamera` 的唯一主摄像机，采用经实际 Game View 审核并记录的新位置、旋转与 FOV，不包含运行时输入、跟随、双模式或控制器脚本
+
+#### Scenario: Dynamic runtime presentation remains structurally bounded
+
+- **WHEN** World Runtime 应用权威或预览昼夜表现
+- **THEN** 灯光集合仍只包含 `Village/Lighting/Directional Light`、`Village/Lighting/NightFill`、`Village/Lighting/NightLights/Bonfire Light` 和 `Village/Lighting/NightLights/Lantern Light`；不创建额外 Camera 或 Light，`RenderSettings.sun`、NightFill、Trilight ambient、soft shadows 和 fog 状态符合最终批准基线
+
+#### Scenario: Main light direction remains fixed through the day
+
+- **WHEN** World Runtime 依次应用权威或预览 `00:00`、`06:00`、`08:00`、`12:00` 和 `18:00`
+- **THEN** `Village/Lighting/Directional Light` 在全部时间样本中保持同一世界朝向，场景阴影方向不随昼夜循环旋转，时段变化来自光色、强度与环境光
+
+#### Scenario: Daytime uses a warm orange-yellow palette
+
+- **WHEN** 检查 `06:00`、`08:00`、`12:00` 和 `18:00` 的主光与环境光
+- **THEN** 主光呈现暖橙黄色系而非纯白、冷蓝或深蓝，且相邻时段仍有合理的色温与强度差异，场景保持清晰可读
+
+#### Scenario: Midnight uses deep blue with minimum visibility
+
+- **WHEN** World Runtime 展示权威或预览 `00:00`
+- **THEN** 主光呈现深蓝色，地面、建筑、桥梁和道路仍具有可辨认轮廓与通行区域，Trilight 环境光不降至不可读黑屏，两盏暖色局部灯在批准位置正常启用
+
+#### Scenario: Midnight transition is color driven and continuous
+
+- **WHEN** 时间从 `23:59` 推进到 `00:00`
+- **THEN** 主光朝向前后一致，光色、强度和环境光连续过渡，没有方向跳转、闪黑或额外灯光突然创建
+
+#### Scenario: Night remains minimally readable
+
+- **WHEN** World Runtime 展示权威或预览午夜
+- **THEN** 场景地面、建筑、桥梁和道路在新场景中仍最低限度可见，两盏局部灯在批准位置提供暖色照明，且没有依赖未登记额外灯光才能辨认
 
 ### Requirement: Scene contains no deferred gameplay systems
-Village SHALL NOT 实现玩家移动控制器、双模式摄像机、游戏时钟、EventBus、NPC、Utility AI、行为树、NavMesh 或存档系统。
+
+Village SHALL permit only the approved World Runtime hierarchy and exact allowlisted runtime components for world initialization, authoritative time control, day-night presentation and runtime debug UI. It SHALL NOT implement player movement, dual-mode camera, NPCs, Utility AI, behavior trees, NavMesh, persistence or other later gameplay systems.
+
+#### Scenario: Fixed camera remains controller-free
+
+- **WHEN** 检查 `Village/Camera/VillageCamera`
+- **THEN** 摄像机只包含取得批准画面所需的 Camera、Transform、AudioListener 与已登记后处理组件，不包含输入、跟随、第一/第三人称切换、Cinemachine 或任何摄像机控制器脚本
+
+#### Scenario: Runtime components coexist with art build tooling
+
+- **WHEN** 在正式场景同时运行批准的场景集成校验与 World Runtime 安装入口
+- **THEN** 美术包装、Collider、锚点、安全边界、Camera、Lighting、Bootstrap、EventSystem 和调试 UI 各自维持单一所有权，工具只维护自有对象且不删除或重新生成作者布局
 
 #### Scenario: Foundation scene remains gameplay-neutral
+
 - **WHEN** 检查 Village 场景对象、Prefab 和脚本
-- **THEN** 场景仅包含静态美术、基础 Collider、灯光、固定摄像机、普通空间锚点和 Editor 验证所需内容，不存在本 Change 范围外玩法系统的控制器、运行逻辑或导航数据
+- **THEN** 作者美术、正式集成包装、静态 Collider 代理、普通空间锚点和 Editor 验证内容保持既定结构，场景仅额外包含批准且有明确职责的 World Runtime 与调试 UI 组件
+
+#### Scenario: Runtime hierarchy is exact and minimal
+
+- **WHEN** Village runtime hierarchy is inspected
+- **THEN** custom runtime code is limited to `WorldBootstrap` and `DayNightCycle` at `Village/WorldRuntime` and `RuntimeDebugUI` at `Village/DebugCanvas`; standard UGUI, TMP and EventSystem components are limited to the approved `Village/DebugCanvas` and `Village/EventSystem` subtrees; lights are limited to the exact four approved paths
+
+#### Scenario: Unapproved runtime system is rejected
+
+- **WHEN** Village 中出现玩家控制器、摄像机控制器或双模式逻辑、NPC、Utility AI、行为树、NavMesh、Rigidbody、Animator、持久化、其他未批准运行时组件，或任何额外 Directional/Point/Spot/Rect Light
+- **THEN** 场景验证失败并报告具体对象与组件，不以“存在任意运行时脚本”或“存在任意 Light”作为放宽条件
+
+#### Scenario: Runtime installer remains idempotent on replacement scene
+
+- **WHEN** `Tools/Hearthvale/Install World Runtime in Village` 在替换后的正式场景重复执行
+- **THEN** 它保留作者美术、集成包装、Collider 代理、17 个锚点、安全边界、场景 GUID、Camera、Bootstrap、EventSystem 和时间源，不创建重复根或静默覆盖人工调整
+
+#### Scenario: Runtime components are removable without scene-art loss
+
+- **WHEN** 移除 World Runtime 根、配置引用和调试 UI
+- **THEN** 作者美术实例、正式功能标记、Collider 代理、空间锚点、安全边界、批准灯光和固定相机取景仍可独立保留并恢复
 
 ### Requirement: Scene references survive editor round-trip
 Village 及其第三方模型、纹理、Prefab、材质和渲染设置 SHALL 保持有效引用与必要 `.meta` 文件，重新打开工程后不得出现缺失脚本、缺失资源、缺失材质或损坏 GUID。
@@ -76,3 +162,84 @@ Village 及其第三方模型、纹理、Prefab、材质和渲染设置 SHALL �
 #### Scenario: Reopen project without scene breakage
 - **WHEN** 保存并关闭工程后重新使用同一 Unity 版本打开 Village
 - **THEN** 场景、第三方资源、Prefab、材质、纹理、灯光和摄像机引用保持完整，Console 中没有由本 Change 引入的缺失引用或 GUID 冲突错误
+
+### Requirement: Formal Village uses an approved standalone replacement scene
+
+正式世界 MUST 保持 `Assets/_Project/Scenes/Village.unity`、GUID `48d50c9e36743b5478872439d8aacf31`、Build Settings 首位和单场景加载；作者 Demo Scene 只作为未修改的源资产，正式场景 MUST 自包含运行，不依赖额外加载场景。
+
+#### Scenario: Scene identity remains stable
+
+- **WHEN** Unity 打开工程、Build Settings 和正式 Village
+- **THEN** 正式场景路径与 GUID 未改变，仍是首个构建场景，并在 Single 模式进入和退出 Play Mode 时正常加载、卸载且无缺失场景
+
+#### Scenario: Source Demo remains unchanged
+
+- **WHEN** Apply 完成后审计第三方包
+- **THEN** `Assets/ThirdParty/OccaSoftware/LowPolyFantasyVillage/Samples/Demo/Scene/Village.unity` 及其源 FBX、材质、纹理和 `.meta` 内容未被正式集成改写，源场景仍可独立打开
+
+#### Scenario: Formal scene does not additively load the demo
+
+- **WHEN** 检查正式 Village 的运行时场景集合与场景脚本
+- **THEN** 只有一个正式 Village active scene，没有通过 Additive 加载源 Demo，也没有第二套 Bootstrap、Camera、EventSystem 或时间推进来源
+
+### Requirement: Seventeen spatial anchors preserve the established business semantics
+
+正式场景 SHALL 提供 17 个普通 `Transform` 锚点，分别表达 Farm House entrance、Farm Stable entrance、Market Bonfire、四个 Market Stall、Market Well、三个 Residence entrance、Smithy Anvil work、Smithy entrance、Smithy Workbench work、Tavern entrance 与两个 Tavern Table interaction。锚点 MUST 根据新场景实际入口、工具面和社会对象重新定位，不得创建完整地点注册或业务组件。
+
+#### Scenario: Anchor inventory is complete
+
+- **WHEN** 验证器枚举正式层级中的批准锚点
+- **THEN** 17 个语义均恰好出现一次，名称稳定且每个对象只有普通 `Transform`，没有碰撞体、Renderer、运行时脚本或业务状态
+
+#### Scenario: Entrances face usable routes
+
+- **WHEN** 检查四个建筑入口锚点及其他 Entrance 语义
+- **THEN** 每个锚点位于建筑或通道外侧的可站立面，朝向实际入口或通行方向，并与新场景道路、桥或开放地面连续连接
+
+#### Scenario: Work and interaction positions face their targets
+
+- **WHEN** 检查 Smithy Anvil/Workbench、Market Bonfire/Stall/Well 与 Tavern Table 锚点
+- **THEN** 工作锚点代表操作者站位并朝向实际工具面，交互锚点位于对象可达侧并以合理方向面向交互目标，不落入水体、树木、墙体、箱笼、长椅或其他碰撞体
+
+#### Scenario: Anchors provide future controller clearance
+
+- **WHEN** 对每个锚点执行静态地面与净空测量
+- **THEN** 锚点贴地或位于匹配的站立面，至少具有 `1 m` 站立半径和 `2 m` 障碍净空；本轮以静态检查为限，不声明已通过实际移动或寻路
+
+### Requirement: Formal collision follows the authored replacement map
+
+正式场景 SHALL 基于作者实际地图建立受控静态碰撞代理与不可见安全边界，使地面、道路、建筑、水域、桥梁、悬崖、围栏和主要障碍形成可审计的可活动区域；第三方 MeshCollider 与 FBX 导入碰撞不得未经审核直接作为最终玩法碰撞。
+
+#### Scenario: Gameplay collision proxies cover authored blockers
+
+- **WHEN** 检查正式集成层级中的 Collider 代理
+- **THEN** 地面与连续道路可站立，建筑、树干、水域、桥、悬崖、围栏和大型障碍具有与视觉模型匹配的静态阻挡或边界，装饰草花和小型景物不会形成无意义阻碍
+
+#### Scenario: Bridges and water remain unambiguous
+
+- **WHEN** 检查桥面、河岸与水域代理
+- **THEN** 桥梁提供连续可站立连接，水域不可直接穿越，桥两端与新场景道路或地面连接，且没有悬空 Collider、缝隙或错误 Trigger 让角色落入不可恢复区域
+
+#### Scenario: Boundary follows actual authored extent
+
+- **WHEN** 验证安全边界与地图可达外缘
+- **THEN** 启用、非 Trigger 的不可见静态边界按新地图实际范围闭合，与地面或林带协调并保留出生点、道路、桥和 17 个锚点净空；不要求或重建旧 `80 × 80 m` 边界
+
+#### Scenario: Collision validation does not overclaim gameplay acceptance
+
+- **WHEN** Apply 报告碰撞与安全结果
+- **THEN** 报告明确这是静态 Collider、地面和净空验证，尚未安装 AI Navigation、未烘焙正式 NavMesh、未实现 CharacterController，也不代表实际角色移动或 NPC 寻路已通过
+
+### Requirement: Legacy art generation cannot replace the formal scene
+
+旧地图专属 `Tools/Hearthvale/Build Art Village` SHALL 在 replacement Change 后不能重新生成、清空或覆盖正式 Village；若条目保留，它 MUST 在检测到替换场景所有权时明确拒绝执行并提示恢复或迁移路径。
+
+#### Scenario: Legacy build command is attempted
+
+- **WHEN** 开发者在替换后的正式场景执行旧 Build Art Village 菜单
+- **THEN** 工具拒绝修改场景、Prefab、材质或 GUID，并报告替换场景不允许旧地图生成器接管
+
+#### Scenario: Valuable validation remains available
+
+- **WHEN** 旧生成路径被禁用
+- **THEN** GUID/`.meta`、URP 资源、唯一 Camera/Bootstrap/EventSystem、碰撞净空、17 个锚点和场景生命周期等通用验证仍通过正式校验入口运行

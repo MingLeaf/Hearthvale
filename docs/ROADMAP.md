@@ -1,10 +1,10 @@
 # Hearthvale 开发路线与里程碑 V1.1
 
 - 文档状态：当前开发阶段、阶段顺序、完成状态、下一里程碑与阶段退出条件的唯一来源
-- 最后更新：2026-12-06
-- 已完成：`phase1-project-foundation`（2026-12-05）、`phase1-village-art-integration`（2026-12-06）
-- 当前 Change：无
-- 下一计划：`phase1-world-runtime`（尚未创建）
+- 最后更新：2026-12-13
+- 已完成：`phase1-project-foundation`（2026-12-05）、`phase1-village-art-integration`（2026-12-06）、`phase1-world-runtime`（2026-12-09，带人工验收 carryover）、`phase1-engineering-regression-guards`（2026-12-09）、`phase1-village-scene-replacement`（2026-12-13，已归档，人工验收通过）
+- 当前 Change：无；`phase1-player-controller` 尚未创建
+- 下一计划：`phase1-player-controller`（尚未创建）
 - 目标：以可玩纵向闭环为主线推进，逐步扩展至完整 MVP。
 
 ## 1. 执行原则
@@ -67,12 +67,17 @@
 - 当前边界：`download/` 中四套原始归档继续保持 Git ignored 且未被修改；未启用 Git LFS，未导入 Character Pack，未提前实现玩家、NPC、NavMesh 或其他后续玩法系统。
 - 场景状态：正式美术已冻结；FPS、Draw Call、GPU Frame Time 未测量，NavMesh 与玩家运行时碰撞尚未验证。
 
-#### 1.3 `phase1-world-runtime`：后续 Change，尚未创建
+#### 1.3 `phase1-world-runtime`：已完成并归档（人工验收 carryover）
 
-- 依赖：在 `phase1-village-art-integration` 完成并通过人工验收后启动。
-- 目标：在正式场景基础上实现游戏时钟、昼夜阶段、暂停/恢复/加速、居民模式基础移动、观察模式摄像机、强类型 EventBus 和最小模块装配。
-- 原因：先稳定正式美术资源、场景引用和碰撞基础，再建设运行时行为，减少灰盒替换导致的返工。
-- 具体输入映射、摄像机行为、时间推进规则和事件契约由对应 OpenSpec Change 定义；本路线不提前实现后续功能。
+- 完成日期：2026-12-09。
+- 归档位置：`openspec/changes/archive/2026-12-09-phase1-world-runtime/`。
+- 依赖：`phase1-village-art-integration` 已完成并通过人工验收。
+- 结果：已实现唯一权威游戏时钟、逐边界时间事件、强类型同步 EventBus、暂停/恢复/加速、四灯昼夜表现、生命周期安全和最小 Debug UI；正式规格 `world-time-runtime`、`runtime-debug-ui` 已同步，`village-greybox` Delta 已完成演进。
+- 自动化结果：Unity 编译通过；EditMode 117 / 117、PlayMode 7 / 7 通过；Village Validator 无错误；Builder 回归与两次场景 SHA-256 幂等检查通过。
+- 范围边界：本 Change 不包含居民移动、玩家角色或观察模式摄像机；这些能力按后续独立 Change 推进。
+- 后续顺序：`phase1-player-controller`，然后 `phase1-camera-system`。后两个 Change 尚未创建，不得提前实施。
+- 未完成 carryover：最终七张 Game View 截图、实际 Game View 按钮交互和最终夜间视觉确认仍待人工验收，不从自动化结果推断为通过。
+- 原因：先稳定正式美术资源、场景引用和碰撞基础，再建设可独立验收的世界运行时，减少灰盒替换和后续输入/摄像机耦合导致的返工。
 
 **Phase 1 退出条件**
 
@@ -209,6 +214,6 @@ VS-1 从 Phase 1-4 抽取闭环所需能力，并包含 Phase 7 的最小持久�
 
 ## 4. 下一项工作
 
-**`phase1-village-art-integration`** 已完成人工视觉验收、OpenSpec Archive 与本地 Git 提交。正式场景美术已冻结；当前未测量 FPS、Draw Call 或 GPU Frame Time，也未验证 NavMesh 或玩家运行时碰撞。
+**`phase1-village-scene-replacement`** 已于 2026-12-13 完成并归档：作者完整场景、六类功能区域、PlayerSpawn、17 个锚点、静态碰撞、安全边界、固定方向光色昼夜、Market Bonfire 与已修正的 Tavern 挂墙 Lantern 均完成。任务 `44/44` 全部勾选；完整 EditMode `98/0/26`、PlayMode `7/0`、Validator PASS、OpenSpec strict validation、最终 Game View/Scene View 与人工查看均通过。按用户指令，8.4 不生成新截图。归档位置：`openspec/changes/archive/2026-12-13-phase1-village-scene-replacement/`。
 
-下一项路线工作为 **`phase1-world-runtime`**。该 Change 尚未创建，须单独编写 OpenSpec Proposal 并获得人工批准，不得提前实现玩家控制、双模式摄像机、游戏时钟、EventBus、NPC、NavMesh 或存档系统。
+下一项计划为 **`phase1-player-controller`**，之后为 **`phase1-camera-system`**；两者均尚未创建，须分别编写 OpenSpec Proposal 并获得人工批准，不得提前实施。Phase 1 原有退出条件保持不变，包括居民/观察模式切换和 Windows 构建验证。

@@ -2,7 +2,7 @@
 
 一款面向 Windows PC 的 Unity 单机 AI 沙盒社会模拟游戏。玩家可以作为村庄居民参与生活，也可以切到观察模式查看 NPC 的需求、记忆、关系、计划和行为，并向世界投放事件。
 
-> 当前状态：**`phase1-village-art-integration` 已完成实施、人工视觉验收归档与本地提交，场景美术已冻结**。工程已配置 URP `14.0.12` 与 Input System `1.14.2`，Village 已替换为统一 Low Poly 的正式中世纪村庄基础场景，并在地图外缘设置不可见安全 Collider；目前尚无可玩的玩家或 NPC 游戏流程。下一项路线工作为 `phase1-world-runtime`，尚未创建 Change，当前进度以 [docs/ROADMAP.md](docs/ROADMAP.md) 为准。
+> 当前状态：**`phase1-village-scene-replacement` Apply 已完成（40/40），等待 Archive 授权**。正式 `Village.unity` 已保留路径与 GUID，并接入 OccaSoftware Low Poly Fantasy Village 作者完整场景；六类功能区域、PlayerSpawn、17 个普通 Transform 锚点、项目 Collider 代理、四段安全边界和固定方向光色昼夜配置已完成。昼夜由暖橙黄白天、深蓝午夜、强度与 Trilight 环境光表达，Runtime Debug UI 支持 `1x/2x/4x/10x`；编辑态不使用全屏雾，Runtime 启动后采用低密度环境色雾并恢复基线。完整 EditMode 为 98 通过 / 0 失败 / 26 忽略，PlayMode 为 7 通过 / 0 失败；Validator、Game View、Scene View、工程重开和人工视觉验收均通过。工程继续使用 Unity `2022.3.62f3c1`、URP `14.0.12` 与 Input System `1.14.2`；玩家控制、摄像机控制、NPC、NavMesh 和地点注册尚未实现。
 
 ## 项目目标
 
@@ -34,9 +34,9 @@
 - Git
 - OpenSpec CLI `2.3.0`
 
-`Assets/_Project/Scenes/Village.unity` 是当前 Build Settings 的首个场景。该 Change 已从 `download/` 选择性导入 Quaternius CC0 资源中的 57 个 FBX、13 张纹理和 3 份 License；原始 ZIP 仍由 Git 忽略且未被修改，Ultimate Animated Character Pack 仅调查、未导入。AI Navigation、Newtonsoft.Json 和 SQLite 尚未安装。
+`Assets/_Project/Scenes/Village.unity` 是当前 Build Settings 的首个场景，并保留 GUID `48d50c9e36743b5478872439d8aacf31`。当前正式美术来源是 OccaSoftware `Low Poly Fantasy Village Environment` `0.1.0`（Standard Unity Asset Store EULA，Extension Asset）；作者完整场景实例来自隔离目录中的 `Samples/Demo/Scene/Village.fbx`。源资源保持本地导入并按精确忽略规则不提交，恢复步骤见 [docs/LOCAL_THIRD_PARTY_IMPORT.md](docs/LOCAL_THIRD_PARTY_IMPORT.md)。Quaternius CC0 资源仅保留为前序 Change 的历史记录，不再是当前正式村庄美术来源。AI Navigation、Newtonsoft.Json 和 SQLite 尚未安装。
 
-正式场景当前实测包含 1,669 个 Transform、292 个 Renderer、31 个不同材质、12 张不同纹理和 54 个不同 Mesh；静态场景字段口径下为 116,419 个独立三角面、681,432 个实例化三角面。Draw Call、FPS 与 GPU Frame Time 尚未测量。
+当前正式场景使用单次 `Village/AuthorLayout/Visual/FullScene` 实例，并已建立 Market、Farm、Smithy、Tavern、Residences、Woodland、PlayerSpawn 及 17 个稳定锚点。区域范围、锚点坐标和静态净空见 [LAYOUT_MAPPING.md](docs/evidence/phase1-village-scene-replacement/LAYOUT_MAPPING.md) 与 [COLLISION_ANCHOR_MEASUREMENTS.tsv](docs/evidence/phase1-village-scene-replacement/COLLISION_ANCHOR_MEASUREMENTS.tsv)。项目自有 Collider 代理与安全边界已通过静态检查，但实际角色移动、NPC 寻路与运行时通行尚未验收；Draw Call、FPS 与 GPU Frame Time 尚未测量。
 
 ### 计划采用
 
@@ -108,7 +108,8 @@ Hearthvale/
 1. 使用 Unity Hub 安装或选择 Unity `2022.3.62f3c1`。
 2. 用该版本打开仓库根目录。
 3. 首次打开会重新生成 `Library/` 等本地缓存，这些目录不会进入 Git。
-4. 当前可打开 Village 正式 Low Poly 场景进行检查；场景尚不包含玩家控制、NPC 或可玩的游戏流程。
+4. 当前可打开 Village 正式 Low Poly 场景验证昼夜运行时、暂停/恢复、`1x/2x/4x/10x` 和视觉预览 Debug UI；场景尚不包含玩家控制、NPC 或可玩的游戏流程。
+5. 正式场景证据采集入口为 `Hearthvale/Village Replacement/7.3-7.5 Capture Replacement Evidence`；输出位于 `docs/evidence/phase1-village-scene-replacement/`。近地视角只是临时取景，不代表玩家控制已实现。
 
 ## 安全与版本控制
 
@@ -119,8 +120,8 @@ Hearthvale/
 
 ## 当前已知缺口
 
-- Village 已完成正式 Low Poly 美术替换、17 个空间锚点、基础 Collider 和四段不可见地图安全边界；场景美术已冻结，Character Pack 仍仅完成调查。
-- 尚无玩家移动、双模式摄像机、游戏时钟、EventBus、NPC 或可运行的玩法闭环。
+- Village 已安装作者完整场景、六类功能区域、PlayerSpawn、17 个普通 Transform 锚点、项目 Collider 代理和四段安全边界；角色移动和 NPC 寻路尚未实现或验收。
+- World Runtime 已形成独立于表现层的权威时间与强类型事件基础；尚无玩家移动、双模式摄像机、NPC 或可运行的玩法闭环。
 - 尚未安装 AI Navigation、Newtonsoft.Json 或 SQLite。
 - 尚无 Windows 可运行构建。
-- NavMesh、玩家 CharacterController 碰撞和运行时通行尚未验证；FPS、Draw Call 与 GPU Frame Time 尚未测量。
+- NavMesh、玩家 CharacterController 碰撞和运行时通行尚未验证；FPS、Draw Call 与 GPU Frame Time 尚未测量。静态 Collider 验收不能替代这些运行时验证。

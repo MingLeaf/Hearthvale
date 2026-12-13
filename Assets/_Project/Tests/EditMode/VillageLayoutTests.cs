@@ -1,6 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
-using Hearthvale.Editor.VillageArt;
+using Hearthvale.Editor.VillageReplacement;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -12,51 +13,52 @@ namespace Hearthvale.Tests.EditMode
     public sealed class VillageLayoutTests
     {
         private const string VillageScenePath = "Assets/_Project/Scenes/Village.unity";
-        private const float ClearanceTolerance = 0.01f;
+        private const string VillageSceneGuid = "48d50c9e36743b5478872439d8aacf31";
+        private const string AuthorFbxPath =
+            "Assets/ThirdParty/OccaSoftware/LowPolyFantasyVillage/Samples/Demo/Scene/Village.fbx";
+        private const string AuthorDemoScenePath =
+            "Assets/ThirdParty/OccaSoftware/LowPolyFantasyVillage/Samples/Demo/Scene/Village.unity";
 
-        private static readonly string[] MainRoads =
+        private static readonly string[] LandmarkAreas =
         {
-            "Village/Environment/Roads/MainRoad_NorthSouth",
-            "Village/Environment/Roads/MainRoad_EastWest"
+            "Market",
+            "Farm",
+            "Smithy",
+            "Tavern",
+            "Residences"
         };
 
-        private static readonly string[] SpurRoads =
+        private static readonly string[] ApprovedAnchorPaths =
         {
-            "Village/Environment/Roads/SpurRoad_Farm",
-            "Village/Environment/Roads/SpurRoad_Smithy",
-            "Village/Environment/Roads/SpurRoad_Tavern",
-            "Village/Environment/Roads/SpurRoad_Residences"
+            "Village/Landmarks/Farm/Anchors/FarmHouseEntrance",
+            "Village/Landmarks/Farm/Anchors/FarmStableEntrance",
+            "Village/Landmarks/Market/Anchors/MarketBonfire",
+            "Village/Landmarks/Market/Anchors/MarketStall01",
+            "Village/Landmarks/Market/Anchors/MarketStall02",
+            "Village/Landmarks/Market/Anchors/MarketStall03",
+            "Village/Landmarks/Market/Anchors/MarketStall04",
+            "Village/Landmarks/Market/Anchors/MarketWell",
+            "Village/Landmarks/Residences/Anchors/ResidenceEntranceA",
+            "Village/Landmarks/Residences/Anchors/ResidenceEntranceB",
+            "Village/Landmarks/Residences/Anchors/ResidenceEntranceC",
+            "Village/Landmarks/Smithy/Anchors/SmithyAnvilWork",
+            "Village/Landmarks/Smithy/Anchors/SmithyEntrance",
+            "Village/Landmarks/Smithy/Anchors/SmithyWorkbenchWork",
+            "Village/Landmarks/Tavern/Anchors/TavernEntrance",
+            "Village/Landmarks/Tavern/Anchors/TavernTable01",
+            "Village/Landmarks/Tavern/Anchors/TavernTable02"
         };
-
-        private static readonly string[] BuildingCollisions =
-        {
-            "Village/Landmarks/Farm/Art/HV_Farm_House/Collision",
-            "Village/Landmarks/Farm/Art/HV_Farm_Stable/Collision",
-            "Village/Landmarks/Smithy/Art/HV_Smithy_Blacksmith/Collision",
-            "Village/Landmarks/Tavern/Art/HV_Tavern_Inn/Collision",
-            "Village/Landmarks/Residences/Art/HV_Residence_A/Collision",
-            "Village/Landmarks/Residences/Art/HV_Residence_B/Collision",
-            "Village/Landmarks/Residences/Art/HV_Residence_C/Collision"
-        };
-
-        private static readonly (string Road, string Target)[] SpurTargets =
-        {
-            ("Village/Environment/Roads/SpurRoad_Farm", "Village/Landmarks/Farm/Art/HV_Farm_Stable/Collision"),
-            ("Village/Environment/Roads/SpurRoad_Smithy", "Village/Landmarks/Smithy/Art/HV_Smithy_Blacksmith/Collision"),
-            ("Village/Environment/Roads/SpurRoad_Tavern", "Village/Landmarks/Tavern/Art/HV_Tavern_Inn/Collision"),
-            ("Village/Environment/Roads/SpurRoad_Residences", "Village/Landmarks/Residences/Art/HV_Residence_A/Collision")
-        };
-
-        private static readonly string[] LargeRockCollisions = Enumerable.Range(1, 6)
-            .Select(index => $"Village/Environment/Woodland/Art/HV_Rock_{index:00}/Collision")
-            .ToArray();
 
         private Scene scene;
         private bool openedByTest;
+        private SceneStateSnapshot sceneBaseline;
 
         [SetUp]
         public void OpenVillageAdditively()
         {
+            sceneBaseline = SceneStateSnapshot.Capture();
+            sceneBaseline.AssertSafeForAdditiveIsolation(nameof(VillageLayoutTests));
+
             var existing = SceneManager.GetSceneByPath(VillageScenePath);
             if (existing.IsValid() && existing.isLoaded)
             {
@@ -73,500 +75,707 @@ namespace Hearthvale.Tests.EditMode
         [TearDown]
         public void CloseVillageIfOpenedByTest()
         {
-            if (openedByTest && scene.IsValid() && scene.isLoaded)
+            try
             {
-                Assert.That(EditorSceneManager.CloseScene(scene, true), Is.True);
+                if (openedByTest && scene.IsValid() && scene.isLoaded)
+                {
+                    Assert.That(EditorSceneManager.CloseScene(scene, true), Is.True);
+                }
+            }
+            finally
+            {
+                sceneBaseline.RestoreActiveScene();
+                sceneBaseline.AssertRestored(nameof(VillageLayoutTests));
             }
         }
 
         [Test]
-        public void RequiredZonesAndNamedRootsExist()
+        public void FormalSceneHasOneApprovedAuthorFullScene()
         {
-            var requiredPaths = new[]
+            var root = GetVillageRoot();
+            var fullScene = RequiredTransform(root, VillageReplacementSpatialInstaller.FullScenePath);
+            var nearestPrefabPath = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(fullScene.gameObject);
+            TestContext.WriteLine(
+                "LAYOUT_DIAGNOSTIC fullScene=" + DescribeTransform(fullScene, root) +
+                "; isPrefabInstance=" + PrefabUtility.IsPartOfPrefabInstance(fullScene.gameObject) +
+                "; nearestPrefabPath=" + nearestPrefabPath);
+            Assert.That(
+                PrefabUtility.IsPartOfPrefabInstance(fullScene.gameObject),
+                Is.True,
+                "FullScene must be a prefab instance. " + DescribeTransform(fullScene, root));
+            Assert.That(
+                nearestPrefabPath,
+                Is.EqualTo(AuthorFbxPath),
+                "FullScene must use the approved author FBX. actual=" + nearestPrefabPath);
+
+            var allFullScenePaths = root.GetComponentsInChildren<Transform>(true)
+                .Where(transform => string.Equals(transform.name, "FullScene", StringComparison.Ordinal))
+                .Select(transform => GetPath(transform, root))
+                .ToArray();
+            Assert.That(
+                allFullScenePaths,
+                Is.EquivalentTo(new[] { VillageReplacementSpatialInstaller.FullScenePath }),
+                "Unexpected FullScene instances. actual=[" + string.Join(", ", allFullScenePaths) + "]");
+            var actualGuid = AssetDatabase.AssetPathToGUID(VillageScenePath);
+            Assert.That(actualGuid, Is.EqualTo(VillageSceneGuid), "Formal scene GUID changed. actual=" + actualGuid);
+
+            var dependencies = AssetDatabase.GetDependencies(VillageScenePath, true);
+            var dependencySummary = string.Join(", ", dependencies.Where(path =>
+                string.Equals(path, AuthorFbxPath, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(path, AuthorDemoScenePath, StringComparison.OrdinalIgnoreCase)));
+            Assert.That(
+                dependencies,
+                Does.Contain(AuthorFbxPath),
+                "Formal scene is missing the author FBX dependency. matchingDependencies=[" + dependencySummary + "]");
+            Assert.That(
+                dependencies,
+                Does.Not.Contain(AuthorDemoScenePath),
+                "Formal scene must not depend on the author Demo Scene. matchingDependencies=[" + dependencySummary + "]");
+        }
+
+        [Test]
+        public void RequiredRegionsWoodlandAndSpawnExist()
+        {
+            var root = GetVillageRoot();
+            var landmarks = RequiredTransform(root, VillageReplacementSpatialInstaller.LandmarksPath);
+            AssertOnlyTransform(landmarks.gameObject, VillageReplacementSpatialInstaller.LandmarksPath);
+            var landmarkChildren = DirectChildNames(landmarks);
+            Assert.That(
+                landmarkChildren,
+                Is.EquivalentTo(LandmarkAreas),
+                "Landmarks children. actual=[" + string.Join(", ", landmarkChildren) + "]");
+
+            foreach (var area in LandmarkAreas)
+            {
+                var areaPath = VillageReplacementSpatialInstaller.LandmarksPath + "/" + area;
+                var areaTransform = RequiredTransform(root, areaPath);
+                AssertOnlyTransform(areaTransform.gameObject, areaPath);
+                var areaChildren = DirectChildNames(areaTransform);
+                var expectedChildren = area == "Market" || area == "Tavern"
+                    ? new[] { "Anchors", "Collision", "Art" }
+                    : new[] { "Anchors", "Collision" };
+                Assert.That(
+                    areaChildren,
+                    Is.EquivalentTo(expectedChildren),
+                    areaPath + " children. actual=[" + string.Join(", ", areaChildren) + "]");
+                AssertOnlyTransform(RequiredTransform(root, areaPath + "/Anchors").gameObject, areaPath + "/Anchors");
+                AssertOnlyTransform(RequiredTransform(root, areaPath + "/Collision").gameObject, areaPath + "/Collision");
+            }
+
+            var woodland = RequiredTransform(root, VillageReplacementSpatialInstaller.WoodlandPath);
+            AssertOnlyTransform(woodland.gameObject, VillageReplacementSpatialInstaller.WoodlandPath);
+            Assert.That(
+                DirectChildNames(woodland),
+                Is.EquivalentTo(new[] { "Collision" }),
+                woodland.name + " children. actual=[" + string.Join(", ", DirectChildNames(woodland)) + "]");
+            var woodlandCollision = RequiredTransform(
+                root,
+                VillageReplacementSpatialInstaller.WoodlandPath + "/Collision");
+            AssertOnlyTransform(woodlandCollision.gameObject, VillageReplacementSpatialInstaller.WoodlandPath + "/Collision");
+            Assert.That(
+                DirectChildNames(woodlandCollision),
+                Is.EquivalentTo(new[] { "Trees", "Cliffs" }),
+                VillageReplacementSpatialInstaller.WoodlandPath + "/Collision children.");
+
+            var spawnRoot = RequiredTransform(root, VillageReplacementSpatialInstaller.SpawnPath);
+            AssertOnlyTransform(spawnRoot.gameObject, VillageReplacementSpatialInstaller.SpawnPath);
+            var spawnChildren = DirectChildNames(spawnRoot);
+            Assert.That(
+                spawnChildren,
+                Is.EquivalentTo(new[] { "PlayerSpawn" }),
+                "Spawn children. actual=[" + string.Join(", ", spawnChildren) + "]");
+            RequiredTransform(root, VillageReplacementSpatialInstaller.PlayerSpawnPath);
+        }
+
+        [Test]
+        public void ExactlySeventeenApprovedAnchorsUseStablePaths()
+        {
+            var root = GetVillageRoot();
+            var actualPaths = LandmarkAreas
+                .Select(area => RequiredTransform(
+                    root,
+                    VillageReplacementSpatialInstaller.LandmarksPath + "/" + area + "/Anchors"))
+                .SelectMany(container => container.Cast<Transform>())
+                .Select(anchor => GetPath(anchor, root))
+                .OrderBy(path => path, StringComparer.Ordinal)
+                .ToArray();
+            var expectedPaths = ApprovedAnchorPaths.OrderBy(path => path, StringComparer.Ordinal).ToArray();
+
+            Assert.That(actualPaths.Length, Is.EqualTo(17),
+                "Anchor count. actual=[" + string.Join(", ", actualPaths) + "]");
+            Assert.That(
+                actualPaths,
+                Is.EqualTo(expectedPaths),
+                "Anchor paths differ. missing=[" +
+                string.Join(", ", expectedPaths.Except(actualPaths, StringComparer.Ordinal)) +
+                "]; unexpected=[" +
+                string.Join(", ", actualPaths.Except(expectedPaths, StringComparer.Ordinal)) + "]");
+        }
+
+        [Test]
+        public void AnchorsArePlainTransformsInsideTheirApprovedArea()
+        {
+            var root = GetVillageRoot();
+            foreach (var anchorPath in ApprovedAnchorPaths)
+            {
+                var anchor = RequiredTransform(root, anchorPath);
+                AssertOnlyTransform(anchor.gameObject, anchorPath);
+                Assert.That(anchor.childCount, Is.Zero, anchorPath);
+                Assert.That(anchor.GetComponent<Collider>(), Is.Null, anchorPath);
+                Assert.That(anchor.GetComponent<Rigidbody>(), Is.Null, anchorPath);
+                Assert.That(anchor.GetComponents<MonoBehaviour>(), Is.Empty, anchorPath);
+
+                var area = anchorPath.Split('/')[2];
+                var bounds = VillageReplacementSpatialInstaller.GetRegionBounds(area);
+                var boundedPosition = new Vector3(anchor.position.x, bounds.center.y, anchor.position.z);
+                Assert.That(
+                    bounds.Contains(boundedPosition),
+                    Is.True,
+                    anchorPath + " must remain inside its approved region bounds. worldPosition=" +
+                    FormatVector(anchor.position) + "; boundedPosition=" + FormatVector(boundedPosition) +
+                    "; boundsCenter=" + FormatVector(bounds.center) + "; boundsSize=" + FormatVector(bounds.size) +
+                    "; boundsMin=" + FormatVector(bounds.min) + "; boundsMax=" + FormatVector(bounds.max) +
+                    "; details=" + DescribeTransform(anchor, root));
+            }
+        }
+
+        [Test]
+        public void PlayerSpawnIsAPlainTransformBeforePlayerController()
+        {
+            var root = GetVillageRoot();
+            var spawn = RequiredTransform(root, VillageReplacementSpatialInstaller.PlayerSpawnPath);
+            AssertOnlyTransform(spawn.gameObject, VillageReplacementSpatialInstaller.PlayerSpawnPath);
+            var spawnDetails = DescribeTransform(spawn, root);
+            Assert.That(spawn.childCount, Is.Zero, "PlayerSpawn must not have children. " + spawnDetails);
+            Assert.That(
+                spawn.GetComponent<CharacterController>(),
+                Is.Null,
+                "PlayerSpawn must not have a CharacterController. " + spawnDetails);
+            Assert.That(spawn.GetComponent<Collider>(), Is.Null, "PlayerSpawn must not have a Collider. " + spawnDetails);
+            Assert.That(spawn.GetComponent<Rigidbody>(), Is.Null, "PlayerSpawn must not have a Rigidbody. " + spawnDetails);
+            Assert.That(
+                spawn.GetComponents<MonoBehaviour>(),
+                Is.Empty,
+                "PlayerSpawn must not have MonoBehaviours. " + spawnDetails);
+        }
+
+        [Test]
+        public void AuthorCollidersAreDisabledAndProjectCollisionHierarchyIsOwned()
+        {
+            var root = GetVillageRoot();
+            var fullScene = RequiredTransform(root, VillageReplacementSpatialInstaller.FullScenePath);
+            var authorColliders = fullScene.GetComponentsInChildren<Collider>(true);
+            Assert.That(authorColliders.Length, Is.EqualTo(1173),
+                "Approved author FBX Collider inventory changed.");
+            Assert.That(authorColliders.Where(collider => collider.enabled), Is.Empty,
+                "All author FBX Colliders must be disabled on the formal prefab instance.");
+
+            var environmentCollision = RequiredTransform(root, VillageReplacementSpatialInstaller.EnvironmentCollisionPath);
+            AssertOnlyTransform(environmentCollision.gameObject, VillageReplacementSpatialInstaller.EnvironmentCollisionPath);
+            Assert.That(
+                DirectChildNames(environmentCollision),
+                Is.EquivalentTo(new[] { "Ground", "Paths", "Bridges", "Water", "Cliffs", "Trees", "LargeObstacles" }),
+                VillageReplacementSpatialInstaller.EnvironmentCollisionPath + " children.");
+            var cliffRoot = RequiredTransform(
+                root,
+                VillageReplacementSpatialInstaller.EnvironmentCollisionPath + "/Cliffs");
+            var cliffColliders = cliffRoot.GetComponentsInChildren<Collider>(true);
+            Assert.That(cliffColliders.Length, Is.EqualTo(66),
+                "Replacement collision hierarchy must contain all 66 authored cliff proxies.");
+            Assert.That(cliffColliders, Is.All.TypeOf<MeshCollider>(),
+                "Cliffs must use non-convex MeshCollider proxies instead of AABB boxes.");
+            Assert.That(cliffColliders.Cast<MeshCollider>().All(collider => !collider.convex),
+                "Cliff MeshColliders must remain non-convex static geometry.");
+            var largeObstacles = RequiredTransform(
+                root,
+                VillageReplacementSpatialInstaller.EnvironmentCollisionPath + "/LargeObstacles");
+            var rockColliders = largeObstacles.GetComponentsInChildren<Collider>(true)
+                .Where(collider => collider.name.StartsWith("rock.", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            Assert.That(rockColliders.Length, Is.GreaterThan(0),
+                "Large authored rocks should become gameplay obstacles.");
+            Assert.That(rockColliders, Is.All.TypeOf<MeshCollider>(),
+                "Medium/large rocks must use exact non-convex MeshCollider proxies.");
+            Assert.That(rockColliders.Cast<MeshCollider>().All(collider => !collider.convex),
+                "Rock MeshColliders must remain non-convex static geometry.");
+            Assert.That(rockColliders.Any(collider => collider.name == "rock.012.321"), Is.False,
+                "Small decorative rock.012.321 must not block FarmStableEntrance.");
+            var buildingColliders = LandmarkAreas
+                .SelectMany(area => RequiredTransform(root, VillageReplacementSpatialInstaller.GetCollisionPath(area) + "/Buildings")
+                    .GetComponentsInChildren<Collider>(true))
+                .Where(collider => collider.name.StartsWith("Plane.", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            Assert.That(buildingColliders.Length, Is.GreaterThan(0),
+                "Authored buildings should have project-owned collision proxies.");
+            Assert.That(buildingColliders, Is.All.TypeOf<MeshCollider>(),
+                "Authored buildings must use non-convex MeshCollider proxies, not AABB boxes.");
+            Assert.That(buildingColliders.Cast<MeshCollider>().All(collider => !collider.convex),
+                "Building MeshColliders must remain non-convex static geometry.");
+
+            foreach (var area in LandmarkAreas)
+            {
+                var collisionPath = VillageReplacementSpatialInstaller.GetCollisionPath(area);
+                var collision = RequiredTransform(root, collisionPath);
+                AssertOnlyTransform(collision.gameObject, collisionPath);
+                Assert.That(
+                    DirectChildNames(collision),
+                    Is.EquivalentTo(new[] { "Buildings", "Props" }),
+                    collisionPath + " children.");
+            }
+
+            var boundary = RequiredTransform(root, VillageReplacementSpatialInstaller.SafetyBoundaryPath);
+            AssertOnlyTransform(boundary.gameObject, VillageReplacementSpatialInstaller.SafetyBoundaryPath);
+            Assert.That(
+                DirectChildNames(boundary),
+                Is.EquivalentTo(new[] { "North", "South", "East", "West" }),
+                VillageReplacementSpatialInstaller.SafetyBoundaryPath + " children.");
+
+            var projectColliders = environmentCollision.GetComponentsInChildren<Collider>(true)
+                .Concat(LandmarkAreas.SelectMany(area => RequiredTransform(
+                    root,
+                    VillageReplacementSpatialInstaller.GetCollisionPath(area)).GetComponentsInChildren<Collider>(true)))
+                .Concat(boundary.GetComponentsInChildren<Collider>(true))
+                .ToArray();
+            Assert.That(projectColliders.Length, Is.GreaterThan(0), "Project collision proxies are missing.");
+
+            foreach (var collider in projectColliders)
+            {
+                var path = GetPath(collider.transform, root);
+                Assert.That(collider.enabled, Is.True, path + " must be enabled.");
+                Assert.That(collider.isTrigger, Is.False, path + " must not be a Trigger.");
+                Assert.That(collider.GetComponent<Renderer>(), Is.Null, path + " must not own a Renderer.");
+                Assert.That(collider.GetComponent<Rigidbody>(), Is.Null, path + " must not own a Rigidbody.");
+                Assert.That(collider.GetComponents<MonoBehaviour>(), Is.Empty, path + " must not own runtime scripts.");
+
+                var components = collider.GetComponents<Component>();
+                Assert.That(components.All(component => component != null), Is.True, path + " has a Missing Script.");
+                Assert.That(components.All(component =>
+                        component is Transform ||
+                        component is BoxCollider ||
+                        component is CapsuleCollider ||
+                        component is MeshFilter ||
+                        component is MeshCollider),
+                    Is.True,
+                    path + " components. actual=[" + string.Join(", ", components.Select(component => component.GetType().Name)) + "]");
+
+                if (collider is MeshCollider meshCollider)
+                {
+                    Assert.That(meshCollider.convex, Is.False, path + " must remain a static MeshCollider.");
+                    Assert.That(meshCollider.sharedMesh, Is.Not.Null, path + " is missing its static mesh.");
+                    Assert.That(collider.GetComponent<MeshFilter>().sharedMesh, Is.Not.Null, path + " is missing its MeshFilter mesh.");
+                }
+            }
+        }
+
+        [Test]
+        public void StaticCollisionAndSafetyBoundaryValidationPasses()
+        {
+            var root = GetVillageRoot();
+            Assert.That(
+                VillageReplacementSpatialInstaller.TryValidateInstalledCollision(root, out var failure),
+                Is.True,
+                "Static collision validation failed: " + failure);
+        }
+
+        [Test]
+        public void StaticValidationFailsClosedForSuspendedAnchor()
+        {
+            var root = GetVillageRoot();
+            var anchor = RequiredTransform(
+                root,
+                "Village/Landmarks/Market/Anchors/MarketStall01");
+            Assert.That(
+                VillageReplacementSpatialInstaller.TryValidateStandingPoint(
+                    anchor.position + Vector3.up * 1.5f,
+                    GetPath(anchor, root),
+                    true,
+                    out var failure),
+                Is.False,
+                "A suspended anchor must be rejected.");
+            Assert.That(failure, Does.Contain("not attached to its support surface"));
+        }
+
+        [Test]
+        public void StaticValidationFailsClosedForMissingSupportAndBlocking()
+        {
+            var position = new Vector3(30000f, 0f, 30000f);
+            var village = new GameObject("VillageGeometryTest");
+            try
+            {
+                Assert.That(
+                    VillageReplacementSpatialInstaller.TryValidateStandingGeometry(
+                        position,
+                        "Village/TestAnchor",
+                        position + Vector3.down * 1.5f,
+                        Vector3.up,
+                        Array.Empty<Collider>(),
+                        Array.Empty<Collider>(),
+                        0.15f,
+                        out var missingFailure),
+                    Is.False,
+                    "A suspended point must be rejected.");
+                Assert.That(missingFailure, Does.Contain("not attached to its support surface"));
+
+                Assert.That(
+                    VillageReplacementSpatialInstaller.TryValidateStandingGeometry(
+                        position,
+                        "Village/TestAnchor",
+                        position,
+                        Vector3.up,
+                        Array.Empty<Collider>(),
+                        Array.Empty<Collider>(),
+                        0.15f,
+                        out var supportedFailure),
+                    Is.True,
+                    "Synthetic project-owned support should validate: " + supportedFailure);
+
+                var blocker = CreateChild(village.transform, "TestBlocker");
+                blocker.position = position + Vector3.up * 0.8f;
+                var blockerCollider = blocker.gameObject.AddComponent<BoxCollider>();
+                blockerCollider.size = new Vector3(1.5f, 1.6f, 1.5f);
+                Physics.SyncTransforms();
+
+                Assert.That(
+                    VillageReplacementSpatialInstaller.TryValidateStandingGeometry(
+                        position,
+                        "Village/TestAnchor",
+                        position,
+                        Vector3.up,
+                        new[] { blockerCollider },
+                        Array.Empty<Collider>(),
+                        0.15f,
+                        out var blockedFailure),
+                    Is.False,
+                    "A blocking Collider must be rejected.");
+                Assert.That(blockedFailure, Does.Contain("required 1.0 m clearance"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(village, true);
+            }
+        }
+
+        [Test]
+        public void WaterBankClearanceRejectsWallIntrusion()
+        {
+            var wallObject = new GameObject("bank-east-test");
+            try
+            {
+                wallObject.transform.position = new Vector3(20000f, 2.5f, 20000f);
+                var wall = wallObject.AddComponent<BoxCollider>();
+                wall.size = new Vector3(0.5f, 5f, 8f);
+                Physics.SyncTransforms();
+                var point = new Vector3(20000f, 0f, 20000f);
+                Assert.That(
+                    VillageReplacementSpatialInstaller.TryValidateWaterBankClearance(
+                        new[] { wall },
+                        new[] { point },
+                        out var failure),
+                    Is.False,
+                    "A river-bank wall through a standing point must be rejected.");
+                Assert.That(failure, Does.Contain("lacks 2 m obstacle clearance"));
+
+                wallObject.transform.position += Vector3.right * 2.5f;
+                Physics.SyncTransforms();
+                Assert.That(
+                    VillageReplacementSpatialInstaller.TryValidateWaterBankClearance(
+                        new[] { wall },
+                        new[] { point },
+                        out _),
+                    Is.True,
+                    "A river-bank wall outside the required 2 m obstacle clearance should pass.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(wallObject, true);
+            }
+        }
+
+        [Test]
+        public void StaticValidationFailsClosedForBoundaryGap()
+        {
+            var center = new Vector3(20000f, 0f, 20000f);
+            var groundBounds = new Bounds(center, new Vector3(20f, 1f, 20f));
+            var segments = CreateBoundaryGeometry(groundBounds);
+            Assert.That(
+                VillageReplacementSpatialInstaller.TryValidateSafetyBoundaryGeometry(
+                    segments,
+                    groundBounds,
+                    out _),
+                Is.True,
+                "Synthetic closed boundary should validate.");
+
+            var north = segments.Single(segment => segment.Name == "North");
+            var brokenNorth = new VillageReplacementSpatialInstaller.BoundaryBox(
+                north.Name,
+                new Bounds(north.Bounds.center, new Vector3(north.Bounds.size.x - 12f, north.Bounds.size.y, north.Bounds.size.z)));
+            var brokenSegments = segments.Select(segment =>
+                segment.Name == "North" ? brokenNorth : segment).ToArray();
+            Assert.That(
+                VillageReplacementSpatialInstaller.TryValidateSafetyBoundaryGeometry(
+                    brokenSegments,
+                    groundBounds,
+                    out var failure),
+                Is.False,
+                "A safety-boundary gap must be rejected.");
+            Assert.That(failure, Does.Contain("North segment"));
+        }
+
+        [Test]
+        public void OldAuthoredGroundRoadsAndUnapprovedLandmarkArtPathsAreAbsent()
+        {
+            var root = GetVillageRoot();
+            var obsoletePaths = new List<string>
             {
                 "Village/Environment/Ground",
                 "Village/Environment/Roads",
-                "Village/Environment/Woodland",
-                "Village/Environment/SafetyBoundary",
-                "Village/Landmarks/Market",
-                "Village/Landmarks/Farm",
-                "Village/Landmarks/Smithy",
-                "Village/Landmarks/Tavern",
-                "Village/Landmarks/Residences",
-                "Village/Markers/PlayerSpawn",
-                "Village/Lighting/Directional Light",
-                "Village/Camera/VillageCamera"
+                "Village/Markers/PlayerSpawn"
             };
+            obsoletePaths.AddRange(LandmarkAreas
+                .Where(area => area != "Market" && area != "Tavern")
+                .Select(area => "Village/Landmarks/" + area + "/Art"));
 
-            foreach (var path in requiredPaths)
+            foreach (var path in obsoletePaths)
             {
-                Assert.That(FindTransform(path), Is.Not.Null, $"Required Village object is missing: {path}");
+                var existing = FindTransform(root, path);
+                Assert.That(
+                    existing,
+                    Is.Null,
+                    existing == null
+                        ? "Obsolete old-map path check unexpectedly failed: " + path
+                        : "Obsolete old-map path still exists: " + path + "; " + DescribeTransform(existing, root));
             }
         }
 
-        [Test]
-        public void SafetyBoundaryIsInvisibleClosedAndAlignedToGround()
+        private static VillageReplacementSpatialInstaller.BoundaryBox[] CreateBoundaryGeometry(Bounds groundBounds)
         {
-            var groundBounds = RequiredBoxCollider("Village/Environment/Ground").bounds;
-            var boundaryRoot = FindTransform(VillageArtSafetyBoundary.RootPath);
-            Assert.That(boundaryRoot, Is.Not.Null, "Village safety boundary root is missing.");
-            Assert.That(boundaryRoot.parent.name, Is.EqualTo("Environment"));
-            Assert.That(PrefabUtility.IsPartOfPrefabInstance(boundaryRoot.gameObject), Is.False,
-                "Safety boundary must be a scene-owned hierarchy, not a Prefab instance.");
-            Assert.That(boundaryRoot.GetComponentsInChildren<Transform>(true)
-                    .Count(transform => transform.name == VillageArtSafetyBoundary.RootName),
+            const float inset = 2f;
+            const float thickness = 1f;
+            const float height = 5f;
+            var minX = groundBounds.min.x + inset;
+            var maxX = groundBounds.max.x - inset;
+            var minZ = groundBounds.min.z + inset;
+            var maxZ = groundBounds.max.z - inset;
+            var centerY = groundBounds.max.y + height * 0.5f;
+            var width = maxX - minX;
+            var depth = maxZ - minZ;
+            return new[]
+            {
+                new VillageReplacementSpatialInstaller.BoundaryBox("North", new Bounds(
+                    new Vector3((minX + maxX) * 0.5f, centerY, maxZ - thickness * 0.5f),
+                    new Vector3(width + thickness * 2f, height, thickness))),
+                new VillageReplacementSpatialInstaller.BoundaryBox("South", new Bounds(
+                    new Vector3((minX + maxX) * 0.5f, centerY, minZ + thickness * 0.5f),
+                    new Vector3(width + thickness * 2f, height, thickness))),
+                new VillageReplacementSpatialInstaller.BoundaryBox("East", new Bounds(
+                    new Vector3(maxX - thickness * 0.5f, centerY, (minZ + maxZ) * 0.5f),
+                    new Vector3(thickness, height, depth + thickness * 2f))),
+                new VillageReplacementSpatialInstaller.BoundaryBox("West", new Bounds(
+                    new Vector3(minX + thickness * 0.5f, centerY, (minZ + maxZ) * 0.5f),
+                    new Vector3(thickness, height, depth + thickness * 2f)))
+            };
+        }
+
+        private static Transform CreateChild(Transform parent, string name)
+        {
+            var child = new GameObject(name).transform;
+            child.SetParent(parent, false);
+            return child;
+        }
+
+        private Transform GetVillageRoot()
+        {
+            Assert.That(scene.IsValid() && scene.isLoaded, Is.True,
+                "Formal scene is not loaded. path=" + VillageScenePath + "; handle=" + scene.handle);
+            var roots = scene.GetRootGameObjects();
+            Assert.That(roots.Length, Is.EqualTo(1),
+                "Formal scene root count. actual=[" + string.Join(", ", roots.Select(root => root.name)) + "]");
+            Assert.That(roots[0].name, Is.EqualTo("Village"), "Formal scene root name. actual=" + roots[0].name);
+            return roots[0].transform;
+        }
+
+        private static Transform RequiredTransform(Transform root, string path)
+        {
+            var result = FindTransform(root, path);
+            Assert.That(result, Is.Not.Null, "Required transform is missing: " + path);
+            return result;
+        }
+
+        private static Transform FindTransform(Transform root, string path)
+        {
+            var relativePath = path.StartsWith("Village/", StringComparison.Ordinal)
+                ? path.Substring("Village/".Length)
+                : path;
+            return root.Find(relativePath);
+        }
+
+        private static void AssertOnlyTransform(GameObject gameObject, string path)
+        {
+            var components = gameObject.GetComponents<Component>();
+            var componentNames = components
+                .Select(component => component == null ? "<MissingScript>" : component.GetType().Name)
+                .ToArray();
+            Assert.That(
+                components.Length,
                 Is.EqualTo(1),
-                "Safety boundary root name must be unique.");
-            Assert.That(boundaryRoot.GetComponents<Component>().Select(component => component.GetType()), Is.EqualTo(new[] { typeof(Transform) }),
-                "Safety boundary root must contain only Transform.");
-            Assert.That(boundaryRoot.GetComponent<Renderer>(), Is.Null);
-            Assert.That(boundaryRoot.GetComponent<Rigidbody>(), Is.Null);
-            Assert.That(boundaryRoot.GetComponents<MonoBehaviour>(), Is.Empty);
-            AssertExactStaticFlags(boundaryRoot.gameObject, "Safety boundary root");
+                path + " must contain only a Transform. actual=[" + string.Join(", ", componentNames) + "]");
+            Assert.That(
+                components[0],
+                Is.TypeOf<Transform>(),
+                path + " first component. actual=" + componentNames[0]);
+        }
 
-            var children = boundaryRoot.Cast<Transform>().ToArray();
-            Assert.That(children.Select(child => child.name), Is.EquivalentTo(VillageArtSafetyBoundary.SegmentNames),
-                "Safety boundary must contain exactly the four approved segments.");
-            var definitions = VillageArtSafetyBoundary.GetSegments(groundBounds);
-            var segmentBounds = new Bounds[definitions.Count];
-            for (var index = 0; index < definitions.Count; index++)
+        private static string[] DirectChildNames(Transform parent)
+        {
+            return parent.Cast<Transform>().Select(child => child.name).ToArray();
+        }
+
+        private static string DescribeTransform(Transform transform, Transform root)
+        {
+            if (transform == null)
             {
-                var definition = definitions[index];
-                var matching = children.Where(child => child.name == definition.Name).ToArray();
-                Assert.That(matching, Has.Length.EqualTo(1), $"Safety boundary segment must be unique: {definition.Path}");
-
-                var segment = matching[0];
-                Assert.That(segment.GetComponents<Component>().Select(component => component.GetType()),
-                    Is.EqualTo(new[] { typeof(Transform), typeof(BoxCollider) }),
-                    $"Safety boundary segment must contain only Transform and BoxCollider: {definition.Path}");
-                Assert.That(segment.GetComponent<Renderer>(), Is.Null, $"Safety boundary segment must be invisible: {definition.Path}");
-                Assert.That(segment.GetComponent<Rigidbody>(), Is.Null, $"Safety boundary segment must be static: {definition.Path}");
-                Assert.That(segment.GetComponents<MonoBehaviour>(), Is.Empty, $"Safety boundary segment must not contain scripts: {definition.Path}");
-                AssertExactStaticFlags(segment.gameObject, definition.Path);
-
-                var collider = segment.GetComponent<BoxCollider>();
-                Assert.That(collider, Is.Not.Null);
-                Assert.That(collider.enabled, Is.True);
-                Assert.That(collider.isTrigger, Is.False);
-                Assert.That(collider.sharedMaterial, Is.Null);
-                Assert.That(Vector3.Distance(collider.center, Vector3.zero), Is.LessThanOrEqualTo(ClearanceTolerance));
-                Assert.That(Vector3.Distance(segment.localPosition, boundaryRoot.InverseTransformPoint(definition.Center)),
-                    Is.LessThanOrEqualTo(ClearanceTolerance));
-                Assert.That(Vector3.Distance(segment.localScale, Vector3.one), Is.LessThanOrEqualTo(ClearanceTolerance));
-                Assert.That(Mathf.Abs(Mathf.DeltaAngle(segment.localEulerAngles.x, 0f)), Is.LessThanOrEqualTo(ClearanceTolerance));
-                Assert.That(Mathf.Abs(Mathf.DeltaAngle(segment.localEulerAngles.y, 0f)), Is.LessThanOrEqualTo(ClearanceTolerance));
-                Assert.That(Mathf.Abs(Mathf.DeltaAngle(segment.localEulerAngles.z, 0f)), Is.LessThanOrEqualTo(ClearanceTolerance));
-                Assert.That(Vector3.Distance(collider.size, definition.Size), Is.LessThanOrEqualTo(ClearanceTolerance),
-                    $"Safety boundary Collider size differs from the measured contract: {definition.Path}");
-                Assert.That(collider.bounds.size.y, Is.GreaterThanOrEqualTo(VillageArtSafetyBoundary.WallHeight - ClearanceTolerance));
-                Assert.That(Vector3.Distance(collider.bounds.center, definition.Center), Is.LessThanOrEqualTo(ClearanceTolerance),
-                    $"Safety boundary Collider center differs from Ground alignment: {definition.Path}");
-                segmentBounds[index] = collider.bounds;
+                return "<null>";
             }
 
-            Assert.That(segmentBounds[0].min.z, Is.EqualTo(groundBounds.max.z).Within(ClearanceTolerance));
-            Assert.That(segmentBounds[1].min.x, Is.EqualTo(groundBounds.max.x).Within(ClearanceTolerance));
-            Assert.That(segmentBounds[2].max.z, Is.EqualTo(groundBounds.min.z).Within(ClearanceTolerance));
-            Assert.That(segmentBounds[3].max.x, Is.EqualTo(groundBounds.min.x).Within(ClearanceTolerance));
+            var componentNames = transform.GetComponents<Component>()
+                .Select(component => component == null ? "<MissingScript>" : component.GetType().Name);
+            return "path=" + GetPath(transform, root) +
+                "; position=" + FormatVector(transform.position) +
+                "; euler=" + FormatVector(transform.eulerAngles) +
+                "; childCount=" + transform.childCount +
+                "; children=[" + string.Join(", ", DirectChildNames(transform)) + "]" +
+                "; components=[" + string.Join(", ", componentNames) + "]";
+        }
 
-            for (var index = 0; index < segmentBounds.Length; index++)
-            {
-                Assert.That(VillageArtSafetyBoundary.OverlapsAtCorner(segmentBounds[index], segmentBounds[(index + 1) % segmentBounds.Length]),
-                    Is.True,
-                    $"Safety boundary corners are not closed at segment index {index}.");
-            }
+        private static string FormatVector(Vector3 value)
+        {
+            return "(" + value.x.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + "," +
+                value.y.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + "," +
+                value.z.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + ")";
+        }
 
-            foreach (var roadPath in MainRoads.Concat(SpurRoads))
+        private static string GetPath(Transform transform, Transform root)
+        {
+            var parts = new Stack<string>();
+            for (var current = transform; current != null; current = current.parent)
             {
-                foreach (var collider in RequiredBoxCollider(roadPath).GetComponents<Collider>())
+                parts.Push(current.name);
+                if (current == root)
                 {
-                    AssertInsideGround(groundBounds, collider.bounds, roadPath);
+                    break;
                 }
             }
 
-            var spawn = FindTransform("Village/Markers/PlayerSpawn");
-            Assert.That(spawn, Is.Not.Null);
-            Assert.That(VillageArtSafetyBoundary.ContainsPoint(groundBounds, spawn.position), Is.True,
-                "PlayerSpawn must remain inside the safety boundary.");
-
-            var anchors = FindVillageRoot().GetComponentsInChildren<Transform>(true)
-                .Where(transform => transform.parent != null && transform.parent.name == "Anchors")
-                .ToArray();
-            Assert.That(anchors, Is.Not.Empty);
-            foreach (var anchor in anchors)
-            {
-                Assert.That(VillageArtSafetyBoundary.ContainsPoint(groundBounds, anchor.position), Is.True,
-                    $"Spatial anchor lies outside the map safety boundary: {anchor.name}");
-            }
+            return string.Join("/", parts.ToArray());
         }
 
-        private static void AssertExactStaticFlags(GameObject gameObject, string path)
+        private sealed class SceneStateSnapshot
         {
-            var flags = GameObjectUtility.GetStaticEditorFlags(gameObject);
-            Assert.That(flags, Is.EqualTo(VillageArtSafetyBoundary.RequiredStaticFlags),
-                $"Safety boundary static flags differ from the approved exact set: {path}");
-            Assert.That((flags & StaticEditorFlags.NavigationStatic), Is.EqualTo((StaticEditorFlags)0),
-                $"Safety boundary must not be NavigationStatic: {path}");
-        }
+            private readonly Scene activeScene;
+            private readonly SceneRecord[] scenes;
 
-        private static void AssertInsideGround(Bounds ground, Bounds candidate, string path)
-        {
-            Assert.That(VillageArtSafetyBoundary.IsInside(ground, candidate), Is.True,
-                $"Collider crosses the map safety boundary: {path}");
-        }
-        [Test]
-        public void RoadsAndGroundUseMeasuredWidths()
-        {
-            var groundBounds = RequiredBoxCollider("Village/Environment/Ground").bounds;
-            Assert.That(groundBounds.size.x + ClearanceTolerance, Is.GreaterThanOrEqualTo(80f));
-            Assert.That(groundBounds.size.z + ClearanceTolerance, Is.GreaterThanOrEqualTo(80f));
-
-            foreach (var path in MainRoads)
+            private SceneStateSnapshot(Scene activeScene, SceneRecord[] scenes)
             {
-                var bounds = RequiredBoxCollider(path).bounds;
-                var width = IsNorthSouth(path) ? bounds.size.x : bounds.size.z;
-                Assert.That(width + ClearanceTolerance, Is.GreaterThanOrEqualTo(4f),
-                    $"Main road Collider is narrower than 4 m: {path}; width={width:F3}");
+                this.activeScene = activeScene;
+                this.scenes = scenes;
             }
 
-            foreach (var path in SpurRoads)
+            public static SceneStateSnapshot Capture()
             {
-                var bounds = RequiredBoxCollider(path).bounds;
-                var width = IsNorthSouth(path) ? bounds.size.x : bounds.size.z;
-                Assert.That(width + ClearanceTolerance, Is.GreaterThanOrEqualTo(3f),
-                    $"Spur road Collider is narrower than 3 m: {path}; width={width:F3}");
-            }
-        }
-
-        [Test]
-        public void SpurRoadsConnectMainRoutesToRequiredAreas()
-        {
-            var mainRoadColliders = MainRoads.Select(RequiredBoxCollider).ToArray();
-            foreach (var (roadPath, targetPath) in SpurTargets)
-            {
-                var spur = RequiredBoxCollider(roadPath);
-                Assert.That(
-                    mainRoadColliders.Any(main => VillageArtPlanarGeometry.Clearance(spur, main) <= ClearanceTolerance),
-                    Is.True,
-                    $"{roadPath} Collider does not meet a main road Collider.");
-
-                var target = RequiredCollider(targetPath);
-                var clearance = VillageArtPlanarGeometry.Clearance(spur, target);
-                Assert.That(
-                    clearance,
-                    Is.LessThanOrEqualTo(6f + ClearanceTolerance),
-                    $"{roadPath} does not reach its required area; target={targetPath}, Collider clearance={clearance:F3}");
-            }
-        }
-
-        [Test]
-        public void BuildingsRemainOutsideRoadCorridorsWithTwoMeterClearance()
-        {
-            var roadColliders = MainRoads.Concat(SpurRoads)
-                .Select(path => (Path: path, Collider: RequiredCollider(path)))
-                .ToArray();
-
-            foreach (var buildingPath in BuildingCollisions)
-            {
-                var building = RequiredCollider(buildingPath);
-                foreach (var road in roadColliders)
-                {
-                    var clearance = VillageArtPlanarGeometry.Clearance(building, road.Collider);
-                    Assert.That(
-                        clearance + ClearanceTolerance,
-                        Is.GreaterThanOrEqualTo(2f),
-                        $"{buildingPath} has less than 2 m Collider clearance from {road.Path}; clearance={clearance:F3}");
-                }
-            }
-        }
-
-        [Test]
-        public void PrincipalBuildingsKeepAtLeastTwoMetersSeparation()
-        {
-            var buildings = BuildingCollisions
-                .Select(path =>
-                {
-                    var visualPath = path.Substring(0, path.Length - "/Collision".Length) + "/Visual";
-                    return new
-                    {
-                        Path = path,
-                        VisualBounds = AggregateRendererBounds(visualPath),
-                        Collider = RequiredCollider(path)
-                    };
-                })
-                .ToArray();
-
-            foreach (var building in buildings)
-            {
-                Assert.That(building.VisualBounds.size.x, Is.GreaterThan(0f), $"{building.Path} has no measurable Visual Bounds.");
-                Assert.That(building.VisualBounds.size.z, Is.GreaterThan(0f), $"{building.Path} has no measurable Visual Bounds.");
-            }
-
-            for (var first = 0; first < buildings.Length; first++)
-            {
-                for (var second = first + 1; second < buildings.Length; second++)
-                {
-                    var clearance = VillageArtPlanarGeometry.Clearance(buildings[first].Collider, buildings[second].Collider);
-                    Assert.That(
-                        clearance + ClearanceTolerance,
-                        Is.GreaterThanOrEqualTo(2f),
-                        $"{buildings[first].Path} and {buildings[second].Path} have less than 2 m Collider separation; clearance={clearance:F3}");
-                }
-            }
-        }
-
-        [Test]
-        public void WoodlandTrunksStayClearOfRoadsAndBuildings()
-        {
-            var treeNames = new System.Collections.Generic.HashSet<string>(VillageArtBuildManifest.TreePrefabNames, StringComparer.Ordinal);
-            var trees = VillageArtVillageLayout.Placements
-                .Where(placement => treeNames.Contains(placement.PrefabName))
-                .ToArray();
-            Assert.That(trees.Length, Is.GreaterThanOrEqualTo(32), "Village must contain at least 32 tree instances.");
-            Assert.That(trees.Select(tree => tree.PrefabName).Distinct().Count(), Is.GreaterThanOrEqualTo(2),
-                "Woodland must use more than one tree species.");
-            Assert.That(trees.All(tree => tree.Scale >= 0.8f && tree.Scale <= 1.25f), Is.True,
-                "Tree scales must remain within the approved 0.8-1.25 range.");
-
-            var roadColliders = MainRoads.Concat(SpurRoads).Select(RequiredCollider).ToArray();
-            var buildingColliders = BuildingCollisions.Select(RequiredCollider).ToArray();
-            var spawn = FindTransform("Village/Markers/PlayerSpawn");
-            Assert.That(spawn, Is.Not.Null);
-
-            foreach (var tree in trees)
-            {
-                var collisionPath = tree.ObjectPath + "/Collision";
-                var collision = FindTransform(collisionPath);
-                Assert.That(collision, Is.Not.Null, $"Tree Collision root is missing: {collisionPath}");
-                var capsules = collision.GetComponents<CapsuleCollider>().Where(collider => collider.enabled && !collider.isTrigger).ToArray();
-                Assert.That(capsules, Is.Not.Empty, $"Tree trunk Collision must use an enabled CapsuleCollider: {collisionPath}");
-                Assert.That(collision.GetComponents<MeshCollider>().Where(collider => collider.enabled).ToArray(), Is.Empty,
-                    $"Tree trunk Collision must not use MeshCollider: {collisionPath}");
-                Assert.That(AggregateRendererBounds(tree.ObjectPath + "/Visual").size.y, Is.GreaterThan(0f),
-                    $"Tree Visual Bounds are missing: {tree.ObjectPath}");
-
-                foreach (var capsule in capsules)
-                {
-                    foreach (var road in roadColliders)
-                    {
-                        var clearance = VillageArtPlanarGeometry.Clearance(capsule, road);
-                        Assert.That(clearance + ClearanceTolerance, Is.GreaterThanOrEqualTo(2f),
-                            $"{collisionPath} is closer than 2 m to a road Collider; clearance={clearance:F3}");
-                    }
-
-                    foreach (var building in buildingColliders)
-                    {
-                        var clearance = VillageArtPlanarGeometry.Clearance(capsule, building);
-                        Assert.That(clearance + ClearanceTolerance, Is.GreaterThanOrEqualTo(2f),
-                            $"{collisionPath} is closer than 2 m to a building Collider; clearance={clearance:F3}");
-                    }
-
-                    var spawnClearance = VillageArtPlanarGeometry.Clearance(spawn.position, capsule);
-                    Assert.That(spawnClearance + ClearanceTolerance, Is.GreaterThanOrEqualTo(1f),
-                        $"{collisionPath} is closer than 1 m to PlayerSpawn; clearance={spawnClearance:F3}");
-                }
-            }
-
-            foreach (var rockPath in LargeRockCollisions)
-            {
-                var rock = RequiredCollider(rockPath);
-                foreach (var road in roadColliders)
-                {
-                    var clearance = VillageArtPlanarGeometry.Clearance(rock, road);
-                    Assert.That(clearance + ClearanceTolerance, Is.GreaterThanOrEqualTo(2f),
-                        $"{rockPath} is closer than 2 m to a road Collider; clearance={clearance:F3}");
-                }
-
-                foreach (var building in buildingColliders)
-                {
-                    var clearance = VillageArtPlanarGeometry.Clearance(rock, building);
-                    Assert.That(clearance + ClearanceTolerance, Is.GreaterThanOrEqualTo(2f),
-                        $"{rockPath} is closer than 2 m to a building Collider; clearance={clearance:F3}");
-                }
-
-                var spawnClearance = VillageArtPlanarGeometry.Clearance(spawn.position, rock);
-                Assert.That(spawnClearance + ClearanceTolerance, Is.GreaterThanOrEqualTo(1f),
-                    $"{rockPath} is closer than 1 m to PlayerSpawn; clearance={spawnClearance:F3}");
-            }
-        }
-
-        [Test]
-        public void PerimeterForestFormsNaturalBoundaryInsideGround()
-        {
-            var treeNames = new System.Collections.Generic.HashSet<string>(VillageArtBuildManifest.TreePrefabNames, StringComparer.Ordinal);
-            var trees = VillageArtVillageLayout.Placements
-                .Where(placement => treeNames.Contains(placement.PrefabName))
-                .ToArray();
-            var boundaryTrees = trees
-                .Where(tree => tree.Position.z >= 35.5f || tree.Position.z <= -35.5f ||
-                               tree.Position.x >= 35.5f || tree.Position.x <= -35.5f)
-                .ToArray();
-
-            Assert.That(boundaryTrees.Length, Is.GreaterThanOrEqualTo(40),
-                "The four-sided forest buffer must contain a substantial number of trees.");
-
-            var sides = new (string Name, VillageArtPlacementDefinition[] Trees)[]
-            {
-                ("north", trees.Where(tree => tree.Position.z >= 35.5f).ToArray()),
-                ("south", trees.Where(tree => tree.Position.z <= -35.5f).ToArray()),
-                ("east", trees.Where(tree => tree.Position.x >= 35.5f).ToArray()),
-                ("west", trees.Where(tree => tree.Position.x <= -35.5f).ToArray())
-            };
-
-            foreach (var side in sides)
-            {
-                Assert.That(side.Trees.Length, Is.GreaterThanOrEqualTo(10),
-                    $"Boundary forest side '{side.Name}' has fewer than 10 trees.");
-            }
-
-            Assert.That(boundaryTrees.Select(tree => tree.PrefabName).Distinct().Count(), Is.GreaterThanOrEqualTo(4),
-                "Boundary forest must use at least four approved tree species.");
-            Assert.That(boundaryTrees.All(tree => treeNames.Contains(tree.PrefabName)), Is.True,
-                "Boundary forest contains a tree prefab outside the approved manifest.");
-
-            var groundBounds = RequiredBoxCollider("Village/Environment/Ground").bounds;
-            foreach (var tree in boundaryTrees)
-            {
-                var collision = FindTransform(tree.ObjectPath + "/Collision");
-                Assert.That(collision, Is.Not.Null, $"Boundary tree Collision root is missing: {tree.ObjectPath}");
-                var capsules = collision.GetComponents<CapsuleCollider>()
-                    .Where(collider => collider.enabled && !collider.isTrigger)
+                var snapshotScenes = Enumerable.Range(0, SceneManager.sceneCount)
+                    .Select(index => SceneManager.GetSceneAt(index))
+                    .Select(scene => new SceneRecord(scene))
+                    .OrderBy(scene => scene.Handle)
                     .ToArray();
-                Assert.That(capsules, Is.Not.Empty,
-                    $"Boundary tree must use an enabled trunk CapsuleCollider: {tree.ObjectPath}");
+                return new SceneStateSnapshot(SceneManager.GetActiveScene(), snapshotScenes);
+            }
 
-                foreach (var capsule in capsules)
+            public void AssertSafeForAdditiveIsolation(string operation)
+            {
+                var unsafeScenes = scenes
+                    .Where(scene => scene.IsLoaded &&
+                        (scene.IsDirty || (string.IsNullOrEmpty(scene.Path) && scene.RootCount > 0 &&
+                            !scene.IsKnownCleanUntitledDefaultScene())))
+                    .ToArray();
+                if (unsafeScenes.Length == 0)
                 {
-                    var bounds = capsule.bounds;
-                    Assert.That(bounds.min.x + ClearanceTolerance, Is.GreaterThanOrEqualTo(groundBounds.min.x),
-                        $"Boundary tree trunk extends outside the ground on the west: {tree.ObjectPath}");
-                    Assert.That(bounds.max.x - ClearanceTolerance, Is.LessThanOrEqualTo(groundBounds.max.x),
-                        $"Boundary tree trunk extends outside the ground on the east: {tree.ObjectPath}");
-                    Assert.That(bounds.min.z + ClearanceTolerance, Is.GreaterThanOrEqualTo(groundBounds.min.z),
-                        $"Boundary tree trunk extends outside the ground on the south: {tree.ObjectPath}");
-                    Assert.That(bounds.max.z - ClearanceTolerance, Is.LessThanOrEqualTo(groundBounds.max.z),
-                        $"Boundary tree trunk extends outside the ground on the north: {tree.ObjectPath}");
+                    return;
                 }
-            }
-        }
 
-        [Test]
-        public void SpawnLightingAndCameraAreUsable()
-        {
-            var groundBounds = RequiredBoxCollider("Village/Environment/Ground").bounds;
-            var spawn = FindTransform("Village/Markers/PlayerSpawn");
-            Assert.That(spawn, Is.Not.Null);
-            Assert.That(spawn.position.y, Is.InRange(0.01f, 0.5f));
-            Assert.That(spawn.position.x, Is.InRange(groundBounds.min.x, groundBounds.max.x));
-            Assert.That(spawn.position.z, Is.InRange(groundBounds.min.z, groundBounds.max.z));
-
-            var obstacles = FindVillageRoot().GetComponentsInChildren<Collider>(true)
-                .Where(collider => collider.enabled && !collider.isTrigger && !IsSurfaceCollider(collider.transform))
-                .ToArray();
-            if (obstacles.Length > 0)
-            {
-                var clearance = obstacles.Min(collider => VillageArtPlanarGeometry.Clearance(spawn.position, collider));
-                Assert.That(clearance + ClearanceTolerance, Is.GreaterThanOrEqualTo(1f),
-                    $"PlayerSpawn lacks 1 m Collider clearance; clearance={clearance:F3}");
+                throw new InvalidOperationException(
+                    $"{operation} scene isolation precondition failed; active={DescribeActive()} count={scenes.Length} " +
+                    $"loadedScenes=[{string.Join(", ", scenes.Select(scene => scene.Describe()))}] " +
+                    $"unsafeScenes=[{string.Join(", ", unsafeScenes.Select(scene => scene.Describe()))}]");
             }
 
-            var directionalLights = FindVillageRoot().GetComponentsInChildren<Light>(true)
-                .Where(light => light.type == LightType.Directional)
-                .ToArray();
-            Assert.That(directionalLights, Has.Length.EqualTo(1));
-            Assert.That(directionalLights[0].shadows, Is.EqualTo(LightShadows.Soft));
-            Assert.That(RenderSettings.sun, Is.SameAs(directionalLights[0]));
-
-            var cameras = FindVillageRoot().GetComponentsInChildren<Camera>(true);
-            Assert.That(cameras, Has.Length.EqualTo(1));
-            var camera = FindTransform("Village/Camera/VillageCamera").GetComponent<Camera>();
-            Assert.That(camera, Is.Not.Null);
-            Assert.That(cameras[0], Is.SameAs(camera));
-            Assert.That(camera.CompareTag("MainCamera"), Is.True);
-            Assert.That(camera.enabled, Is.True);
-            Assert.That(camera.fieldOfView, Is.EqualTo(45f).Within(ClearanceTolerance));
-            Assert.That(camera.transform.position.y, Is.GreaterThan(10f));
-            Assert.That(camera.transform.eulerAngles.x, Is.InRange(20f, 70f));
-            Assert.That(camera.GetComponents<MonoBehaviour>(), Is.Empty,
-                "VillageCamera must remain fixed and must not contain a controller script.");
-        }
-
-        private Transform FindVillageRoot()
-        {
-            var root = scene.GetRootGameObjects().SingleOrDefault(gameObject => gameObject.name == "Village");
-            Assert.That(root, Is.Not.Null, "Village scene must contain exactly one Village root.");
-            return root.transform;
-        }
-
-        private Transform FindTransform(string path)
-        {
-            return VillageArtVillageBuilder.FindTransform(FindVillageRoot(), path);
-        }
-
-        private BoxCollider RequiredBoxCollider(string path)
-        {
-            var colliders = GetEnabledColliders(path).OfType<BoxCollider>().ToArray();
-            Assert.That(colliders, Has.Length.EqualTo(1), $"Expected exactly one enabled BoxCollider: {path}");
-            return colliders[0];
-        }
-
-        private Collider RequiredCollider(string path)
-        {
-            var colliders = GetEnabledColliders(path);
-            Assert.That(colliders, Has.Length.EqualTo(1), $"Expected exactly one enabled non-trigger Collider: {path}");
-            return colliders[0];
-        }
-
-        private Collider[] GetEnabledColliders(string path)
-        {
-            var transform = FindTransform(path);
-            Assert.That(transform, Is.Not.Null, $"Cannot inspect missing Collider root: {path}");
-            var colliders = transform.GetComponents<Collider>()
-                .Where(collider => collider.enabled && !collider.isTrigger)
-                .ToArray();
-            Assert.That(colliders, Is.Not.Empty, $"Object has no enabled non-trigger Collider: {path}");
-            return colliders;
-        }
-
-        private Bounds AggregateRendererBounds(string path)
-        {
-            var transform = FindTransform(path);
-            Assert.That(transform, Is.Not.Null, $"Cannot measure missing Visual root: {path}");
-            var renderers = transform.GetComponentsInChildren<Renderer>(true)
-                .Where(renderer => renderer.enabled)
-                .ToArray();
-            Assert.That(renderers, Is.Not.Empty, $"Visual root has no enabled Renderer: {path}");
-
-            var bounds = renderers[0].bounds;
-            for (var index = 1; index < renderers.Length; index++)
+            public void RestoreActiveScene()
             {
-                bounds.Encapsulate(renderers[index].bounds);
-            }
-
-            return bounds;
-        }
-
-        private static bool IsSurfaceCollider(Transform transform)
-        {
-            if (VillageArtSafetyBoundary.IsSafetyBoundaryTransform(transform))
-        {
-            return true;
-        }
-
-        for (var current = transform; current != null; current = current.parent)
-            {
-                if (current.name == "Ground" || current.name == "Roads")
+                if (activeScene.IsValid() && activeScene.isLoaded && SceneManager.GetActiveScene().handle != activeScene.handle)
                 {
-                    return true;
+                    EditorSceneManager.SetActiveScene(activeScene);
                 }
             }
 
-            return false;
-        }
+            public void AssertRestored(string operation)
+            {
+                var current = Capture();
+                Assert.That(current.activeScene.handle, Is.EqualTo(activeScene.handle),
+                    $"{operation} did not restore the active scene; before={DescribeActive()} after={current.DescribeActive()}");
+                Assert.That(current.scenes.Select(scene => scene.Identity), Is.EqualTo(scenes.Select(scene => scene.Identity)),
+                    $"{operation} did not restore the complete scene collection; before={Describe()} after={current.Describe()}");
+            }
 
-        private static bool IsNorthSouth(string path)
-        {
-            return path.EndsWith("MainRoad_NorthSouth", StringComparison.Ordinal);
+            private string DescribeActive()
+            {
+                return scenes.FirstOrDefault(scene => scene.Handle == activeScene.handle)?.Describe() ??
+                    $"handle={activeScene.handle} path=<missing> name={activeScene.name}";
+            }
+
+            private string Describe()
+            {
+                return $"active={DescribeActive()} count={scenes.Length} " +
+                    $"loadedScenes=[{string.Join(", ", scenes.Select(scene => scene.Describe()))}]";
+            }
+
+            private sealed class SceneRecord
+            {
+                public SceneRecord(Scene scene)
+                {
+                    Handle = scene.handle;
+                    Path = scene.path;
+                    Name = scene.name;
+                    IsLoaded = scene.isLoaded;
+                    IsDirty = scene.isDirty;
+                    RootCount = scene.rootCount;
+                    RootNames = string.Join("|", scene.GetRootGameObjects().Select(root => root.name));
+                }
+
+                public int Handle { get; }
+                public string Path { get; }
+                public string Name { get; }
+                public bool IsLoaded { get; }
+                public bool IsDirty { get; }
+                public int RootCount { get; }
+                public string RootNames { get; }
+                public string Identity => $"{Handle}|{Path}|{Name}|{IsLoaded}|{IsDirty}|{RootCount}";
+
+                public bool IsKnownCleanUntitledDefaultScene()
+                {
+                    if (IsDirty || !string.IsNullOrEmpty(Path) || RootCount <= 0)
+                    {
+                        return false;
+                    }
+
+                    var names = RootNames.Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries);
+                    return names.Length == RootCount && names.All(name => name == "Main Camera" || name == "Directional Light");
+                }
+
+                public string Describe()
+                {
+                    var path = string.IsNullOrEmpty(Path) ? "<untitled>" : Path;
+                    return $"handle={Handle} path={path} name={Name} loaded={IsLoaded} dirty={IsDirty} roots={RootCount} names=[{RootNames}]";
+                }
+            }
         }
     }
 }

@@ -1,13 +1,44 @@
 # Third-Party Assets
 
+本文件跨越多个 Change，按资源包记录来源、授权、导入范围与 Git 策略。各节的调查日期和“正式使用”状态只适用于对应 Change，不应把旧资源的验收状态套用到当前村庄替换。
+
+## Current Change: OccaSoftware Low Poly Fantasy Village Environment
+
+- Change：`phase1-village-scene-replacement`
+- 调查、迁移与审计日期：2026-12-09（Asia/Shanghai）
+- Asset Store 商店显示名：`Low Poly Fantasy Village Environment`
+- 包内 `package.json` 显示名：`Low Poly Fantasy Village`（与商店显示名不同，二者均为原始元数据事实，不互相替代）
+- 包 ID：`com.occasoftware.low-poly-fantasy-village`
+- 版本：`0.1.0`（来自包内 `package.json` 与 `CHANGELOG.md`，不是项目推测）
+- 作者：OccaSoftware（`hello@occasoftware.com`，`https://www.occasoftware.com/`）
+- Unity 兼容基线：`2022.3`；包声明 Universal、Built-in 与 High Definition 渲染管线，其中当前项目使用并为本轮验收的是 URP `14.0.12`
+- 获取来源：`https://marketplace.unity.com/packages/3d/environments/fantasy/low-poly-fantasy-village-environment-286054`
+- 适用条款：Standard Unity Asset Store EULA，`https://unity.com/legal/as-terms`
+- Asset Store 属性：Extension Asset
+- 获取事实：该资源可免费获取；此项事实来自用户对官方商店页面的人工核实
+- 授权边界：免费获取不代表 CC0、公有领域或允许公开再分发。未经明确再分发授权，不把受限原始资源或包含其实际资产数据的派生文件提交到公开仓库
+- 隔离目录：`Assets/ThirdParty/OccaSoftware/LowPolyFantasyVillage/`
+- 正式使用范围：Hearthvale 正式 `Assets/_Project/Scenes/Village.unity` 的完整作者村庄布局、视觉环境及其运行依赖；正式碰撞、锚点、相机、灯光、World Runtime 与 gameplay 配置由 `Assets/_Project/` 自研内容承担
+- 保留范围：完整场景 FBX、Prefab、材质、纹理、Demo Scene、来源文档及 `.meta` 作为作者完整场景的原子依赖保留，不为了缩小体积破坏引用
+- 文件足迹：244 个文件、21,206,814 字节；最大文件为 `Samples/Demo/Scene/Village.fbx`，18,198,316 字节
+- 元数据：126 个 `.meta`；迁移后重复 GUID、孤立 `.meta`、缺失引用均为 0
+- 关键资源：Demo Scene GUID `a6c782db10356fe4a93dd4985d7c143a`；完整场景 FBX GUID `8e590819e6512cd4687400d3587d8f0e`
+- 源包许可证文本：当前包仅提供 `README.md`、`CHANGELOG.md` 与 `package.json`，未发现内嵌 EULA 或 CC0 许可证文件；本项目不伪造许可证文件，以商店来源和 Standard Unity Asset Store EULA 作为可复核授权依据
+- Git 策略：受限原始资源及含实际资产数据的派生文件保持未跟踪；`phase1-village-scene-replacement` 的精确 `.gitignore` 规则在 Apply 任务 `2.5` 建立并演练，规则不得误忽略 `Assets/_Project/` 自研资源
+- 工具与版本控制：不启用 Git LFS；不修改第三方源码、Demo Scene、FBX、材质、纹理或 `.meta`；未经人工明确授权不暂存、commit 或 push 受限资源
+
+迁移、Demo 独立打开、GUID、引用和哈希证据见 `docs/evidence/phase1-village-scene-replacement/RESOURCE_MIGRATION.md`。可复现的本地重新导入步骤将在同一 Change 的 `docs/LOCAL_THIRD_PARTY_IMPORT.md` 中记录。
+
+## Historical Change: Quaternius
+
 - 调查与导入日期：2026-12-05（Asia/Shanghai）
 - 最终审计与视觉验收日期：2026-12-06（Asia/Shanghai）
 - 作者：`@Quaternius`
 - 授权：CC0 1.0 Universal（Public Domain Dedication），允许商业使用与再分发；项目仍保留原始许可证并记录来源。
 - 版本标识：归档未提供明确版本号。以真实文件名、`Standard` 标识和 SHA-256 识别，不虚构版本号。
-- 本轮正式导入：57 个 FBX、13 个 PNG 纹理、3 份 License，共 73 个文件、27,529,020 字节。
-- Ultimate Animated Character Pack 本轮仅调查、未导入；玩家/NPC 动画接入留给后续 Change。
-- 最终状态：人工视觉验收 `PASS`；正式场景美术已冻结。第三方源文件未修改，未启用 Git LFS，原始 ZIP 保持 Git ignored 且未删除或重打包。
+- 当时正式导入：57 个 FBX、13 个 PNG 纹理、3 份 License，共 73 个文件、27,529,020 字节。
+- Ultimate Animated Character Pack 当时仅调查、未导入；玩家/NPC 动画接入留给后续 Change。
+- 历史状态：`phase1-village-art-integration` 人工视觉验收 `PASS`。第三方源文件未修改，未启用 Git LFS，原始 ZIP 保持 Git ignored 且未删除或重打包。
 
 ## Archive Sources
 

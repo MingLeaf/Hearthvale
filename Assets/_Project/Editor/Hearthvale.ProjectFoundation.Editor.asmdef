@@ -2,7 +2,13 @@
     "name": "Hearthvale.ProjectFoundation.Editor",
     "rootNamespace": "Hearthvale.Editor",
     "references": [
-        "Unity.RenderPipelines.Universal.Runtime"
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Hearthvale.Core",
+        "Hearthvale.World",
+        "Hearthvale.Presentation",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [
         "Editor"

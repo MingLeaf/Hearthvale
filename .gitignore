@@ -77,3 +77,10 @@ openspec/.cache/
 
 # Local third-party art downloads (not Unity assets)
 /download/
+
+# Restricted Standard Unity Asset Store source art.
+# Keep actual asset data local until explicit redistribution approval exists.
+/Assets/Low Poly Fantasy Village/
+/Assets/Low Poly Fantasy Village.meta
+/Assets/ThirdParty/OccaSoftware/LowPolyFantasyVillage/
+/Assets/ThirdParty/OccaSoftware/LowPolyFantasyVillage.meta

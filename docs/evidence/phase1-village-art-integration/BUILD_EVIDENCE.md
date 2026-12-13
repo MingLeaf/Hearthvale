@@ -1,10 +1,10 @@
 # Village Art Build Evidence
 
-- Recorded at: 2026-12-06 17:38:51 +08:00
+- Recorded at: 2026-12-09 20:32:29 +08:00
 - Command: `Tools/Hearthvale/Build Art Village` / `VillageArtVillageBuilder.BuildAndRecordEvidence`
 - Scene: `Assets/_Project/Scenes/Village.unity`
-- Objects before: 1669
-- Objects after: 1669
+- Objects before: 1698
+- Objects after: 1698
 - Prefabs created/reused: 0/265
 - Primitives created/reused: 0/15
 - Recognized legacy objects removed: 0
@@ -15,29 +15,8 @@
 - Material bindings updated: 0
 - Prefab transforms migrated: 0
 - Lighting/camera updated: False
-- Snapshot before/after: `12C920174EA64E3585E2B42D4A679761737C043060B42FAC7DA42A6541C8DDEC` / `12C920174EA64E3585E2B42D4A679761737C043060B42FAC7DA42A6541C8DDEC`
+- Snapshot before/after: `591A2A9C0868FD2C03CC21E743C9BCF0DBD665A023237B7731F439B831B12F86` / `591A2A9C0868FD2C03CC21E743C9BCF0DBD665A023237B7731F439B831B12F86`
 - Already current: True
-
-## Safety boundary build history
-
-| Run | Recorded at | Objects | Safety boundary root | Segments created/reused | Colliders created | Scene snapshot before | Scene snapshot after | Result |
-|---|---|---:|---|---|---|---|---|---|
-| First | 2026-12-06 17:38:34 +08:00 | 1664 → 1669 | Created | 4 / 0 | 4 | `9649D78E1CD3DE6A02CC69DFD54F875E6EF88B9A6815021E4D781EA5A0ED0D90` | `12C920174EA64E3585E2B42D4A679761737C043060B42FAC7DA42A6541C8DDEC` | Executed |
-| Second | 2026-12-06 17:38:51 +08:00 | 1669 → 1669 | Reused | 0 / 4 | 0 | `12C920174EA64E3585E2B42D4A679761737C043060B42FAC7DA42A6541C8DDEC` | `12C920174EA64E3585E2B42D4A679761737C043060B42FAC7DA42A6541C8DDEC` | `AlreadyCurrent=True` |
-
-- 两轮 Builder 均以 Exit 0 完成；第二轮没有新增 Prefab、Primitive 或 Collider，前后快照完全一致。
-- 最终 Village 场景文件 SHA-256：`0B8936AE88BE59832DCA381E7FD7FBE6B21DAACD4ED32EF6188AA53A196EFC61`。
-- 首次与第二轮构建的完整副本分别见 `Logs/village-art-safety-boundary-first-build-evidence.md` 与 `Logs/village-art-safety-boundary-second-build-evidence.md`。
-
-## Safety boundary final state
-
-- 根路径：`Village/Environment/SafetyBoundary`；根对象仅包含 `Transform`。
-- 四段对象：`HV_Boundary_North`、`HV_Boundary_East`、`HV_Boundary_South`、`HV_Boundary_West`；每段仅包含 `Transform` 与 `BoxCollider`。
-- `North`：center `(0, 5, 41)`，size `(84, 10, 2)`。
-- `South`：center `(0, 5, -41)`，size `(84, 10, 2)`。
-- `East`：center `(41, 5, 0)`，size `(2, 10, 84)`。
-- `West`：center `(-41, 5, 0)`，size `(2, 10, 84)`。
-- 四段 Collider 均为静态、启用、非 Trigger；无 Renderer、Rigidbody、MonoBehaviour 或材质，不参与 NavigationStatic，四角重叠闭合。
 
 ## Generated object paths
 

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using Hearthvale.Presentation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -106,20 +107,20 @@ namespace Hearthvale.Editor.VillageArt
             AppendSafetyBoundarySnapshot(root, builder);
 
             var light = VillageArtVillageBuilder.FindTransform(root, "Village/Lighting/Directional Light")?.GetComponent<Light>();
-            builder.Append("light|").Append(light == null ? "<missing>" : light.transform.localEulerAngles.ToString("F4"))
-                .Append('|').Append(light == null ? "<missing>" : ColorUtility.ToHtmlStringRGBA(light.color))
-                .Append('|').Append(light == null ? "<missing>" : light.intensity.ToString("F4"))
-                .Append('|').Append(light == null ? "<missing>" : light.shadows.ToString())
-                .Append('|').Append(light == null ? "<missing>" : light.shadowStrength.ToString("F4")).AppendLine();
+            var nightFill = VillageArtVillageBuilder.FindTransform(root, "Village/Lighting/NightFill")?.GetComponent<Light>();
+            builder.Append("light-structure|")
+                .Append(light == null ? "<missing>" : $"{light.enabled}|{light.type}|{light.shadows}")
+                .Append('|')
+                .Append(nightFill == null ? "<missing>" : $"{nightFill.enabled}|{nightFill.type}|{nightFill.shadows}")
+                .AppendLine();
             var previousActive = SceneManager.GetActiveScene();
             try
             {
                 // RenderSettings are scene-specific but only exposed through the active scene.
                 EditorSceneManager.SetActiveScene(scene);
-                builder.Append("ambient|").Append(RenderSettings.ambientMode)
-                    .Append('|').Append(ColorUtility.ToHtmlStringRGBA(RenderSettings.ambientSkyColor))
-                    .Append('|').Append(ColorUtility.ToHtmlStringRGBA(RenderSettings.ambientEquatorColor))
-                    .Append('|').Append(ColorUtility.ToHtmlStringRGBA(RenderSettings.ambientGroundColor)).AppendLine();
+                builder.Append("render-structure|").Append(RenderSettings.sun == light)
+                    .Append('|').Append(RenderSettings.ambientMode)
+                    .Append('|').Append(RenderSettings.fog).AppendLine();
             }
             finally
             {
@@ -477,6 +478,15 @@ namespace Hearthvale.Editor.VillageArt
                 return result;
             }
 
+            var replacementScene = VillageArtVillageBuilder.FindTransform(root, "Village/AuthorLayout/Visual/FullScene");
+            if (replacementScene != null)
+            {
+                result.Errors.Add(
+                    "Village art builder refused: replacement FullScene is owned by phase1-village-scene-replacement. " +
+                    "This legacy builder must not modify or regenerate the formal replacement scene. No scene objects were modified.");
+                return result;
+            }
+
             if (string.Equals(scenePath, VillageArtBuildManifest.ScenePath, StringComparison.Ordinal))
             {
                 var actualGuid = AssetDatabase.AssetPathToGUID(scenePath);
@@ -514,9 +524,12 @@ namespace Hearthvale.Editor.VillageArt
             PreflightMaterialBindings(root, result);
             PreflightLightingAndCamera(root, result);
 
-            foreach (var behaviour in root.GetComponentsInChildren<MonoBehaviour>(true).Where(component => component != null))
+            if (!RuntimeScenePolicy.TryValidate(root.gameObject, out var runtimeErrors))
             {
-                result.Errors.Add($"Deferred gameplay/editor component is not allowed in Village scene: {GetTransformPath(behaviour.transform)} -> {behaviour.GetType().Name}");
+                foreach (var error in runtimeErrors)
+                {
+                    result.Errors.Add($"Runtime scene allowlist failed: {error}");
+                }
             }
 
             return result;
@@ -1178,20 +1191,58 @@ namespace Hearthvale.Editor.VillageArt
         private static void PreflightLightingAndCamera(Transform root, VillageArtPreflightResult result)
         {
             var light = FindTransform(root, "Village/Lighting/Directional Light")?.GetComponent<Light>();
+            var nightFill = FindTransform(root, "Village/Lighting/NightFill")?.GetComponent<Light>();
             var camera = FindTransform(root, "Village/Camera/VillageCamera")?.GetComponent<Camera>();
+            var directionalLights = root.GetComponentsInChildren<Light>(true)
+                .Where(candidate => candidate != null && candidate.enabled && candidate.type == LightType.Directional)
+                .ToArray();
             if (light == null)
             {
                 result.Errors.Add("Directional Light component is missing.");
             }
+            else
+            {
+                if (!light.enabled || light.type != LightType.Directional)
+                {
+                    result.Errors.Add("The approved Directional Light must be the enabled directional source.");
+                }
+                if (directionalLights.Length != 2 ||
+                    !directionalLights.Contains(light) ||
+                    nightFill == null ||
+                    !directionalLights.Contains(nightFill))
+                {
+                    result.Errors.Add(
+                        $"Exactly two approved enabled Directional Lights are required; actual={directionalLights.Length}; " +
+                        $"objects={string.Join(", ", directionalLights.Select(candidate => GetTransformPath(candidate.transform)))}.");
+                }
+            }
+
+            if (nightFill == null)
+            {
+                result.Errors.Add("NightFill Light component is missing at Village/Lighting/NightFill.");
+            }
+            else
+            {
+                if (!nightFill.enabled || nightFill.type != LightType.Directional)
+                {
+                    result.Errors.Add("NightFill must be the enabled approved Directional Light.");
+                }
+                if (nightFill.shadows != LightShadows.None)
+                {
+                    result.Errors.Add("NightFill must keep shadows disabled.");
+                }
+            }
+
             if (camera == null)
             {
                 result.Errors.Add("VillageCamera component is missing.");
             }
-            result.LightingAndCameraChanges = light != null && camera != null && LightingOrCameraNeedsUpdate(light, camera);
-            if (camera != null && camera.GetComponent<Camera>() != null && camera.GetComponents<MonoBehaviour>().Length > 0)
+            else if (camera.GetComponents<MonoBehaviour>().Length > 0)
             {
                 result.Errors.Add("VillageCamera contains an unapproved MonoBehaviour and will not be overwritten.");
             }
+
+            result.LightingAndCameraChanges = light != null && camera != null && LightingOrCameraNeedsUpdate(light, camera);
         }
 
         private static void ApplyPreflight(Transform root, Scene scene, VillageArtPreflightResult preflight)
@@ -1362,24 +1413,15 @@ namespace Hearthvale.Editor.VillageArt
         private static void ApplyLightingAndCamera(Transform root)
         {
             var light = FindTransform(root, "Village/Lighting/Directional Light").GetComponent<Light>();
-            Undo.RecordObject(light, "Update Village Lighting");
-            Undo.RecordObject(light.transform, "Update Village Lighting");
-            light.transform.localEulerAngles = new Vector3(50f, 330f, 0f);
-            light.color = new Color(1f, 0.93f, 0.82f);
-            light.intensity = 1.25f;
+            Undo.RecordObject(light, "Repair Village Lighting Structure");
             light.shadows = LightShadows.Soft;
-            light.shadowStrength = 0.72f;
             RenderSettings.sun = light;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.56f, 0.67f, 0.84f);
-            RenderSettings.ambientEquatorColor = new Color(0.72f, 0.68f, 0.58f);
-            RenderSettings.ambientGroundColor = new Color(0.34f, 0.31f, 0.24f);
-            RenderSettings.reflectionIntensity = 0.65f;
             RenderSettings.fog = false;
 
             var camera = FindTransform(root, "Village/Camera/VillageCamera").GetComponent<Camera>();
-            Undo.RecordObject(camera, "Update Village Camera");
-            Undo.RecordObject(camera.transform, "Update Village Camera");
+            Undo.RecordObject(camera, "Repair Village Camera");
+            Undo.RecordObject(camera.transform, "Repair Village Camera");
             camera.transform.localPosition = new Vector3(34f, 57f, -42f);
             camera.transform.localEulerAngles = new Vector3(47f, 320f, 0f);
             camera.fieldOfView = 45f;
@@ -1387,17 +1429,9 @@ namespace Hearthvale.Editor.VillageArt
 
         private static bool LightingOrCameraNeedsUpdate(Light light, Camera camera)
         {
-            return !ApproximatelyEuler(light.transform.localEulerAngles, new Vector3(50f, 330f, 0f)) ||
-                   !ColorApproximately(light.color, new Color(1f, 0.93f, 0.82f)) ||
-                   Mathf.Abs(light.intensity - 1.25f) > 0.001f ||
-                   light.shadows != LightShadows.Soft ||
-                   Mathf.Abs(light.shadowStrength - 0.72f) > 0.001f ||
+            return light.shadows != LightShadows.Soft ||
                    RenderSettings.sun != light ||
                    RenderSettings.ambientMode != AmbientMode.Trilight ||
-                   !ColorApproximately(RenderSettings.ambientSkyColor, new Color(0.56f, 0.67f, 0.84f)) ||
-                   !ColorApproximately(RenderSettings.ambientEquatorColor, new Color(0.72f, 0.68f, 0.58f)) ||
-                   !ColorApproximately(RenderSettings.ambientGroundColor, new Color(0.34f, 0.31f, 0.24f)) ||
-                   Mathf.Abs(RenderSettings.reflectionIntensity - 0.65f) > 0.001f ||
                    RenderSettings.fog ||
                    !Approximately(camera.transform.localPosition, new Vector3(34f, 57f, -42f)) ||
                    !ApproximatelyEuler(camera.transform.localEulerAngles, new Vector3(47f, 320f, 0f)) ||

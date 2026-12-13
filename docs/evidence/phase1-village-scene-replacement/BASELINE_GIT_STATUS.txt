@@ -1,0 +1,62 @@
+## main...origin/main
+ M Assets/_Project/Editor/Hearthvale.ProjectFoundation.Editor.asmdef
+ M Assets/_Project/Editor/VillageArt/VillageArtVillageBuilder.cs
+ M Assets/_Project/Editor/VillageArt/VillageArtVillageValidator.cs
+ M Assets/_Project/Scenes/Village.unity
+ M Assets/_Project/Tests/EditMode/GreyboxMaterialTests.cs
+ M Assets/_Project/Tests/EditMode/Hearthvale.ProjectFoundation.EditModeTests.asmdef
+ M Assets/_Project/Tests/EditMode/VillageArtToolingTests.cs
+ M Assets/_Project/Tests/EditMode/VillageLayoutTests.cs
+ M Assets/_Project/Tests/PlayMode/Hearthvale.ProjectFoundation.PlayModeTests.asmdef
+ M Assets/_Project/Tests/PlayMode/VillageSmokeTests.cs
+ M README.md
+ M docs/DECISIONS.md
+ M docs/ROADMAP.md
+ M docs/TDD.md
+ M docs/evidence/phase1-village-art-integration/BUILD_EVIDENCE.md
+ M docs/evidence/phase1-village-art-integration/VILLAGE_VALIDATION_REPORT.md
+ D openspec/changes/phase1-world-runtime/.openspec.yaml
+ D openspec/changes/phase1-world-runtime/design.md
+ D openspec/changes/phase1-world-runtime/proposal.md
+ D openspec/changes/phase1-world-runtime/specs/runtime-debug-ui/spec.md
+ D openspec/changes/phase1-world-runtime/specs/village-greybox/spec.md
+ D openspec/changes/phase1-world-runtime/specs/world-time-runtime/spec.md
+ D openspec/changes/phase1-world-runtime/tasks.md
+ M openspec/specs/village-greybox/spec.md
+ M openspec/specs/village-presentation/spec.md
+?? "Assets/Low Poly Fantasy Village.meta"
+?? "Assets/Low Poly Fantasy Village/"
+?? "Assets/TextMesh Pro.meta"
+?? "Assets/TextMesh Pro/"
+?? Assets/_Project/Configs.meta
+?? Assets/_Project/Configs/
+?? Assets/_Project/Editor/WorldRuntime.meta
+?? Assets/_Project/Editor/WorldRuntime/
+?? Assets/_Project/Scripts.meta
+?? Assets/_Project/Scripts/
+?? Assets/_Project/Tests/EditMode/DayNightCycleTests.cs
+?? Assets/_Project/Tests/EditMode/DayNightCycleTests.cs.meta
+?? Assets/_Project/Tests/EditMode/RuntimeScenePolicyTests.cs
+?? Assets/_Project/Tests/EditMode/RuntimeScenePolicyTests.cs.meta
+?? Assets/_Project/Tests/EditMode/TypedEventBusTests.cs
+?? Assets/_Project/Tests/EditMode/TypedEventBusTests.cs.meta
+?? Assets/_Project/Tests/EditMode/VillageArtValidatorRuntimePolicyTests.cs
+?? Assets/_Project/Tests/EditMode/VillageArtValidatorRuntimePolicyTests.cs.meta
+?? Assets/_Project/Tests/EditMode/WorldRuntimeLifecycleTests.cs
+?? Assets/_Project/Tests/EditMode/WorldRuntimeLifecycleTests.cs.meta
+?? Assets/_Project/Tests/EditMode/WorldRuntimeSceneIntegrityTests.cs
+?? Assets/_Project/Tests/EditMode/WorldRuntimeSceneIntegrityTests.cs.meta
+?? Assets/_Project/Tests/EditMode/WorldTimeRuntimeTests.cs
+?? Assets/_Project/Tests/EditMode/WorldTimeRuntimeTests.cs.meta
+?? Assets/_Project/Tests/PlayMode/WorldRuntimeIntegrationTests.cs
+?? Assets/_Project/Tests/PlayMode/WorldRuntimeIntegrationTests.cs.meta
+?? docs/ENGINEERING_LESSONS.md
+?? docs/evidence/phase1-engineering-regression-guards/
+?? docs/evidence/phase1-village-scene-replacement/
+?? docs/evidence/phase1-world-runtime/
+?? openspec/changes/archive/2026-12-09-phase1-engineering-regression-guards/
+?? openspec/changes/archive/2026-12-09-phase1-world-runtime/
+?? openspec/changes/phase1-village-scene-replacement/
+?? openspec/specs/engineering-verification/
+?? openspec/specs/runtime-debug-ui/
+?? openspec/specs/world-time-runtime/

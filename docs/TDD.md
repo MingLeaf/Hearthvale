@@ -1,7 +1,7 @@
 # Hearthvale 技术设计文档 V1.0
 
 - 文档状态：长期技术设计基线；当前实施进度与阶段顺序见 `docs/ROADMAP.md`
-- 最后更新：2026-12-06
+- 最后更新：2026-12-11
 - 技术基线：Windows + Unity 2022.3.62f3c1 LTS + URP 14.0.12 + Input System 1.14.2
 - 说明：本文定义整体设计原则和稳定边界；具体接口签名、数据表和算法在同功能 OpenSpec Change 中定稿，本文不承载具体 Change 的实现细节。
 
@@ -25,11 +25,11 @@
 - Player Settings 使用 Input System only；当前没有旧输入 API 或后续玩法输入控制器。
 - Force Text 和 Visible Meta Files 已启用；第三方模型、纹理、自研 Prefab、材质、渲染设置与测试资源的 `.meta` 审计完整。
 - `Assets/_Project/Scenes/Village.unity` 是 Build Settings 首个场景；`Assets/Scenes/SampleScene.unity` 保留但不加入 Build Settings。
-- Village 保留 GUID `48d50c9e36743b5478872439d8aacf31`、80 × 80 米地图、既有功能区域和 PlayerSpawn，并已完成人工视觉验收 `PASS`；正式场景美术已冻结。
-- 第三方资源采用选择性导入：Quaternius CC0 资源中的 57 个 FBX、13 张 PNG 和 3 份许可证；原始 ZIP 保持 Git ignored，Character Pack 未导入，未启用 Git LFS。
-- 建筑及主要交互 Prefab 使用 `Visual`、`Collision`、`Anchors` 分离契约；当前场景共有 17 个普通 Transform 空间锚点。地图外缘设置四段不可见、非 Trigger 的静态 `BoxCollider`，不参与渲染或导航烘焙。
-- 本轮已完成 Unity 编译、44 项 EditMode、1 项 PlayMode、工程关闭重开、Build 幂等性、场景静态验证和资源引用审计；编辑工具连续构建后对象数保持 1,669，场景 SHA-256 稳定为 `0B8936AE88BE59832DCA381E7FD7FBE6B21DAACD4ED32EF6188AA53A196EFC61`。
-- 正式场景实测包含 1,669 个 Transform、292 个 Renderer、31 个不同材质、12 张不同纹理、54 个不同 Mesh、116,419 个独立三角面和 681,432 个实例化三角面。
+- Village 保留 GUID `48d50c9e36743b5478872439d8aacf31` 与 Build Settings 首位；正式场景的视觉布局来自单次实例化的 OccaSoftware 作者完整场景，并已建立 Market、Farm、Smithy、Tavern、Residences、Woodland、PlayerSpawn 与 17 个普通 Transform 锚点。旧 `80 × 80 m`、道路、建筑坐标和对象数量不再是正式约束。
+- 当前第三方正式美术来源是 OccaSoftware `Low Poly Fantasy Village Environment` `0.1.0`，适用 Standard Unity Asset Store EULA，并向 `Assets/ThirdParty/` 隔离。受限原始资源保持本地导入与 Git ignored；Quaternius CC0 仅保留为前序历史记录，未启用 Git LFS。
+- 正式场景使用 `Village/AuthorLayout/Visual/FullScene` 作为共享只读视觉源，`Landmarks/<Area>` 与 `Environment/Woodland` 提供项目自有语义路径。十七个锚点只有普通 `Transform`；项目 Collider 代理和四段安全边界位于项目自有层级，作者 FBX 自动 Collider 在实例层全部禁用。
+- 任务 3.2–3.6 已通过 Unity Editor API、文档检查和人工空间检查；第 4 组静态碰撞、Spawn 与 17 锚点验证已通过。固定光向、暖橙黄白天、深蓝午夜、编辑态无全屏雾、Runtime 低密度环境色雾、`1x/2x/4x/10x` 与 Shutdown 恢复均已由定向 EditMode/PlayMode 验证覆盖。此前完整 EditMode 的 `96 passed / 0 failed / 26 ignored` 仅作为历史结果，最终全量回归仍须复跑。
+- 正式区域的视觉依据、坐标范围、Spawn 与锚点静态测量见 `docs/evidence/phase1-village-scene-replacement/LAYOUT_MAPPING.md` 与 `COLLISION_ANCHOR_MEASUREMENTS.tsv`；静态 Collider 验收不覆盖实际角色移动、CharacterController 或 NPC 寻路。
 - Draw Call、FPS 与 GPU Frame Time 未测量；NavMesh、寻路和玩家 CharacterController 运行时碰撞尚未验证，静态 Collider 与净距检查不能替代此类验证。
 - 后续 AI Navigation、具体输入映射、NPC、玩法系统和持久化由独立 Change 配置。
 
@@ -232,10 +232,20 @@
 - Presentation 通过命令和查询接口调用游戏核心。
 - ScriptableObject 用于静态配置和编辑器资产，不保存可变权威运行时状态。
 - URP 与 Input System 已由工程基础 Change 配置；AI Navigation、NavMesh、具体输入映射、UGUI 和 TextMeshPro 的后续功能接入在对应 Change 中逐项完成。
-- Village 美术与布局由有限的 Unity Editor 构建和验证工具维护；工具只更新其所有权范围内的导入设置、Prefab、材质引用和场景对象，不覆盖手工修改或删除未知对象。
+- Village 美术与布局保留作者完整场景，项目自有区域、Spawn、17 个锚点、静态碰撞代理与安全边界通过 Unity Editor API 在正式场景中维护。旧 `Build Art Village` 在检测到 `Village/AuthorLayout/Visual/FullScene` 后、执行任何写入前失败关闭，并有场景签名、磁盘 SHA-256、Runtime 引用和灯光实例保持不变测试；不得通过旧生成器重建或覆盖 replacement scene。
 - 所有 Unity `.meta` 文件和 GUID 必须保留；资源移动通过 Unity Editor 或可验证流程完成。
 - 运行时禁止在后台线程访问 Unity 对象、UI 组件或不可线程安全的引擎 API。
 
+### 10.1 World Runtime 长期边界
+
+- `WorldClock` 是唯一权威游戏时间来源，使用单一 `double` 总游戏秒与 Kahan 补偿累计；Day、Hour、Minute、Second 和分数秒均由该总秒数派生，不得建立第二份可变时间。
+- 正常 Village 场景仅由一个 `WorldBootstrap` 推进时间，且只使用 Unity unscaled real time。普通消费者和 UI 只能读取不可变快照，或通过受控命令修改暂停与允许倍率。
+- 时间边界由单调分钟索引检测，不使用浮点 epsilon；Minute、Hour、Day 事件各自携带边界时刻的不可变快照，共享边界顺序固定为 Minute -> Hour -> Day。
+- 时间推进先提交一次最终权威状态，再逐事件发布。发布失败不回滚、不重放；所有生成边界各尝试一次后聚合报告错误。
+- EventBus 为实例所有、主线程、同步、强类型、depth-first 重入分发；发布使用不可变订阅快照，订阅和所有者均有确定释放时机，监听器异常必须可见且不得阻断其余监听器。
+- 运行时程序集依赖固定为 `Presentation -> World -> Core`：Core 不引用 Unity，World 不引用 Presentation，运行时不反向引用 Editor。Debug UI 通过显式生命周期握手绑定 World Runtime，不依赖不确定的 Unity 消息顺序。
+- 当前受支持范围是单个独立 Village 场景及其卸载/重载；不把该限制扩展为通用多场景框架。昼夜表现只能采样权威快照或隔离的预览时间，不得维护独立时钟或创建额外全局面光源。
+- 主方向光的方向由场景基线固定，`WorldTimeConfig` 的全部样本必须共享该方向；运行与 Preview 只可调整主光颜色、强度、Trilight 环境色与批准局部灯。白天环境天空色呈暖橙黄，午夜呈深蓝并保留最低可见度。调试倍率固定为 `1x/2x/4x/10x`。编辑态保存关闭全屏雾；Runtime 开始表现后使用 `0.001` 密度的环境色雾，并在 Shutdown 恢复 Fog Mode、Color、Density 与其余 RenderSettings 基线。NightFill 始终启用且不投影，Bonfire/Lantern 仅通过正式 NightSockets 定位。
 ## 11. 依赖与程序集策略
 
 - 所有依赖必须兼容 Unity 2022.3。
