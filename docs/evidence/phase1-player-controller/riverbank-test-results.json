@@ -1,0 +1,76 @@
+{
+  "date": "2026-12-14T11:30:00+08:00",
+  "scene": "Assets/_Project/Scenes/Village.unity",
+  "sceneGuid": "48d50c9e36743b5478872439d8aacf31",
+  "sceneSha256": "601FBD8064C84A0F4DE9EF35E77CDDE4F9C952E99DC0E029DE036E7D14E8B8E2",
+  "sceneValidation": {
+    "issues": 0,
+    "missingScripts": 0,
+    "brokenPrefabs": 0
+  },
+  "editModeFull": {
+    "jobId": "5e617eb56244486994fec929d8b22827",
+    "total": 146,
+    "passed": 120,
+    "failed": 0,
+    "skipped": 26,
+    "durationSeconds": 9.2143792
+  },
+  "playModeFull": {
+    "jobId": "5c3f23322f574f6f83f3764011dc2783",
+    "total": 19,
+    "passed": 18,
+    "failed": 0,
+    "skipped": 1,
+    "durationSeconds": 15.7666505
+  },
+  "playModeRiverBankTargeted": {
+    "jobId": "bf106cc01a0e4912bf6175bdc02d0c46",
+    "test": "Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests.CharacterControllerCannotCrossRebuiltRiverBankAtFormerEntryGaps",
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "durationSeconds": 0.8266215
+  },
+  "riverbankPhysicsProbes": {
+    "wallSegmentsProbed": 74,
+    "wallSegmentsHit": 74,
+    "missingWallHits": [],
+    "bridgeCorridorBankHits": {
+      "bridge1Z": -43.258,
+      "bridge2Z": -0.832,
+      "both": []
+    }
+  },
+  "notes": [
+    "The 26 ignored EditMode tests are the existing audited Ignore set.",
+    "The one skipped PlayMode test is the existing explicit graphics capture test.",
+    "The four SafetyBoundary transforms and sizes were manually adjusted and accepted by the user on 2026-12-14.",
+    "No Git add, commit, push or Archive was performed."
+  ],
+  "playModeOcclusionTargeted": [
+    {
+      "jobId": "b8e7efc8da754413ab8991a773fc053d",
+      "tests": [
+        "CameraRaycastFadesVisualTreeCanopyWithoutPhysicsCollider",
+        "FormalVillageCanopyFadesWhenRayMissesTrunkCollider"
+      ],
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "durationSeconds": 2.017785
+    }
+  ],
+  "editModeBoundaryTargeted": {
+    "jobId": "099c8da5e09a4b959588e13b6a27b635",
+    "tests": [
+      "SafetyBoundaryMatchesApprovedManualMountainCover",
+      "StaticCollisionAndSafetyBoundaryValidationPasses",
+      "StaticValidationFailsClosedForBoundaryGap"
+    ],
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "durationSeconds": 0.6696656
+  }
+}

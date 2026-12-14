@@ -10,7 +10,10 @@ namespace Hearthvale.World
         private readonly WorldTimeConfig _config;
         private readonly TypedEventBus _eventBus;
         private readonly WorldTimeController _controller;
+        private readonly double _calendarSecondsPerSimulationSecond;
         private bool _disposed;
+        private double _lastSimulationDeltaSeconds;
+        private long _simulationFrameIndex;
 
         internal WorldRuntimeSession(WorldTimeConfig config)
         {
@@ -21,9 +24,10 @@ namespace Hearthvale.World
             }
 
             _eventBus = new TypedEventBus(new UnityEventErrorReporter());
+            _calendarSecondsPerSimulationSecond = config.GameSecondsPerRealSecond;
             var clock = new WorldClock(
                 config.InitialTotalGameSeconds,
-                config.GameSecondsPerRealSecond,
+                _calendarSecondsPerSimulationSecond,
                 config.MaxAdvanceGameSeconds,
                 config.InitialTimeScale,
                 false);
@@ -31,6 +35,8 @@ namespace Hearthvale.World
         }
 
         public bool IsDisposed => _disposed;
+        public double LastSimulationDeltaSeconds => _lastSimulationDeltaSeconds;
+        public long SimulationFrameIndex => _simulationFrameIndex;
         public WorldTimeConfig Config => _config;
         public WorldTimeSnapshot CurrentSnapshot =>
             _disposed ? throw new ObjectDisposedException(nameof(WorldRuntimeSession)) : _controller.CurrentSnapshot;
@@ -64,7 +70,18 @@ namespace Hearthvale.World
         internal void Advance(double realDeltaSeconds)
         {
             EnsureActive();
-            _controller.Advance(realDeltaSeconds);
+            var before = CurrentSnapshot.TotalGameSeconds;
+            try
+            {
+                _controller.Advance(realDeltaSeconds);
+            }
+            finally
+            {
+                // Calendar compression is separate from the selected gameplay multiplier.
+                _lastSimulationDeltaSeconds = (CurrentSnapshot.TotalGameSeconds - before)
+                    / _calendarSecondsPerSimulationSecond;
+                _simulationFrameIndex++;
+            }
         }
 
         public void Dispose()

@@ -38,6 +38,26 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
+        public void SessionSeparatesCalendarCompressionFromEntityTime()
+        {
+            var session = CreateFixture("Village").Bootstrap.Session;
+            var advance = typeof(WorldRuntimeSession).GetMethod("Advance", BindingFlags.NonPublic | BindingFlags.Instance);
+            Assert.That(advance, Is.Not.Null);
+            foreach (var scale in new[] { WorldTimeScale.One, WorldTimeScale.Two, WorldTimeScale.Four, WorldTimeScale.Ten })
+            {
+                session.SetTimeScale(scale);
+                var before = session.CurrentSnapshot.TotalGameSeconds;
+                advance.Invoke(session, new object[] { 0.25d });
+                Assert.That(session.LastSimulationDeltaSeconds, Is.EqualTo(0.25d * (int)scale).Within(1e-9));
+                Assert.That(session.CurrentSnapshot.TotalGameSeconds - before,
+                    Is.EqualTo(_config.GameSecondsPerRealSecond * 0.25d * (int)scale).Within(1e-9));
+            }
+            session.SetPaused(true);
+            advance.Invoke(session, new object[] { 1d });
+            Assert.That(session.LastSimulationDeltaSeconds, Is.Zero);
+        }
+
+        [Test]
         public void DefaultConfigValidatesAndStartsAtDayOneEightAm()
         {
             Assert.That(_config.TryValidate(out var field, out var message), Is.True, $"{field}: {message}");

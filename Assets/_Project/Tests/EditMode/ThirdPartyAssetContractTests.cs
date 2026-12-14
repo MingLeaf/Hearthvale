@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using Hearthvale.Editor.VillageArt;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -57,7 +58,7 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
-        public void UnapprovedExportFormatsAndCharacterAssetsAreAbsent()
+        public void UnapprovedExportFormatsAndNonPlayerCharactersAreAbsent()
         {
             var disallowedExtensions = new[] { ".blend", ".obj", ".gltf", ".bin", ".mtl", ".orm" };
             var files = Directory.GetFiles(ToFullPath(ThirdPartyRoot), "*", SearchOption.AllDirectories);
@@ -70,10 +71,17 @@ namespace Hearthvale.Tests.EditMode
                     $"Unapproved third-party export is present: {ToAssetPath(file)}");
             }
 
-            Assert.That(
-                files.Any(path => path.IndexOf("Ultimate Animated Character Pack", StringComparison.OrdinalIgnoreCase) >= 0),
-                Is.False,
-                "Ultimate Animated Character Pack was imported but is explicitly out of scope.");
+            var playerRoot = ToFullPath("Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack");
+            var playerFiles = Directory.GetFiles(playerRoot, "*", SearchOption.AllDirectories)
+                .Where(path => new[] { ".fbx", ".txt" }.Contains(Path.GetExtension(path).ToLowerInvariant()))
+                .Select(ToAssetPath)
+                .OrderBy(path => path, StringComparer.Ordinal)
+                .ToArray();
+            Assert.That(playerFiles, Is.EqualTo(new[]
+            {
+                "Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/License.txt",
+                "Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/Worker_Male.fbx"
+            }), "Player character import scope must contain only Worker_Male and its license.");
             Assert.That(
                 files.Any(path => path.IndexOf("Normals-UnrealEngine", StringComparison.OrdinalIgnoreCase) >= 0),
                 Is.False,
@@ -109,15 +117,17 @@ namespace Hearthvale.Tests.EditMode
 
         private static string[] EnumerateImportedSourceFiles()
         {
-            return Directory.GetFiles(ToFullPath(ThirdPartyRoot), "*", SearchOption.AllDirectories)
-                .Where(path => new[] { ".fbx", ".png", ".txt" }.Contains(Path.GetExtension(path).ToLowerInvariant()))
+            return VillageArtBuildManifest.ApprovedModelPaths
+                .Concat(VillageArtBuildManifest.ApprovedTexturePaths)
+                .Concat(RequiredLicenses)
+                .Select(ToFullPath)
                 .OrderBy(path => path, StringComparer.Ordinal)
                 .ToArray();
         }
 
         private static long FileLength(string path) => new FileInfo(path).Length;
 
-        private static string ToFullPath(string assetPath) => Path.Combine(Application.dataPath, "..", assetPath);
+        private static string ToFullPath(string assetPath) => Path.GetFullPath(Path.Combine(Application.dataPath, "..", assetPath));
 
         private static string ToAssetPath(string fullPath)
         {

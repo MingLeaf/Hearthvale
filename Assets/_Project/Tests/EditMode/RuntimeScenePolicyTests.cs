@@ -1,4 +1,5 @@
 using Hearthvale.Presentation;
+using Hearthvale.Presentation.Player;
 using Hearthvale.World;
 using NUnit.Framework;
 using TMPro;
@@ -32,6 +33,41 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(RuntimeScenePolicy.TryValidate(root, out var errors), Is.True, string.Join("\n", errors));
         }
 
+        [Test]
+        public void ApprovedPlayerAndTemporaryCameraHierarchyPasses()
+        {
+            var root = CreateApprovedRuntimeHierarchy();
+            CreateApprovedPlayer(root.transform);
+            CreateApprovedTemporaryCamera(root.transform);
+
+            Assert.That(RuntimeScenePolicy.TryValidate(root, out var errors), Is.True, string.Join("\n", errors));
+        }
+
+        [Test]
+        public void MisplacedPlayerComponentFails()
+        {
+            var root = CreateApprovedRuntimeHierarchy();
+            var misplaced = new GameObject("MisplacedPlayer", typeof(CharacterController));
+            misplaced.transform.SetParent(root.transform, false);
+            misplaced.AddComponent<PlayerController>();
+
+            Assert.That(RuntimeScenePolicy.TryValidate(root, out var errors), Is.False);
+            Assert.That(string.Join("\n", errors), Does.Contain("PlayerController"));
+            Assert.That(string.Join("\n", errors), Does.Contain("Village/Player"));
+        }
+
+        [Test]
+        public void TemporaryFollowOutsideApprovedCameraPathFails()
+        {
+            var root = CreateApprovedRuntimeHierarchy();
+            var misplacedCamera = new GameObject("MisplacedCamera", typeof(Camera));
+            misplacedCamera.transform.SetParent(root.transform, false);
+            misplacedCamera.AddComponent<TemporaryPlayerFollowCamera>();
+
+            Assert.That(RuntimeScenePolicy.TryValidate(root, out var errors), Is.False);
+            Assert.That(string.Join("\n", errors), Does.Contain("TemporaryPlayerFollowCamera"));
+            Assert.That(string.Join("\n", errors), Does.Contain("Village/Camera/VillageCamera"));
+        }
         [Test]
         public void CustomRuntimeTypeAtWrongPathFails()
         {
@@ -68,6 +104,25 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(string.Join("\n", errors), Does.Contain(nameof(TemporaryBehaviour)));
         }
 
+        private static PlayerController CreateApprovedPlayer(Transform root)
+        {
+            var player = new GameObject("Player");
+            player.transform.SetParent(root, false);
+            player.AddComponent<CharacterController>();
+            player.AddComponent<PlayerInputReader>();
+            player.AddComponent<PlayerMotor>();
+            player.AddComponent<PlayerAnimationDriver>();
+            return player.AddComponent<PlayerController>();
+        }
+
+        private static TemporaryPlayerFollowCamera CreateApprovedTemporaryCamera(Transform root)
+        {
+            var cameraRoot = new GameObject("Camera");
+            cameraRoot.transform.SetParent(root, false);
+            var cameraObject = new GameObject("VillageCamera", typeof(Camera));
+            cameraObject.transform.SetParent(cameraRoot.transform, false);
+            return cameraObject.AddComponent<TemporaryPlayerFollowCamera>();
+        }
         private static GameObject CreateApprovedRuntimeHierarchy()
         {
             var root = new GameObject("Village");

@@ -1,0 +1,7 @@
+fileFormatVersion: 2
+guid: 48d50c9e36743b5478872439d8aacf31
+DefaultImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using Hearthvale.Presentation;
+using Hearthvale.Presentation.Player;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -1237,7 +1238,7 @@ namespace Hearthvale.Editor.VillageArt
             {
                 result.Errors.Add("VillageCamera component is missing.");
             }
-            else if (camera.GetComponents<MonoBehaviour>().Length > 0)
+            else if (camera.GetComponents<MonoBehaviour>().Any(component => component is not TemporaryPlayerFollowCamera))
             {
                 result.Errors.Add("VillageCamera contains an unapproved MonoBehaviour and will not be overwritten.");
             }

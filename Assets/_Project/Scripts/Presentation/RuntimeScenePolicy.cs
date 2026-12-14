@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Hearthvale.Presentation.Player;
 using Hearthvale.World;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -17,7 +18,12 @@ namespace Hearthvale.Presentation
             {
                 { typeof(WorldBootstrap), "Village/WorldRuntime" },
                 { typeof(DayNightCycle), "Village/WorldRuntime/DayNightCycle" },
-                { typeof(RuntimeDebugUI), "Village/DebugCanvas" }
+                { typeof(RuntimeDebugUI), "Village/DebugCanvas" },
+                { typeof(PlayerController), "Village/Player" },
+                { typeof(PlayerInputReader), "Village/Player" },
+                { typeof(PlayerMotor), "Village/Player" },
+                { typeof(PlayerAnimationDriver), "Village/Player" },
+                { typeof(TemporaryPlayerFollowCamera), "Village/Camera/VillageCamera" }
             };
 
         private static readonly HashSet<Type> StandardUiTypes =

@@ -1,0 +1,15 @@
+CHANGE_COMMAND=openspec validate phase1-player-controller --type change --strict
+CHANGE_EXIT=0
+Change 'phase1-player-controller' is valid
+
+ALL_COMMAND=openspec validate --all --strict
+ALL_EXIT=0
+✓ spec/engineering-verification
+✓ change/phase1-player-controller
+✓ spec/runtime-debug-ui
+✓ spec/third-party-art-assets
+✓ spec/unity-project-foundation
+✓ spec/village-greybox
+✓ spec/village-presentation
+✓ spec/world-time-runtime
+Totals: 8 passed, 0 failed (8 items)

@@ -189,6 +189,17 @@
 - 验收边界：静态 Physics、支撑面、站立半径与净空检查不代表 CharacterController 移动、跳跃或 NavMesh/NPC 寻路验收；本轮不安装 AI Navigation、不实现玩家或摄像机控制。
 - 昼夜表现：主方向光在所有视觉样本与运行状态下保持固定世界朝向；昼夜变化由光色、强度与 Trilight 环境光驱动，白天偏暖橙黄、午夜为深蓝并保留基本环境可见度。编辑态保存无全屏雾；Runtime 开始表现后使用环境色、`0.001` 密度雾并在 Shutdown 恢复完整 Fog 基线。Debug UI 固定倍率为 `1x/2x/4x/10x`。NightFill 保持固定补光方向，Bonfire 与 Lantern 只映射到正式 NightSockets 和批准局部灯位置。
 - 资源与版本控制：OccaSoftware 资源适用 Standard Unity Asset Store EULA，免费获取不等于公开再分发许可；受限原始资源与含实际资产数据的派生文件保持本地导入和精确 Git ignore，未启用 LFS，未获得另行授权不暂存、提交或推送。
+## D-025 玩家 CharacterController、Gameplay Input 与临时相机边界
+
+- 状态：已确定并完成验收；`phase1-player-controller` 人工架构审核批准，自动化实现、全量回归和用户全区域人工通行验收均已完成。
+- 角色资源：使用 Quaternius CC0 `Worker_Male.fbx`，Generic Avatar、23 骨骼、17 个源动画；正式使用 Idle/Walk/Run 循环副本。仅导入一个 FBX 与许可证，不导入其他角色或 Blend/OBJ/glTF。
+- 视觉与碰撞：WorldRuntimeSession 统一将日历增量除以日历压缩率，提供实体模拟秒，玩家只消费该步长。Player 根保持单位缩放，模型使用 Visual 子层 `0.53` 缩放和 `0.04 m` 脚底偏移；实测 Prefab 高度 `1.797187 m`、Bounds 最小 Y `0.000034 m`。CharacterController 初始高度 `1.8 m`、半径 `0.32 m`、中心 Y `0.9 m`、Step Offset `0.3 m`、Slope Limit `45°`、Skin Width `0.03 m`，所有值集中于 `PlayerMovementConfig` 并保留人工场景复核。
+- 职责：`PlayerInputReader` 只拥有输入生命周期；纯计算负责摄像机平面基、输入归一化、加减速和转向；`PlayerMotor` 是 CharacterController 位移/重力/碰撞权威；`PlayerAnimationDriver` 只消费实际水平位移；`PlayerController` 编排控制权，不拥有 WorldClock。
+- 输入：项目自有 `HearthvaleGameplay.inputactions`，`Gameplay` Map 仅含 Move（WASD）与 Sprint（Left Shift）。禁用时清除缓存、关闭 map 并撤销 callbacks；按住键恢复时以当前设备状态建立新意图，不重放旧状态。Debug UI 输入与 Gameplay Map 分离。
+- 时间：玩家帧级移动、重力、转向、碰撞推进和动画从 WorldClock 的暂停状态与 `1x/2x/4x/10x` 倍率派生；暂停冻结玩家，倍率同步缩放上述行为，不建立第二玩家时钟或改写全局 Time.timeScale。未来观察模式通过 `SetControlEnabled(false)` 保留玩家实体。
+- 动画：1D Speed Blend Tree 阈值对应 walk/sprint 实际米每秒；Apply Root Motion 关闭。Idle/Walk/Run 初始化、重置、阻挡和场景重载不得残留满速状态。
+- 相机：`TemporaryPlayerFollowCamera` 仅为本 Change 临时测试组件，固定在 `Village/Camera/VillageCamera`，保持原 rotation/FOV，以固定世界 offset 跟随。它可对玩家头部/躯干做遮挡射线，将命中的建筑、树木、道具、桥和大障碍代理映射到可视 Renderer；树冠无碰撞几何时使用 `Tree*` Renderer Bounds 补充检测，并用运行时 URP Lit 材质实例平滑淡出/恢复；不修改第三方源材质、不读取相机控制输入。North、South、East、West 四段 SafetyBoundary 采用用户手动拟合并验收的四组 Position/Y rotation/BoxCollider Size；四墙均高 `40 m`，South/East 带拟合旋转，生成入口和回归测试固定这组值。闭合验证按实际墙体四角配对重叠判断，不再强制轴对齐 Ground AABB 矩形。下一 Camera System Change 必须替换或移除；不得扩展为本轮正式相机。
+- 校验：RuntimeScenePolicy 仅按精确路径允许玩家职责和临时跟随。自动化覆盖输入、数学、资源、Prefab、场景、出生、移动、walk/sprint、禁用/恢复、代表障碍、时间倍率和重载；用户已于 2026-12-14 确认两桥、建筑/树/道具、水域/悬崖/SafetyBoundary、六区和 17 锚点等全部人工验收通过。
 ## 待决问题
 
 以下问题尚未形成已决架构，需由后续 OpenSpec Change 经人工审核：

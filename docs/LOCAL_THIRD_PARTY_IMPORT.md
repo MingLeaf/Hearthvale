@@ -2,6 +2,25 @@
 
 本说明用于 Hearthvale 本地工作树恢复受限的 OccaSoftware 村庄美术。该包按 Standard Unity Asset Store EULA 使用，受限原始资源与包含实际资产数据的派生文件不进入公开 Git；正式场景仍会保存稳定的资源 GUID 引用，因此本地导入后无需改写场景 YAML。
 
+## Quaternius 玩家角色恢复
+
+`phase1-player-controller` 使用 CC0 `Ultimate Animated Character Pack` 的单一角色白名单：
+
+```text
+download/Ultimate Animated Character Pack.zip
+Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/License.txt
+Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/Worker_Male.fbx
+```
+
+恢复步骤：
+
+1. 确认 `download/Ultimate Animated Character Pack.zip` 的 SHA-256 为 `A110049B6ADE0EDC5E155F76ED720126097E8CB834FF8AE44E2085D0A845E3D6`。
+2. 只提取 `License.txt` 与 `FBX/Worker_Male.fbx` 到上列路径，不使用系统文件管理器改写其他第三方资源或 `.meta`。
+3. Worker_Male SHA-256 必须为 `66319EBF1151FFADA21B43F59896B962133F823BB9F4DFF647DBD1A644DB6A34`；许可证必须仍包含 CC0 1.0。
+4. 在 Unity 中执行 `Tools/Hearthvale/Install Player Controller in Village` 或批准命令入口，重建 Generic Avatar 设置、项目自有循环动画副本、Animator Controller、材质和 Player Prefab。
+5. 重新运行 PlayerAssetContractTests、PlayerSceneIntegrityTests 与 PlayerControllerPlayModeTests，复核 Player/Visual 缩放、脚底 Bounds、材质、输入绑定与场景引用。
+
+该资源为 CC0，可纳入版本控制；`download/` ZIP 仍由精确忽略规则排除。
 ## 资源身份
 
 | 项目 | 值 |

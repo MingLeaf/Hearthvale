@@ -22,15 +22,15 @@
 - Packages 已解析 URP `14.0.12` 和 Input System `1.14.2`，并保留 UGUI `1.0.0`、TextMeshPro `3.0.7`、Test Framework `1.1.33`。
 - AI Navigation、Newtonsoft.Json 和 SQLite 尚未安装，等待后续对应 Change。
 - Graphics 与全部 Quality Level 引用同一 URP Asset；使用单一 Forward Universal Renderer，无自定义 Renderer Feature。
-- Player Settings 使用 Input System only；当前没有旧输入 API 或后续玩法输入控制器。
+- Player Settings 使用 Input System only；玩家控制使用项目自有 `Gameplay` Action Map（Move/Sprint），没有旧 Input Manager API。
 - Force Text 和 Visible Meta Files 已启用；第三方模型、纹理、自研 Prefab、材质、渲染设置与测试资源的 `.meta` 审计完整。
 - `Assets/_Project/Scenes/Village.unity` 是 Build Settings 首个场景；`Assets/Scenes/SampleScene.unity` 保留但不加入 Build Settings。
 - Village 保留 GUID `48d50c9e36743b5478872439d8aacf31` 与 Build Settings 首位；正式场景的视觉布局来自单次实例化的 OccaSoftware 作者完整场景，并已建立 Market、Farm、Smithy、Tavern、Residences、Woodland、PlayerSpawn 与 17 个普通 Transform 锚点。旧 `80 × 80 m`、道路、建筑坐标和对象数量不再是正式约束。
-- 当前第三方正式美术来源是 OccaSoftware `Low Poly Fantasy Village Environment` `0.1.0`，适用 Standard Unity Asset Store EULA，并向 `Assets/ThirdParty/` 隔离。受限原始资源保持本地导入与 Git ignored；Quaternius CC0 仅保留为前序历史记录，未启用 Git LFS。
+- 当前村庄第三方美术来源是 OccaSoftware `Low Poly Fantasy Village Environment` `0.1.0`，适用 Standard Unity Asset Store EULA，并保持本地导入与 Git ignored。玩家角色使用 Quaternius CC0 `Ultimate Animated Character Pack` 的单一 `Worker_Male` FBX，采用 Generic Avatar 与项目自有 URP Lit 材质；未启用 Git LFS。
 - 正式场景使用 `Village/AuthorLayout/Visual/FullScene` 作为共享只读视觉源，`Landmarks/<Area>` 与 `Environment/Woodland` 提供项目自有语义路径。十七个锚点只有普通 `Transform`；项目 Collider 代理和四段安全边界位于项目自有层级，作者 FBX 自动 Collider 在实例层全部禁用。
 - 任务 3.2–3.6 已通过 Unity Editor API、文档检查和人工空间检查；第 4 组静态碰撞、Spawn 与 17 锚点验证已通过。固定光向、暖橙黄白天、深蓝午夜、编辑态无全屏雾、Runtime 低密度环境色雾、`1x/2x/4x/10x` 与 Shutdown 恢复均已由定向 EditMode/PlayMode 验证覆盖。此前完整 EditMode 的 `96 passed / 0 failed / 26 ignored` 仅作为历史结果，最终全量回归仍须复跑。
 - 正式区域的视觉依据、坐标范围、Spawn 与锚点静态测量见 `docs/evidence/phase1-village-scene-replacement/LAYOUT_MAPPING.md` 与 `COLLISION_ANCHOR_MEASUREMENTS.tsv`；静态 Collider 验收不覆盖实际角色移动、CharacterController 或 NPC 寻路。
-- Draw Call、FPS 与 GPU Frame Time 未测量；NavMesh、寻路和玩家 CharacterController 运行时碰撞尚未验证，静态 Collider 与净距检查不能替代此类验证。
+- Draw Call、FPS 与 GPU Frame Time 未测量。玩家 CharacterController 已通过自动化出生、输入、代表障碍、时间倍率联动与重载验证；两桥双向、全区域、17 锚点、水域/悬崖/边界和实际动画观感已由用户 Play Mode 人工验收 PASS。NavMesh 与 NPC 寻路尚未验证。
 - 后续 AI Navigation、具体输入映射、NPC、玩法系统和持久化由独立 Change 配置。
 
 ## 3. 设计原则
@@ -109,7 +109,7 @@
 
 ## 6. 时间、调度与事件
 
-- 权威模拟时间独立于 Unity 帧时间。
+- 权威模拟时间是唯一游戏时间源；帧级消费者从该时间取得暂停/倍率，不建立第二份可变时钟。
 - 时间控制器支持暂停、正常速度和加速；加速按离散模拟步推进。
 - 系统按频率分层：帧级表现、固定间隔模拟、低频认知、事件触发任务。
 - 禁止每帧请求 LLM 或执行 SQLite 查询。
@@ -231,7 +231,7 @@
 - `MonoBehaviour` 作为输入、生命周期、场景对象和 UI 的适配器，不承载核心模拟规则。
 - Presentation 通过命令和查询接口调用游戏核心。
 - ScriptableObject 用于静态配置和编辑器资产，不保存可变权威运行时状态。
-- URP 与 Input System 已由工程基础 Change 配置；AI Navigation、NavMesh、具体输入映射、UGUI 和 TextMeshPro 的后续功能接入在对应 Change 中逐项完成。
+- URP 与 Input System 已由工程基础 Change 配置；玩家 Gameplay Input Map 已由 player-controller Change 接入。AI Navigation、NavMesh、后续 NPC 输入、UGUI 与 TextMeshPro 的其他功能仍在对应 Change 中逐项完成。
 - Village 美术与布局保留作者完整场景，项目自有区域、Spawn、17 个锚点、静态碰撞代理与安全边界通过 Unity Editor API 在正式场景中维护。旧 `Build Art Village` 在检测到 `Village/AuthorLayout/Visual/FullScene` 后、执行任何写入前失败关闭，并有场景签名、磁盘 SHA-256、Runtime 引用和灯光实例保持不变测试；不得通过旧生成器重建或覆盖 replacement scene。
 - 所有 Unity `.meta` 文件和 GUID 必须保留；资源移动通过 Unity Editor 或可验证流程完成。
 - 运行时禁止在后台线程访问 Unity 对象、UI 组件或不可线程安全的引擎 API。
@@ -246,6 +246,15 @@
 - 运行时程序集依赖固定为 `Presentation -> World -> Core`：Core 不引用 Unity，World 不引用 Presentation，运行时不反向引用 Editor。Debug UI 通过显式生命周期握手绑定 World Runtime，不依赖不确定的 Unity 消息顺序。
 - 当前受支持范围是单个独立 Village 场景及其卸载/重载；不把该限制扩展为通用多场景框架。昼夜表现只能采样权威快照或隔离的预览时间，不得维护独立时钟或创建额外全局面光源。
 - 主方向光的方向由场景基线固定，`WorldTimeConfig` 的全部样本必须共享该方向；运行与 Preview 只可调整主光颜色、强度、Trilight 环境色与批准局部灯。白天环境天空色呈暖橙黄，午夜呈深蓝并保留最低可见度。调试倍率固定为 `1x/2x/4x/10x`。编辑态保存关闭全屏雾；Runtime 开始表现后使用 `0.001` 密度的环境色雾，并在 Shutdown 恢复 Fog Mode、Color、Density 与其余 RenderSettings 基线。NightFill 始终启用且不投影，Bonfire/Lantern 仅通过正式 NightSockets 定位。
+### 10.2 Player Controller 长期边界
+
+- 正式玩家为 `Village/Player` 单一 Prefab 实例，`CharacterController` 是水平位移与碰撞权威；不得用 Transform 直接推进玩家或添加 Rigidbody 竞争位移。
+- WorldRuntimeSession 统一将日历增量除以日历压缩率，提供实体模拟秒，玩家只消费该步长。Player 根保持单位缩放；模型缩放、朝向和脚底偏移只在 `Visual` 子层维护。当前源模型原始高度约 `3.39 m`，Visual 使用 `0.53` 缩放，Prefab 实测高度 `1.797187 m`、Bounds 最小 Y `0.000034 m`。
+- 玩家采用 Generic Avatar；Idle/Walk/Run 使用项目自有循环 clip 和 1D Speed Blend Tree。Animator Apply Root Motion 关闭，动画 Speed 来自 CharacterController 实际水平位移而非输入意图。
+- Gameplay Input Actions 只包含 Move 与 Sprint。控制的启用、禁用、按住键恢复和场景卸载必须通过 Input Reader/Controller 生命周期对称处理，不保留旧方向、sprint 标志或重复回调用。
+- 玩家帧级 movement、gravity、turning、collision advancement 与 Animator playback 从 WorldClock 的暂停状态和 `1x/2x/4x/10x` 倍率派生。暂停冻结玩家，倍率同步缩放玩家和动画；全局 `Time.timeScale` 不被改写。Motor 对放大 delta 使用有上限子步以避免穿透。
+- `TemporaryPlayerFollowCamera` 是 `phase1-player-controller` 已通过人工验收的临时测试组件，只固定在 `Village/Camera/VillageCamera`，并保持原 rotation/FOV。它可执行摄像机到玩家头部/躯干的遮挡射线，把建筑、树木、道具、桥和大障碍的碰撞代理映射到可视 Renderer，通过碰撞代理或针对 `Tree*` 树冠的 Renderer Bounds 补充检测，并使用运行时 URP Lit 材质实例平滑淡出/恢复；不修改第三方源材质、不由输入驱动、不承担正式 Camera System 的旋转/缩放/模式职责。下一正式 Camera System Change 必须替换或移除，不将其作为长期接口。
+- RuntimeScenePolicy 只按精确路径允许 World Runtime、Debug UI、Player 角色职责和临时相机适配；Player 子树、任意 Animator、额外玩家或相机输入/缩放/模式逻辑均不得整体豁免。
 ## 11. 依赖与程序集策略
 
 - 所有依赖必须兼容 Unity 2022.3。
@@ -278,6 +287,8 @@
 - 存档 DTO、迁移与数据隔离。
 
 ### 13.2 PlayMode
+
+- 玩家输入生命周期、摄像机相对方向、walk/sprint 速度、CharacterController 实际位移、代表障碍、动画 actual-speed、WorldClock 暂停/倍率联动和场景重载由 EditMode/PlayMode 分层覆盖。
 
 覆盖引擎集成：
 

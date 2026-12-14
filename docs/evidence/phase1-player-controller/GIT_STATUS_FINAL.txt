@@ -1,0 +1,157 @@
+ M Assets/_Project/Editor/VillageArt/VillageArtVillageBuilder.cs
+ M Assets/_Project/Editor/VillageArt/VillageArtVillageValidator.cs
+ M Assets/_Project/Editor/VillageReplacement/VillageReplacementSpatialInstaller.cs
+ M Assets/_Project/Scenes/Village.unity
+ M Assets/_Project/Scripts/Presentation/Hearthvale.Presentation.asmdef
+ M Assets/_Project/Scripts/Presentation/RuntimeScenePolicy.cs
+ M Assets/_Project/Tests/EditMode/RuntimeScenePolicyTests.cs
+ M Assets/_Project/Tests/EditMode/ThirdPartyAssetContractTests.cs
+ M Assets/_Project/Tests/EditMode/VillageArtImportContractTests.cs
+ M Assets/_Project/Tests/EditMode/VillagePrefabContractTests.cs
+ M Assets/_Project/Tests/PlayMode/Hearthvale.ProjectFoundation.PlayModeTests.asmdef
+ M Assets/_Project/Tests/PlayMode/VillageSmokeTests.cs
+ M README.md
+ M docs/DECISIONS.md
+ M docs/LOCAL_THIRD_PARTY_IMPORT.md
+ M docs/ROADMAP.md
+ M docs/TDD.md
+ M docs/THIRD_PARTY_ASSETS.md
+ M docs/evidence/phase1-village-art-integration/VILLAGE_VALIDATION_REPORT.md
+?? Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack.meta
+?? Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/License.txt
+?? Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/License.txt.meta
+?? Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models.meta
+?? Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/Worker_Male.fbx
+?? Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/Worker_Male.fbx.meta
+?? Assets/_Project/Animations.meta
+?? Assets/_Project/Animations/Player.meta
+?? Assets/_Project/Animations/Player/PlayerLocomotion.controller
+?? Assets/_Project/Animations/Player/PlayerLocomotion.controller.meta
+?? Assets/_Project/Animations/Player/Player_Idle.anim
+?? Assets/_Project/Animations/Player/Player_Idle.anim.meta
+?? Assets/_Project/Animations/Player/Player_Run.anim
+?? Assets/_Project/Animations/Player/Player_Run.anim.meta
+?? Assets/_Project/Animations/Player/Player_Walk.anim
+?? Assets/_Project/Animations/Player/Player_Walk.anim.meta
+?? Assets/_Project/Configs/PlayerMovementConfig.asset
+?? Assets/_Project/Configs/PlayerMovementConfig.asset.meta
+?? Assets/_Project/Editor/Player.meta
+?? Assets/_Project/Editor/Player/PlayerAssetInspector.cs
+?? Assets/_Project/Editor/Player/PlayerAssetInspector.cs.meta
+?? Assets/_Project/Editor/Player/PlayerEvidenceCapture.cs
+?? Assets/_Project/Editor/Player/PlayerEvidenceCapture.cs.meta
+?? Assets/_Project/Editor/Player/PlayerVillageInstaller.cs
+?? Assets/_Project/Editor/Player/PlayerVillageInstaller.cs.meta
+?? Assets/_Project/Input.meta
+?? Assets/_Project/Input/HearthvaleGameplay.inputactions
+?? Assets/_Project/Input/HearthvaleGameplay.inputactions.meta
+?? Assets/_Project/Materials/Player.meta
+?? Assets/_Project/Materials/Player/Player_Face.mat
+?? Assets/_Project/Materials/Player/Player_Face.mat.meta
+?? Assets/_Project/Materials/Player/Player_Hat.mat
+?? Assets/_Project/Materials/Player/Player_Hat.mat.meta
+?? Assets/_Project/Materials/Player/Player_Pants.mat
+?? Assets/_Project/Materials/Player/Player_Pants.mat.meta
+?? Assets/_Project/Materials/Player/Player_Shirt.mat
+?? Assets/_Project/Materials/Player/Player_Shirt.mat.meta
+?? Assets/_Project/Materials/Player/Player_Skin.mat
+?? Assets/_Project/Materials/Player/Player_Skin.mat.meta
+?? Assets/_Project/Materials/Player/Player_Vest.mat
+?? Assets/_Project/Materials/Player/Player_Vest.mat.meta
+?? Assets/_Project/Prefabs/Player.meta
+?? Assets/_Project/Prefabs/Player/Player.prefab
+?? Assets/_Project/Prefabs/Player/Player.prefab.meta
+?? Assets/_Project/Scripts/Presentation/Player.meta
+?? Assets/_Project/Scripts/Presentation/Player/PlayerAnimationDriver.cs
+?? Assets/_Project/Scripts/Presentation/Player/PlayerAnimationDriver.cs.meta
+?? Assets/_Project/Scripts/Presentation/Player/PlayerController.cs
+?? Assets/_Project/Scripts/Presentation/Player/PlayerController.cs.meta
+?? Assets/_Project/Scripts/Presentation/Player/PlayerInputReader.cs
+?? Assets/_Project/Scripts/Presentation/Player/PlayerInputReader.cs.meta
+?? Assets/_Project/Scripts/Presentation/Player/PlayerLocomotionMath.cs
+?? Assets/_Project/Scripts/Presentation/Player/PlayerLocomotionMath.cs.meta
+?? Assets/_Project/Scripts/Presentation/Player/PlayerMotor.cs
+?? Assets/_Project/Scripts/Presentation/Player/PlayerMotor.cs.meta
+?? Assets/_Project/Scripts/Presentation/Player/PlayerMovementConfig.cs
+?? Assets/_Project/Scripts/Presentation/Player/PlayerMovementConfig.cs.meta
+?? Assets/_Project/Scripts/Presentation/Player/TemporaryPlayerFollowCamera.cs
+?? Assets/_Project/Scripts/Presentation/Player/TemporaryPlayerFollowCamera.cs.meta
+?? Assets/_Project/Tests/EditMode/PlayerAssetContractTests.cs
+?? Assets/_Project/Tests/EditMode/PlayerAssetContractTests.cs.meta
+?? Assets/_Project/Tests/EditMode/PlayerLocomotionMathTests.cs
+?? Assets/_Project/Tests/EditMode/PlayerLocomotionMathTests.cs.meta
+?? Assets/_Project/Tests/EditMode/PlayerSceneIntegrityTests.cs
+?? Assets/_Project/Tests/EditMode/PlayerSceneIntegrityTests.cs.meta
+?? Assets/_Project/Tests/PlayMode/PlayerControllerPlayModeTests.cs
+?? Assets/_Project/Tests/PlayMode/PlayerControllerPlayModeTests.cs.meta
+?? Assets/_Project/Tests/PlayMode/PlayerRuntimeEvidenceCaptureTests.cs
+?? Assets/_Project/Tests/PlayMode/PlayerRuntimeEvidenceCaptureTests.cs.meta
+?? docs/evidence/phase1-player-controller/APPROVAL.md
+?? docs/evidence/phase1-player-controller/ASSET_MEASUREMENTS.json
+?? docs/evidence/phase1-player-controller/BASELINE.md
+?? docs/evidence/phase1-player-controller/BASELINE_GIT_STATUS.txt
+?? docs/evidence/phase1-player-controller/CALIBRATION.md
+?? docs/evidence/phase1-player-controller/COLLISION_MANUAL_FIX.md
+?? docs/evidence/phase1-player-controller/EVIDENCE_INDEX.md
+?? docs/evidence/phase1-player-controller/GIT_AUDIT.md
+?? docs/evidence/phase1-player-controller/GIT_STATUS_FINAL.txt
+?? docs/evidence/phase1-player-controller/IGNORED_TESTS.md
+?? docs/evidence/phase1-player-controller/IMPLEMENTATION_CHECKPOINT.md
+?? docs/evidence/phase1-player-controller/MANUAL_ACCEPTANCE.md
+?? docs/evidence/phase1-player-controller/OPENSPEC_VALIDATION.txt
+?? docs/evidence/phase1-player-controller/PLAYER_SCREENSHOT_MANIFEST.tsv
+?? docs/evidence/phase1-player-controller/PROTECTED_BASELINE.sha256.tsv
+?? docs/evidence/phase1-player-controller/REQUIREMENT_TRACEABILITY.md
+?? docs/evidence/phase1-player-controller/RESOURCE_IMPORT.md
+?? docs/evidence/phase1-player-controller/ROLLBACK.md
+?? docs/evidence/phase1-player-controller/RUNTIME_EVIDENCE.md
+?? docs/evidence/phase1-player-controller/TEST_RESULTS.md
+?? docs/evidence/phase1-player-controller/VERIFICATION_REPORT.md
+?? docs/evidence/phase1-player-controller/VILLAGE_VALIDATION_REPORT.md
+?? docs/evidence/phase1-player-controller/backup/Village.pre-player-controller.unity.meta.txt
+?? docs/evidence/phase1-player-controller/backup/Village.pre-player-controller.unity.txt
+?? docs/evidence/phase1-player-controller/player-walk-run-stop.gif
+?? docs/evidence/phase1-player-controller/runtime-frames/FRAME_MANIFEST.tsv
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-000.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-001.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-002.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-003.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-004.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-005.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-006.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-007.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-008.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-009.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-010.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-011.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-012.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-013.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-014.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-015.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-016.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-017.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-018.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-019.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-020.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-021.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-022.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-023.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-024.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-025.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-026.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-027.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-028.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-029.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-030.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-031.png
+?? docs/evidence/phase1-player-controller/runtime-frames/frame-032.png
+?? docs/evidence/phase1-player-controller/screenshots/player-front-footing.png
+?? docs/evidence/phase1-player-controller/screenshots/player-idle-follow.png
+?? docs/evidence/phase1-player-controller/screenshots/player-run-state.png
+?? docs/evidence/phase1-player-controller/screenshots/player-walk-state.png
+?? openspec/changes/phase1-player-controller/.openspec.yaml
+?? openspec/changes/phase1-player-controller/design.md
+?? openspec/changes/phase1-player-controller/proposal.md
+?? openspec/changes/phase1-player-controller/specs/player-controller/spec.md
+?? openspec/changes/phase1-player-controller/specs/village-greybox/spec.md
+?? openspec/changes/phase1-player-controller/tasks.md

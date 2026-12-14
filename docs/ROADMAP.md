@@ -1,10 +1,10 @@
 # Hearthvale 开发路线与里程碑 V1.1
 
 - 文档状态：当前开发阶段、阶段顺序、完成状态、下一里程碑与阶段退出条件的唯一来源
-- 最后更新：2026-12-13
-- 已完成：`phase1-project-foundation`（2026-12-05）、`phase1-village-art-integration`（2026-12-06）、`phase1-world-runtime`（2026-12-09，带人工验收 carryover）、`phase1-engineering-regression-guards`（2026-12-09）、`phase1-village-scene-replacement`（2026-12-13，已归档，人工验收通过）
-- 当前 Change：无；`phase1-player-controller` 尚未创建
-- 下一计划：`phase1-player-controller`（尚未创建）
+- 最后更新：2026-12-14
+- 已完成：`phase1-project-foundation`（2026-12-05）、`phase1-village-art-integration`（2026-12-06）、`phase1-world-runtime`（2026-12-09，已归档，带人工验收 carryover）、`phase1-engineering-regression-guards`（2026-12-09）、`phase1-village-scene-replacement`（2026-12-13，已归档，人工验收通过）、`phase1-player-controller`（2026-12-14，已归档，自动化与人工验收通过）
+- 当前 Change：`phase1-camera-system`（Proposal/Design/Specs/Tasks 已人工批准；Apply 前置收尾中）
+- 下一里程碑：完成 Camera System Apply、真实 Windows 构建与 Phase 1 人工退出验收
 - 目标：以可玩纵向闭环为主线推进，逐步扩展至完整 MVP。
 
 ## 1. 执行原则
@@ -64,7 +64,7 @@
 - 人工结果：七张实际 Unity 场景截图已于 2026-12-06 通过人工视觉验收。
 - 归档位置：`openspec/changes/archive/2026-12-06-phase1-village-art-integration/`。
 - 顺序：必须先于 `phase1-world-runtime` 完成。
-- 当前边界：`download/` 中四套原始归档继续保持 Git ignored 且未被修改；未启用 Git LFS，未导入 Character Pack，未提前实现玩家、NPC、NavMesh 或其他后续玩法系统。
+- 历史边界：当时 `download/` 中四套原始归档保持 Git ignored 且未被修改，未导入 Character Pack，也未提前实现玩家、NPC、NavMesh 或其他后续玩法系统；Character Pack 的 `Worker_Male` 由后续 `phase1-player-controller` 最小导入。
 - 场景状态：正式美术已冻结；FPS、Draw Call、GPU Frame Time 未测量，NavMesh 与玩家运行时碰撞尚未验证。
 
 #### 1.3 `phase1-world-runtime`：已完成并归档（人工验收 carryover）
@@ -75,9 +75,24 @@
 - 结果：已实现唯一权威游戏时钟、逐边界时间事件、强类型同步 EventBus、暂停/恢复/加速、四灯昼夜表现、生命周期安全和最小 Debug UI；正式规格 `world-time-runtime`、`runtime-debug-ui` 已同步，`village-greybox` Delta 已完成演进。
 - 自动化结果：Unity 编译通过；EditMode 117 / 117、PlayMode 7 / 7 通过；Village Validator 无错误；Builder 回归与两次场景 SHA-256 幂等检查通过。
 - 范围边界：本 Change 不包含居民移动、玩家角色或观察模式摄像机；这些能力按后续独立 Change 推进。
-- 后续顺序：`phase1-player-controller`，然后 `phase1-camera-system`。后两个 Change 尚未创建，不得提前实施。
+- 后续顺序：`phase1-player-controller`，然后 `phase1-camera-system`。Player Controller 已由用户批准并进入 Apply；Camera System 尚未创建，不得提前实施。
 - 未完成 carryover：最终七张 Game View 截图、实际 Game View 按钮交互和最终夜间视觉确认仍待人工验收，不从自动化结果推断为通过。
 - 原因：先稳定正式美术资源、场景引用和碰撞基础，再建设可独立验收的世界运行时，减少灰盒替换和后续输入/摄像机耦合导致的返工。
+
+#### 1.4 `phase1-player-controller`：已完成并归档
+
+- 依赖：`phase1-village-scene-replacement` 已归档且 44/44 完成。
+- 批准范围：Proposal、Design、`player-controller` Spec Delta、`village-greybox` Delta、原 54 项 Tasks 以及用户后续批准的 3 项玩家遮挡透明修订。
+- 实现结果：Quaternius CC0 `Worker_Male` 最小导入，Generic Avatar、17 源 clip；项目自有 URP Lit 材质、Idle/Walk/Run 循环副本与 1D Speed Blend Tree；`Village/Player` Prefab，单位根缩放、Visual `0.53` 缩放/`0.04 m` 脚底偏移；项目自有 Gameplay Input Actions；CharacterController 移动/重力/碰撞；实际位移驱动动画；临时固定 offset VillageCamera 跟随及建筑/树木（含树冠 Renderer Bounds 补充检测）/道具/桥遮挡透明；四段 SafetyBoundary 已按用户手动拟合的最终旋转、位置与尺寸固定，并完成边界验收；RuntimeScenePolicy 精确白名单。
+- 自动化结果：树冠与最终四边边界固定后完整 EditMode `120 passed / 0 failed / 26 ignored`；完整 PlayMode `18 passed / 0 failed / 1 explicit evidence skip`；正式 Village 树冠与边界定向测试均 PASS；用户确认边界人工验收通过；OpenSpec strict 已通过。
+- 实测资源结果：Prefab 高度约 `1.797 m`，Bounds 最小 Y `0.000034 m`；Walk/Run 最大实际速度 `2.1074 / 4.8096 m/s`，最终 Stop `0 m/s`。
+- 时间实测：Pause 冻结玩家；统一步长修正后 1x 匀速实测走路 2.1 m/s、跑步 4.8 m/s（见 `docs/evidence/phase1-player-controller/GAIT.md`）。`PlayerMotor` 使用 `0.05 s` 子步降低高倍率穿透风险。
+- 任务进度：`59/59`（100%）；自动化与人工验收全部完成。
+- 证据：`docs/evidence/phase1-player-controller/`，包括校准、测试结果、运行帧、GIF、河岸修复、遮挡透明前后截图、OpenSpec strict 结果和人工验收脚本。
+- 用户反馈房屋区域受阻且可入河。已重建 74 段河岸空气墙，并完成房屋、桥梁、水域、四边边界、树冠遮挡、六区与 17 锚点人工复测，记录见 `docs/evidence/phase1-player-controller/FINAL_ACCEPTANCE.md`。
+- Archive：2026-12-14 已完成。
+- 下一顺序：Camera System Apply、自动与人工验收、Windows 构建和 Phase 1 退出验收。
+- 归档位置：`openspec/changes/archive/2026-12-14-phase1-player-controller/`。
 
 **Phase 1 退出条件**
 
@@ -216,4 +231,4 @@ VS-1 从 Phase 1-4 抽取闭环所需能力，并包含 Phase 7 的最小持久�
 
 **`phase1-village-scene-replacement`** 已于 2026-12-13 完成并归档：作者完整场景、六类功能区域、PlayerSpawn、17 个锚点、静态碰撞、安全边界、固定方向光色昼夜、Market Bonfire 与已修正的 Tavern 挂墙 Lantern 均完成。任务 `44/44` 全部勾选；完整 EditMode `98/0/26`、PlayMode `7/0`、Validator PASS、OpenSpec strict validation、最终 Game View/Scene View 与人工查看均通过。按用户指令，8.4 不生成新截图。归档位置：`openspec/changes/archive/2026-12-13-phase1-village-scene-replacement/`。
 
-下一项计划为 **`phase1-player-controller`**，之后为 **`phase1-camera-system`**；两者均尚未创建，须分别编写 OpenSpec Proposal 并获得人工批准，不得提前实施。Phase 1 原有退出条件保持不变，包括居民/观察模式切换和 Windows 构建验证。
+**`phase1-player-controller`** 已完成自动化实现、全量回归和用户人工验收，任务 `59/59` 完成，并于 2026-12-14 归档。后续 **`phase1-camera-system`** 已完成 Proposal/Design/Specs/Tasks 人工审核和正式 Apply 授权；完成实现、全量测试、真实 Windows 构建与人工退出验收后，方可视为 Phase 1 基础摄像机目标完成。

@@ -368,6 +368,25 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
+        public void SafetyBoundaryMatchesApprovedManualMountainCover()
+        {
+            var root = GetVillageRoot();
+            var north = RequiredTransform(root, "Village/Environment/SafetyBoundary/North");
+            var south = RequiredTransform(root, "Village/Environment/SafetyBoundary/South");
+            var east = RequiredTransform(root, "Village/Environment/SafetyBoundary/East");
+            var west = RequiredTransform(root, "Village/Environment/SafetyBoundary/West");
+
+            AssertBoundaryTransform(north, new Vector3(1.9f, 18f, 58.5f), Vector3.zero,
+                new Vector3(229.5010223388672f, 40f, 20f));
+            AssertBoundaryTransform(south, new Vector3(-0.28263855f, 18f, -99.64f),
+                new Vector3(0f, 349.15f, 0f), new Vector3(229.5010223388672f, 40f, 20f));
+            AssertBoundaryTransform(east, new Vector3(93.2f, 18f, -16.1f),
+                new Vector3(0f, 3.4900043f, 0f), new Vector3(20f, 40f, 220.94088745117188f));
+            AssertBoundaryTransform(west, new Vector3(-68.8f, 18f, -18.1596146f), Vector3.zero,
+                new Vector3(5f, 40f, 220f));
+        }
+
+        [Test]
         public void StaticCollisionAndSafetyBoundaryValidationPasses()
         {
             var root = GetVillageRoot();
@@ -508,7 +527,7 @@ namespace Hearthvale.Tests.EditMode
             var north = segments.Single(segment => segment.Name == "North");
             var brokenNorth = new VillageReplacementSpatialInstaller.BoundaryBox(
                 north.Name,
-                new Bounds(north.Bounds.center, new Vector3(north.Bounds.size.x - 12f, north.Bounds.size.y, north.Bounds.size.z)));
+                new Bounds(north.Bounds.center, new Vector3(groundBounds.size.x * 0.25f, north.Bounds.size.y, north.Bounds.size.z)));
             var brokenSegments = segments.Select(segment =>
                 segment.Name == "North" ? brokenNorth : segment).ToArray();
             Assert.That(
@@ -518,7 +537,7 @@ namespace Hearthvale.Tests.EditMode
                     out var failure),
                 Is.False,
                 "A safety-boundary gap must be rejected.");
-            Assert.That(failure, Does.Contain("North segment"));
+            Assert.That(failure, Does.Contain("overlap at all four corners"));
         }
 
         [Test]
@@ -547,32 +566,38 @@ namespace Hearthvale.Tests.EditMode
             }
         }
 
+        private static void AssertBoundaryTransform(
+            Transform transform,
+            Vector3 expectedPosition,
+            Vector3 expectedEuler,
+            Vector3 expectedSize)
+        {
+            Assert.That(transform.position.x, Is.EqualTo(expectedPosition.x).Within(0.001f), transform.name + " X");
+            Assert.That(transform.position.y, Is.EqualTo(expectedPosition.y).Within(0.001f), transform.name + " Y");
+            Assert.That(transform.position.z, Is.EqualTo(expectedPosition.z).Within(0.001f), transform.name + " Z");
+            Assert.That(Mathf.DeltaAngle(transform.eulerAngles.y, expectedEuler.y), Is.EqualTo(0f).Within(0.01f),
+                transform.name + " Y rotation");
+            var collider = transform.GetComponent<BoxCollider>();
+            Assert.That(collider, Is.Not.Null);
+            Assert.That(collider.size.x, Is.EqualTo(expectedSize.x).Within(0.001f), transform.name + " Size X");
+            Assert.That(collider.size.y, Is.EqualTo(expectedSize.y).Within(0.001f), transform.name + " Size Y");
+            Assert.That(collider.size.z, Is.EqualTo(expectedSize.z).Within(0.001f), transform.name + " Size Z");
+            Assert.That(collider.enabled, Is.True);
+            Assert.That(collider.isTrigger, Is.False);
+        }
+
         private static VillageReplacementSpatialInstaller.BoundaryBox[] CreateBoundaryGeometry(Bounds groundBounds)
         {
-            const float inset = 2f;
-            const float thickness = 1f;
-            const float height = 5f;
-            var minX = groundBounds.min.x + inset;
-            var maxX = groundBounds.max.x - inset;
-            var minZ = groundBounds.min.z + inset;
-            var maxZ = groundBounds.max.z - inset;
-            var centerY = groundBounds.max.y + height * 0.5f;
-            var width = maxX - minX;
-            var depth = maxZ - minZ;
             return new[]
             {
-                new VillageReplacementSpatialInstaller.BoundaryBox("North", new Bounds(
-                    new Vector3((minX + maxX) * 0.5f, centerY, maxZ - thickness * 0.5f),
-                    new Vector3(width + thickness * 2f, height, thickness))),
-                new VillageReplacementSpatialInstaller.BoundaryBox("South", new Bounds(
-                    new Vector3((minX + maxX) * 0.5f, centerY, minZ + thickness * 0.5f),
-                    new Vector3(width + thickness * 2f, height, thickness))),
-                new VillageReplacementSpatialInstaller.BoundaryBox("East", new Bounds(
-                    new Vector3(maxX - thickness * 0.5f, centerY, (minZ + maxZ) * 0.5f),
-                    new Vector3(thickness, height, depth + thickness * 2f))),
-                new VillageReplacementSpatialInstaller.BoundaryBox("West", new Bounds(
-                    new Vector3(minX + thickness * 0.5f, centerY, (minZ + maxZ) * 0.5f),
-                    new Vector3(thickness, height, depth + thickness * 2f)))
+                new VillageReplacementSpatialInstaller.BoundaryBox("North",
+                    new Bounds(new Vector3(1.9000015f, 18f, 58.5f), new Vector3(229.5010223f, 40f, 20f))),
+                new VillageReplacementSpatialInstaller.BoundaryBox("South",
+                    new Bounds(new Vector3(-0.28263855f, 18f, -99.64f), new Vector3(229.1631775f, 40f, 62.8434143f))),
+                new VillageReplacementSpatialInstaller.BoundaryBox("East",
+                    new Bounds(new Vector3(93.19999695f, 18f, -16.0999985f), new Vector3(33.4125671f, 40f, 221.7486877f))),
+                new VillageReplacementSpatialInstaller.BoundaryBox("West",
+                    new Bounds(new Vector3(-68.8f, 18f, -18.1596107f), new Vector3(5f, 40f, 220f)))
             };
         }
 

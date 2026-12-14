@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Hearthvale.Presentation;
+using Hearthvale.Presentation.Player;
 using Hearthvale.Editor.VillageReplacement;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -496,7 +497,7 @@ namespace Hearthvale.Editor.VillageArt
                 errors.Add("VillageCamera must be the enabled MainCamera.");
             }
 
-            if (camera != null && camera.GetComponents<MonoBehaviour>().Length > 0)
+            if (camera != null && camera.GetComponents<MonoBehaviour>().Any(component => component is not TemporaryPlayerFollowCamera))
             {
                 errors.Add("VillageCamera contains an unapproved MonoBehaviour");
             }
@@ -537,12 +538,18 @@ namespace Hearthvale.Editor.VillageArt
 
             foreach (var animator in root.GetComponentsInChildren<Animator>(true))
             {
-                errors.Add($"Deferred runtime Animator is not allowed: {GetPath(animator.transform)}");
+                if (!IsApprovedPlayerAnimator(animator.transform))
+                {
+                    errors.Add($"Deferred runtime Animator is not allowed: {GetPath(animator.transform)}");
+                }
             }
 
             foreach (var controller in root.GetComponentsInChildren<CharacterController>(true))
             {
-                errors.Add($"Deferred CharacterController is not allowed: {GetPath(controller.transform)}");
+                if (!IsApprovedPlayerController(controller.transform))
+                {
+                    errors.Add($"Deferred CharacterController is not allowed: {GetPath(controller.transform)}");
+                }
             }
         }
 
@@ -1247,7 +1254,7 @@ namespace Hearthvale.Editor.VillageArt
                 {
                     errors.Add("VillageCamera fixed transform differs from the approved overview framing.");
                 }
-                if (camera.GetComponents<MonoBehaviour>().Length > 0)
+                if (camera.GetComponents<MonoBehaviour>().Any(component => component is not TemporaryPlayerFollowCamera))
                 {
                     errors.Add("VillageCamera contains an unapproved MonoBehaviour.");
                 }
@@ -1304,7 +1311,10 @@ namespace Hearthvale.Editor.VillageArt
 
             foreach (var animator in root.GetComponentsInChildren<Animator>(true))
             {
-                errors.Add($"Deferred runtime Animator is not allowed: {GetPath(animator.transform)}");
+                if (!IsApprovedPlayerAnimator(animator.transform))
+                {
+                    errors.Add($"Deferred runtime Animator is not allowed: {GetPath(animator.transform)}");
+                }
             }
 
             foreach (var collider in root.GetComponentsInChildren<MeshCollider>(true))
@@ -1313,6 +1323,17 @@ namespace Hearthvale.Editor.VillageArt
             }
         }
 
+        private static bool IsApprovedPlayerController(Transform transform)
+        {
+            return string.Equals(GetPath(transform), "Village/Player", StringComparison.Ordinal);
+        }
+
+        private static bool IsApprovedPlayerAnimator(Transform transform)
+        {
+            var path = GetPath(transform);
+            return path == "Village/Player/Visual/Worker_Male" ||
+                   path.StartsWith("Village/Player/Visual/", StringComparison.Ordinal);
+        }
         private static void CompleteMetrics(Transform root, SceneMetrics metrics)
         {
             metrics.TransformCount = root.GetComponentsInChildren<Transform>(true).Length;

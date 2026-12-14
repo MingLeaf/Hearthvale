@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Hearthvale.Editor.VillageArt;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -41,7 +42,7 @@ namespace Hearthvale.Tests.EditMode
         [Test]
         public void PrefabAssetsMatchApprovedUsableModelSelection()
         {
-            var expectedNames = Directory.GetFiles(ToFullPath(ThirdPartyRoot), "*.fbx", SearchOption.AllDirectories)
+            var expectedNames = VillageArtBuildManifest.ApprovedModelPaths
                 .Select(Path.GetFileNameWithoutExtension)
                 .Where(name => !string.Equals(name, ExcludedModel, StringComparison.Ordinal))
                 .OrderBy(name => name, StringComparer.Ordinal)

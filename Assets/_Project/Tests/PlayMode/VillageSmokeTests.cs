@@ -48,6 +48,8 @@ namespace Hearthvale.Tests.PlayMode
                 "Village/Landmarks/Residences",
                 "Village/Spawn",
                 "Village/Spawn/PlayerSpawn",
+                "Village/Player",
+                "Village/Player/Visual",
                 "Village/Lighting",
                 "Village/Lighting/Directional Light",
                 "Village/Lighting/NightFill",

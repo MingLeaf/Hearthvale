@@ -44,7 +44,6 @@ namespace Hearthvale.Editor.VillageReplacement
         private const float BridgeEndClearance = 1f;
         private const float BridgeVerticalTolerance = 0.5f;
         private const float SafetyBoundaryInset = 2f;
-        private const float SafetyBoundaryHeight = 5f;
         private const float RockLargeHeightThreshold = 0.7f;
         private const float RockLargeHorizontalThreshold = 1.6f;
 
@@ -562,7 +561,7 @@ namespace Hearthvale.Editor.VillageReplacement
                 }
             }
 
-            changed |= EnsureSafetyBoundary(root, GetRendererBounds(FindSourceTransform(fullScene, "ground")));
+            changed |= EnsureSafetyBoundary(root);
             return changed;
         }
 
@@ -931,7 +930,7 @@ namespace Hearthvale.Editor.VillageReplacement
             return true;
         }
 
-        private static bool EnsureSafetyBoundary(Transform root, Bounds groundBounds)
+        private static bool EnsureSafetyBoundary(Transform root)
         {
             var boundary = FindOptional(root, SafetyBoundaryPath);
             if (boundary != null)
@@ -940,38 +939,41 @@ namespace Hearthvale.Editor.VillageReplacement
             }
 
             boundary = EnsureContainerPath(root, SafetyBoundaryPath);
-            var thickness = 1f;
-            var minX = groundBounds.min.x + SafetyBoundaryInset;
-            var maxX = groundBounds.max.x - SafetyBoundaryInset;
-            var minZ = groundBounds.min.z + SafetyBoundaryInset;
-            var maxZ = groundBounds.max.z - SafetyBoundaryInset;
-            var centerY = groundBounds.max.y + SafetyBoundaryHeight * 0.5f;
-            var width = maxX - minX;
-            var depth = maxZ - minZ;
 
-            CreateBoxChild(boundary, "North", new Bounds(
-                new Vector3((minX + maxX) * 0.5f, centerY, maxZ - thickness * 0.5f),
-                new Vector3(width + thickness * 2f, SafetyBoundaryHeight, thickness)));
-            CreateBoxChild(boundary, "South", new Bounds(
-                new Vector3((minX + maxX) * 0.5f, centerY, minZ + thickness * 0.5f),
-                new Vector3(width + thickness * 2f, SafetyBoundaryHeight, thickness)));
-            CreateBoxChild(boundary, "East", new Bounds(
-                new Vector3(maxX - thickness * 0.5f, centerY, (minZ + maxZ) * 0.5f),
-                new Vector3(thickness, SafetyBoundaryHeight, depth + thickness * 2f)));
-            CreateBoxChild(boundary, "West", new Bounds(
-                new Vector3(minX + thickness * 0.5f, centerY, (minZ + maxZ) * 0.5f),
-                new Vector3(thickness, SafetyBoundaryHeight, depth + thickness * 2f)));
+            // These are the user-approved manual boundary volumes. Keep them static rather than
+            // deriving them from the ground AABB so rebuilds preserve the fitted mountain cover.
+            CreateBoxChild(boundary, "North",
+                new Vector3(1.9f, 18f, 58.5f),
+                new Vector3(229.5010223388672f, 40f, 20f),
+                0f);
+            CreateBoxChild(boundary, "South",
+                new Vector3(-0.28263855f, 18f, -99.64f),
+                new Vector3(229.5010223388672f, 40f, 20f),
+                349.15f);
+            CreateBoxChild(boundary, "East",
+                new Vector3(93.2f, 18f, -16.1f),
+                new Vector3(20f, 40f, 220.94088745117188f),
+                3.4900043f);
+            CreateBoxChild(boundary, "West",
+                new Vector3(-68.8f, 18f, -18.1596146f),
+                new Vector3(5f, 40f, 220f),
+                0f);
             return true;
         }
 
-        private static void CreateBoxChild(Transform parent, string name, Bounds bounds)
+        private static void CreateBoxChild(
+            Transform parent,
+            string name,
+            Vector3 center,
+            Vector3 size,
+            float rotationY)
         {
             var child = new GameObject(name);
             child.transform.SetParent(parent, false);
-            child.transform.position = bounds.center;
-            child.transform.rotation = Quaternion.identity;
+            child.transform.position = center;
+            child.transform.rotation = Quaternion.Euler(0f, rotationY, 0f);
             var collider = child.AddComponent<BoxCollider>();
-            collider.size = bounds.size;
+            collider.size = size;
             collider.enabled = true;
         }
 
@@ -1202,6 +1204,7 @@ namespace Hearthvale.Editor.VillageReplacement
                 var blocker = ClearanceBuffer[index];
                 if (blocker == null || blocker == sample.Collider || blocker.isTrigger ||
                     IsIgnorableLowDecoration(blocker, position.y) ||
+                    IsPlayerCollider(blocker) ||
                     IsWithin(blocker.transform, FullScenePath))
                 {
                     continue;
@@ -1224,6 +1227,7 @@ namespace Hearthvale.Editor.VillageReplacement
                 var blocker = ClearanceBuffer[index];
                 if (blocker == null || blocker == sample.Collider || blocker.isTrigger ||
                     IsIgnorableLowDecoration(blocker, position.y) || IsWalkableSurface(blocker) ||
+                    IsPlayerCollider(blocker) ||
                     IsWithin(blocker.transform, FullScenePath))
                 {
                     continue;
@@ -1262,6 +1266,11 @@ namespace Hearthvale.Editor.VillageReplacement
         {
             foreach (var blocker in blockers ?? Array.Empty<Collider>())
             {
+                if (IsPlayerCollider(blocker))
+                {
+                    continue;
+                }
+
                 Assert(blocker != null,
                     $"'{path}' clearance input contains a null Collider.");
                 var clearance = VillageArtPlanarGeometry.Clearance(
@@ -1272,6 +1281,11 @@ namespace Hearthvale.Editor.VillageReplacement
             }
         }
 
+        private static bool IsPlayerCollider(Collider blocker)
+        {
+            return blocker != null &&
+                   string.Equals(GetPath(blocker.transform, null), "Village/Player", StringComparison.Ordinal);
+        }
         private static AnchorPlacement FindAnchorPlacement(
             AnchorDefinition anchor,
             Transform fullScene,
@@ -2000,27 +2014,13 @@ namespace Hearthvale.Editor.VillageReplacement
         {
             Assert(segments != null && segments.Count == SafetyBoundarySegments.Length,
                 $"Safety boundary must contain exactly four BoxColliders; actual={segments?.Count ?? 0}.");
-            var minX = groundBounds.min.x + SafetyBoundaryInset;
-            var maxX = groundBounds.max.x - SafetyBoundaryInset;
-            var minZ = groundBounds.min.z + SafetyBoundaryInset;
-            var maxZ = groundBounds.max.z - SafetyBoundaryInset;
             var north = segments.Single(collider => collider.name == "North").bounds;
             var south = segments.Single(collider => collider.name == "South").bounds;
             var east = segments.Single(collider => collider.name == "East").bounds;
             var west = segments.Single(collider => collider.name == "West").bounds;
 
-            Assert(north.min.x <= minX + 0.05f && north.max.x >= maxX - 0.05f,
-                "Safety boundary North segment must span the actual ground X range.");
-            Assert(south.min.x <= minX + 0.05f && south.max.x >= maxX - 0.05f,
-                "Safety boundary South segment must span the actual ground X range.");
-            Assert(east.min.z <= minZ + 0.05f && east.max.z >= maxZ - 0.05f,
-                "Safety boundary East segment must span the actual ground Z range.");
-            Assert(west.min.z <= minZ + 0.05f && west.max.z >= maxZ - 0.05f,
-                "Safety boundary West segment must span the actual ground Z range.");
-            Assert(north.min.z <= maxZ && north.max.z >= maxZ &&
-                   south.min.z <= minZ && south.max.z >= minZ &&
-                   east.min.x <= maxX && east.max.x >= maxX &&
-                   west.min.x <= minX && west.max.x >= minX,
+            Assert(HasPlanarOverlap(north, east) && HasPlanarOverlap(north, west) &&
+                   HasPlanarOverlap(south, east) && HasPlanarOverlap(south, west),
                 "Safety boundary segments must overlap at all four corners.");
         }
 
@@ -2030,28 +2030,22 @@ namespace Hearthvale.Editor.VillageReplacement
         {
             Assert(segments != null && segments.Count == SafetyBoundarySegments.Length,
                 $"Safety boundary must contain exactly four BoxColliders; actual={segments?.Count ?? 0}.");
-            var minX = groundBounds.min.x + SafetyBoundaryInset;
-            var maxX = groundBounds.max.x - SafetyBoundaryInset;
-            var minZ = groundBounds.min.z + SafetyBoundaryInset;
-            var maxZ = groundBounds.max.z - SafetyBoundaryInset;
             var north = segments.Single(box => box.Name == "North");
             var south = segments.Single(box => box.Name == "South");
             var east = segments.Single(box => box.Name == "East");
             var west = segments.Single(box => box.Name == "West");
 
-            Assert(north.Bounds.min.x <= minX + 0.05f && north.Bounds.max.x >= maxX - 0.05f,
-                "Safety boundary North segment must span the actual ground X range.");
-            Assert(south.Bounds.min.x <= minX + 0.05f && south.Bounds.max.x >= maxX - 0.05f,
-                "Safety boundary South segment must span the actual ground X range.");
-            Assert(east.Bounds.min.z <= minZ + 0.05f && east.Bounds.max.z >= maxZ - 0.05f,
-                "Safety boundary East segment must span the actual ground Z range.");
-            Assert(west.Bounds.min.z <= minZ + 0.05f && west.Bounds.max.z >= maxZ - 0.05f,
-                "Safety boundary West segment must span the actual ground Z range.");
-            Assert(north.Bounds.min.z <= maxZ && north.Bounds.max.z >= maxZ &&
-                   south.Bounds.min.z <= minZ && south.Bounds.max.z >= minZ &&
-                   east.Bounds.min.x <= maxX && east.Bounds.max.x >= maxX &&
-                   west.Bounds.min.x <= minX && west.Bounds.max.x >= minX,
+            Assert(HasPlanarOverlap(north.Bounds, east.Bounds) && HasPlanarOverlap(north.Bounds, west.Bounds) &&
+                   HasPlanarOverlap(south.Bounds, east.Bounds) && HasPlanarOverlap(south.Bounds, west.Bounds),
                 "Safety boundary segments must overlap at all four corners.");
+        }
+
+        private static bool HasPlanarOverlap(Bounds first, Bounds second)
+        {
+            const float minimumOverlap = 0.01f;
+            var overlapX = Mathf.Min(first.max.x, second.max.x) - Mathf.Max(first.min.x, second.min.x);
+            var overlapZ = Mathf.Min(first.max.z, second.max.z) - Mathf.Max(first.min.z, second.min.z);
+            return overlapX > minimumOverlap && overlapZ > minimumOverlap;
         }
 
         private static bool IsWithin(Transform transform, string path)

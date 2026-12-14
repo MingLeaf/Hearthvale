@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Hearthvale.Editor.VillageArt;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -152,10 +153,13 @@ namespace Hearthvale.Tests.EditMode
 
         private static string[] EnumerateAssets(string extension)
         {
-            return Directory.GetFiles(ToFullPath(ThirdPartyRoot), "*" + extension, SearchOption.AllDirectories)
-                .Select(ToAssetPath)
-                .OrderBy(path => path, StringComparer.Ordinal)
-                .ToArray();
+            var paths = extension switch
+            {
+                ".fbx" => VillageArtBuildManifest.ApprovedModelPaths,
+                ".png" => VillageArtBuildManifest.ApprovedTexturePaths,
+                _ => throw new ArgumentOutOfRangeException(nameof(extension), extension, "Only approved Village FBX and PNG paths are covered by this contract.")
+            };
+            return paths.OrderBy(path => path, StringComparer.Ordinal).ToArray();
         }
 
         private static string ToFullPath(string assetPath) => Path.GetFullPath(Path.Combine(Application.dataPath, "..", assetPath.Replace('/', Path.DirectorySeparatorChar)));

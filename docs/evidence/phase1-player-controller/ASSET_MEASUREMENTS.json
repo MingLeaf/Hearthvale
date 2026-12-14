@@ -1,0 +1,88 @@
+{
+    "generatedAtUtc": "2026-12-13T10:59:05.5833011Z",
+    "unityVersion": "2022.3.62f3c1",
+    "charAssetPath": "Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/Worker_Male.fbx",
+    "charSourceBytes": 2259980,
+    "charSourceSha256": "66319EBF1151FFADA21B43F59896B962133F823BB9F4DFF647DBD1A644DB6A34",
+    "avatarName": "Worker_MaleAvatar",
+    "avatarValid": true,
+    "avatarHuman": false,
+    "sourceClipCount": 17,
+    "sourceClips": [
+        "CharacterArmature|Death",
+        "CharacterArmature|Defeat",
+        "CharacterArmature|Idle",
+        "CharacterArmature|Jump",
+        "CharacterArmature|PickUp",
+        "CharacterArmature|Punch",
+        "CharacterArmature|RecieveHit",
+        "CharacterArmature|Roll",
+        "CharacterArmature|Run",
+        "CharacterArmature|Run_Carry",
+        "CharacterArmature|Shoot_OneHanded",
+        "CharacterArmature|SitDown",
+        "CharacterArmature|StandUp",
+        "CharacterArmature|SwordSlash",
+        "CharacterArmature|Victory",
+        "CharacterArmature|Walk",
+        "CharacterArmature|Walk_Carry"
+    ],
+    "rootScale": "1.000000,1.000000,1.000000",
+    "visualScale": "0.530000,0.530000,0.530000",
+    "visualLocalPosition": "0.000000,0.040000,0.000000",
+    "boundsCenter": "0.003051,0.898628,0.100016",
+    "boundsSize": "0.945933,1.797187,0.735955",
+    "boundsMin": "-0.469915,0.000034,-0.267962",
+    "boundsMax": "0.476018,1.797222,0.467994",
+    "controllerCenter": "0.000000,0.900000,0.000000",
+    "controllerHeight": 1.7999999523162842,
+    "controllerRadius": 0.3199999928474426,
+    "controllerStepOffset": 0.30000001192092898,
+    "controllerSlopeLimit": 45.0,
+    "controllerSkinWidth": 0.029999999329447748,
+    "motorSubstepSeconds": 0.05000000074505806,
+    "walkSpeed": 2.0999999046325685,
+    "sprintSpeed": 4.800000190734863,
+    "acceleration": 14.0,
+    "deceleration": 20.0,
+    "turnSpeedDegrees": 540.0,
+    "gravity": -28.0,
+    "loopedProjectClips": [
+        "Assets/_Project/Animations/Player/Player_Idle.anim",
+        "Assets/_Project/Animations/Player/Player_Walk.anim",
+        "Assets/_Project/Animations/Player/Player_Run.anim"
+    ],
+    "materials": [
+        {
+            "slotName": "Player_Vest",
+            "shader": "Universal Render Pipeline/Lit",
+            "baseColor": "0.190000,0.090000,0.035000,1.000000"
+        },
+        {
+            "slotName": "Player_Skin",
+            "shader": "Universal Render Pipeline/Lit",
+            "baseColor": "0.260000,0.160000,0.110000,1.000000"
+        },
+        {
+            "slotName": "Player_Pants",
+            "shader": "Universal Render Pipeline/Lit",
+            "baseColor": "0.055000,0.120000,0.220000,1.000000"
+        },
+        {
+            "slotName": "Player_Shirt",
+            "shader": "Universal Render Pipeline/Lit",
+            "baseColor": "0.420000,0.460000,0.390000,1.000000"
+        },
+        {
+            "slotName": "Player_Hat",
+            "shader": "Universal Render Pipeline/Lit",
+            "baseColor": "0.400000,0.290000,0.080000,1.000000"
+        },
+        {
+            "slotName": "Player_Face",
+            "shader": "Universal Render Pipeline/Lit",
+            "baseColor": "0.850000,0.800000,0.670000,1.000000"
+        }
+    ],
+    "notes": "Source model bounds observed before Visual scaling in a separate out-of-repo Unity inspection. Prefab bounds below include Visual scale and foot offset. Manual foot contact and facing remain required."
+}

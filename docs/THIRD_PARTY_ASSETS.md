@@ -29,6 +29,21 @@
 
 迁移、Demo 独立打开、GUID、引用和哈希证据见 `docs/evidence/phase1-village-scene-replacement/RESOURCE_MIGRATION.md`。可复现的本地重新导入步骤将在同一 Change 的 `docs/LOCAL_THIRD_PARTY_IMPORT.md` 中记录。
 
+## Current Change: Quaternius Ultimate Animated Character Pack
+
+- Change：`phase1-player-controller`
+- 调查与最小导入日期：2026-12-13（Asia/Shanghai）
+- 作者：`@Quaternius`
+- 授权：CC0 1.0 Universal（Public Domain Dedication）。包内 `License.txt` 明确链接 `https://creativecommons.org/publicdomain/zero/1.0/`。
+- 原始归档：`download/Ultimate Animated Character Pack.zip`，76,506,651 bytes，SHA-256 `A110049B6ADE0EDC5E155F76ED720126097E8CB834FF8AE44E2085D0A845E3D6`；该 ZIP 由 `/download/` 本地忽略。
+- 正式导入范围：仅 `Models/Worker_Male.fbx`（2,259,980 bytes，SHA-256 `66319EBF1151FFADA21B43F59896B962133F823BB9F4DFF647DBD1A644DB6A34`）与 `License.txt`（364 bytes，SHA-256 `83D8959F9FC56353ED571FBE2DC52E4BCD64508E2399501CD45AC2CE3DF0BF8C`）及必要 `.meta`。
+- 未导入：其余 51 个角色、Blend、OBJ、glTF、Preview、其他源文件与示例内容。
+- Avatar/Rig：Generic Avatar，`CreateFromThisModel`，23 骨骼；`isValid=true`，`isHuman=false`。不承诺跨角色 Humanoid retarget。
+- 动画：FBX 导入 17 个片段。正式使用 Idle/Walk/Run；源时间约 4.167/1.25/0.875 秒。导入设置启用 Loop Time，并生成项目自有循环副本 `Player_Idle.anim`、`Player_Walk.anim`、`Player_Run.anim`，由 `PlayerLocomotion.controller` 使用。
+- 视觉适配：Player 根单位缩放；`Visual` 使用 `0.53` 均匀缩放与 `0.04 m` Y 偏移。Unity 实测 Prefab 总 Bounds 高度 `1.797187 m`、最小 Y `0.000034 m`，详细值见 `docs/evidence/phase1-player-controller/ASSET_MEASUREMENTS.json`。
+- 材质：FBX 自动材质导入被禁用；六个槽 `Vest/Skin/Pants/Shirt/Hat/Face` 全部重映射到项目自有 URP Lit 材质，不使用第三方纹理。
+- 使用路径：`Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/Worker_Male.fbx`。
+- Git：CC0 资源内容可跟踪；不启用 LFS，不修改第三方源文件，不把 ZIP、临时调查工程或运行时证据纳入受限资源提交。
 ## Historical Change: Quaternius
 
 - 调查与导入日期：2026-12-05（Asia/Shanghai）
@@ -37,7 +52,7 @@
 - 授权：CC0 1.0 Universal（Public Domain Dedication），允许商业使用与再分发；项目仍保留原始许可证并记录来源。
 - 版本标识：归档未提供明确版本号。以真实文件名、`Standard` 标识和 SHA-256 识别，不虚构版本号。
 - 当时正式导入：57 个 FBX、13 个 PNG 纹理、3 份 License，共 73 个文件、27,529,020 字节。
-- Ultimate Animated Character Pack 当时仅调查、未导入；玩家/NPC 动画接入留给后续 Change。
+- Ultimate Animated Character Pack 在该历史 Change 中仅调查、未导入；后续 `phase1-player-controller` 已按最小白名单导入 `Worker_Male`。
 - 历史状态：`phase1-village-art-integration` 人工视觉验收 `PASS`。第三方源文件未修改，未启用 Git LFS，原始 ZIP 保持 Git ignored 且未删除或重打包。
 
 ## Archive Sources
@@ -47,7 +62,7 @@
 | `Medieval Village Pack.zip` | 8,759,271 | `BD52B3C6CFC21D3D14993EF05E6AB7F943905C8DD5EBE356513BC37120046D28` | 22 FBX + License |
 | `Stylized Nature MegaKit[Standard].zip` | 104,088,529 | `298F6732B872E4CF7B30E6E7ABF9641C7F6DC6B326DF37AC089533ED7E3D58C9` | 16 FBX + 9 PNG + License |
 | `Fantasy Props MegaKit[Standard].zip` | 150,213,360 | `8B6F7E806D222E585478F0E1BDC6B271BBC7BC6F84DD6AF8CA703A7C64F0CB1E` | 19 FBX + 4 PNG + License |
-| `Ultimate Animated Character Pack.zip` | 76,506,651 | `A110049B6ADE0EDC5E155F76ED720126097E8CB834FF8AE44E2085D0A845E3D6` | 未导入（仅调查） |
+| `Ultimate Animated Character Pack.zip` | 76,506,651 | `A110049B6ADE0EDC5E155F76ED720126097E8CB834FF8AE44E2085D0A845E3D6` | 历史 Change 未导入；`phase1-player-controller` 仅导入 Worker_Male |
 
 原始 ZIP 位于本地 `download/`，保持 Git ignored、未修改、未重打包。逐文件来源、目标路径、字节数与 SHA-256 见 `docs/evidence/phase1-village-art-integration/ASSET_IMPORT_MANIFEST.tsv`。
 
@@ -145,7 +160,7 @@ Fantasy 仅导入 BaseColor；ORM、Normal、Unreal 法线及 glTF/OBJ/Blend 未
 
 ## Excluded During This Change
 
-- `Ultimate Animated Character Pack` 的模型、动画、glTF、OBJ、Blend 与预览文件均未导入。
+- `Ultimate Animated Character Pack` 在该历史 Change 中未导入模型、动画、glTF、OBJ、Blend 与预览；当前玩家 Change 仅导入 `Worker_Male` FBX 和许可证。
 - Nature 普通 `FBX/` 变体、MTL、OBJ、glTF、BIN 与预览图未导入；正式导入使用 `FBX (Unity)` 变体。
 - Fantasy ORM/Normal/Unreal 法线、OBJ、glTF、BIN 与预览图未导入。
 - 未选中的任何第三方模型、未授权外部付费资源和概念参考图未导入。
@@ -164,6 +179,6 @@ Fantasy 仅导入 BaseColor；ORM、Normal、Unreal 法线及 glTF/OBJ/Blend 未
 ## Imported vs Investigated
 
 - 已正式导入并纳入版本控制：Medieval Village Pack、Stylized Nature MegaKit 与 Fantasy Props MegaKit 的 57 个白名单 FBX、13 张 PNG 和 3 份许可证。
-- 仅调查、未导入：Ultimate Animated Character Pack 的模型、动画及预览文件；后续玩家/NPC Change 须重新确认实际选用范围和版本控制体积。
+- 历史状态：Ultimate Animated Character Pack 仅调查；当前 `phase1-player-controller` 已重新确认并最小导入 `Worker_Male`，其余角色与来源格式仍未导入。
 - 未导入格式：OBJ、Blend、glTF、BIN、ORM/Normal 附加纹理、示例工程、预览图及未列入白名单的整包资源。
 

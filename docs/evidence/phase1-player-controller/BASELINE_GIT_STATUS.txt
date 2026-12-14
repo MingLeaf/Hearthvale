@@ -1,0 +1,5 @@
+## main...origin/main
+ M docs/evidence/phase1-village-art-integration/VILLAGE_VALIDATION_REPORT.md
+?? docs/evidence/phase1-player-controller/
+?? openspec/changes/phase1-player-controller/
+
