@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="16" result="Passed" total="16" passed="15" failed="0" inconclusive="0" skipped="1" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-13 16:25:22Z" end-time="2026-12-13 16:25:33Z" duration="11.1925023">
+  <test-suite type="TestSuite" id="1000" name="Hearthvale" fullname="Hearthvale" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-13 16:25:22Z" end-time="2026-12-13 16:25:33Z" duration="11.192502" total="16" passed="15" failed="0" inconclusive="0" skipped="1" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1021" name="Hearthvale.ProjectFoundation.PlayModeTests.dll" fullname="D:/codes/Unity/Hearthvale/Library/ScriptAssemblies/Hearthvale.ProjectFoundation.PlayModeTests.dll" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-13 16:25:22Z" end-time="2026-12-13 16:25:33Z" duration="11.188181" total="16" passed="15" failed="0" inconclusive="0" skipped="1" asserts="0">
+      <properties>
+        <property name="_PID" value="53732" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1022" name="Hearthvale" fullname="Hearthvale" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-13 16:25:22Z" end-time="2026-12-13 16:25:33Z" duration="11.187665" total="16" passed="15" failed="0" inconclusive="0" skipped="1" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1023" name="Tests" fullname="Hearthvale.Tests" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-13 16:25:22Z" end-time="2026-12-13 16:25:33Z" duration="11.187302" total="16" passed="15" failed="0" inconclusive="0" skipped="1" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1024" name="PlayMode" fullname="Hearthvale.Tests.PlayMode" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-13 16:25:22Z" end-time="2026-12-13 16:25:33Z" duration="11.186840" total="16" passed="15" failed="0" inconclusive="0" skipped="1" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1001" name="PlayerControllerPlayModeTests" fullname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests" classname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-13 16:25:22Z" end-time="2026-12-13 16:25:31Z" duration="9.197277" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1003" name="ActualMovementFollowsCameraBasisAndDrivesAnimationFromDisplacement" fullname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests.ActualMovementFollowsCameraBasisAndDrivesAnimationFromDisplacement" methodname="ActualMovementFollowsCameraBasisAndDrivesAnimationFromDisplacement" classname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests" runstate="Runnable" seed="302494295" result="Passed" start-time="2026-12-13 16:25:22Z" end-time="2026-12-13 16:25:24Z" duration="1.313353" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1008" name="CharacterControllerCannotPassThroughARepresentativeBlocker" fullname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests.CharacterControllerCannotPassThroughARepresentativeBlocker" methodname="CharacterControllerCannotPassThroughARepresentativeBlocker" classname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests" runstate="Runnable" seed="1600167285" result="Passed" start-time="2026-12-13 16:25:24Z" end-time="2026-12-13 16:25:24Z" duration="0.864718" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1007" name="DebugUiButtonInvocationDoesNotInjectPlayerMovement" fullname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests.DebugUiButtonInvocationDoesNotInjectPlayerMovement" methodname="DebugUiButtonInvocationDoesNotInjectPlayerMovement" classname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests" runstate="Runnable" seed="1741454306" result="Passed" start-time="2026-12-13 16:25:24Z" end-time="2026-12-13 16:25:25Z" duration="0.456377" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1002" name="FormalPlayerInitializesAtSpawnAndRemainsGrounded" fullname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests.FormalPlayerInitializesAtSpawnAndRemainsGrounded" methodname="FormalPlayerInitializesAtSpawnAndRemainsGrounded" classname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests" runstate="Runnable" seed="1962673790" result="Passed" start-time="2026-12-13 16:25:25Z" end-time="2026-12-13 16:25:25Z" duration="0.272993" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1009" name="SceneReloadCreatesExactlyOneCleanPlayer" fullname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests.SceneReloadCreatesExactlyOneCleanPlayer" methodname="SceneReloadCreatesExactlyOneCleanPlayer" classname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests" runstate="Runnable" seed="1926573547" result="Passed" start-time="2026-12-13 16:25:25Z" end-time="2026-12-13 16:25:26Z" duration="0.490238" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1005" name="SpawnGaitsUseMetresPerRealSecondAtOneX" fullname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests.SpawnGaitsUseMetresPerRealSecondAtOneX" methodname="SpawnGaitsUseMetresPerRealSecondAtOneX" classname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests" runstate="Runnable" seed="875320852" result="Passed" start-time="2026-12-13 16:25:26Z" end-time="2026-12-13 16:25:27Z" duration="1.732916" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[GAIT sprint=True start=(0.51, 0.12, -43.26) end=(-1.56, 0.03, -40.79) distance=2.40060 realSeconds=0.500126 mps=4.800 calendarRate=60.000
+GAIT sprint=False start=(0.51, 0.12, -43.26) end=(-0.27, 0.07, -42.34) distance=1.05008 realSeconds=0.500040 mps=2.100 calendarRate=60.000
+]]></output>
+              </test-case>
+              <test-case id="1004" name="SprintControlDisableAndHeldKeyRestoreAreDeterministic" fullname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests.SprintControlDisableAndHeldKeyRestoreAreDeterministic" methodname="SprintControlDisableAndHeldKeyRestoreAreDeterministic" classname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests" runstate="Runnable" seed="1468177179" result="Passed" start-time="2026-12-13 16:25:27Z" end-time="2026-12-13 16:25:29Z" duration="2.004831" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1006" name="WorldClockPauseAndScaleDrivePlayerMovementAndAnimation" fullname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests.WorldClockPauseAndScaleDrivePlayerMovementAndAnimation" methodname="WorldClockPauseAndScaleDrivePlayerMovementAndAnimation" classname="Hearthvale.Tests.PlayMode.PlayerControllerPlayModeTests" runstate="Runnable" seed="1016595928" result="Passed" start-time="2026-12-13 16:25:29Z" end-time="2026-12-13 16:25:31Z" duration="2.052497" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[TIME_SCALE_DISTANCES 1x=0.3683; 2x=0.8940; 4x=1.9457; 10x=5.1013
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1010" name="PlayerRuntimeEvidenceCaptureTests" fullname="Hearthvale.Tests.PlayMode.PlayerRuntimeEvidenceCaptureTests" classname="Hearthvale.Tests.PlayMode.PlayerRuntimeEvidenceCaptureTests" runstate="Explicit" testcasecount="1" result="Skipped" label="Explicit" site="SetUp" start-time="2026-12-13 16:25:31Z" end-time="2026-12-13 16:25:31Z" duration="0.000687" total="1" passed="0" failed="0" inconclusive="0" skipped="1" asserts="0">
+              <properties>
+                <property name="_SKIPREASON" value="Run without -nographics to capture automated Player runtime evidence frames." />
+                <property name="Category" value="PlayerEvidence" />
+              </properties>
+              <reason>
+                <message><![CDATA[Run without -nographics to capture automated Player runtime evidence frames.]]></message>
+              </reason>
+              <test-case id="1011" name="CaptureAutomatedWalkRunAndStopFrames" fullname="Hearthvale.Tests.PlayMode.PlayerRuntimeEvidenceCaptureTests.CaptureAutomatedWalkRunAndStopFrames" methodname="CaptureAutomatedWalkRunAndStopFrames" classname="Hearthvale.Tests.PlayMode.PlayerRuntimeEvidenceCaptureTests" runstate="Runnable" seed="413215054" result="Skipped" label="Explicit" site="Parent" start-time="0001-01-01 00:00:00Z" end-time="0001-01-01 00:00:00Z" duration="0.000000" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <reason>
+                  <message><![CDATA[OneTimeSetUp: Run without -nographics to capture automated Player runtime evidence frames.]]></message>
+                </reason>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1012" name="VillageSmokeTests" fullname="Hearthvale.Tests.PlayMode.VillageSmokeTests" classname="Hearthvale.Tests.PlayMode.VillageSmokeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-13 16:25:31Z" end-time="2026-12-13 16:25:32Z" duration="0.296183" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1013" name="VillageLoadsRendersAndUnloadsCleanly" fullname="Hearthvale.Tests.PlayMode.VillageSmokeTests.VillageLoadsRendersAndUnloadsCleanly" methodname="VillageLoadsRendersAndUnloadsCleanly" classname="Hearthvale.Tests.PlayMode.VillageSmokeTests" runstate="Runnable" seed="1151541401" result="Passed" start-time="2026-12-13 16:25:31Z" end-time="2026-12-13 16:25:32Z" duration="0.295583" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1014" name="WorldRuntimeIntegrationTests" fullname="Hearthvale.Tests.PlayMode.WorldRuntimeIntegrationTests" classname="Hearthvale.Tests.PlayMode.WorldRuntimeIntegrationTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-13 16:25:32Z" end-time="2026-12-13 16:25:33Z" duration="1.691516" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1020" name="AdditiveSceneIsRejectedBeforeCompetingRuntimeOwner" fullname="Hearthvale.Tests.PlayMode.WorldRuntimeIntegrationTests.AdditiveSceneIsRejectedBeforeCompetingRuntimeOwner" methodname="AdditiveSceneIsRejectedBeforeCompetingRuntimeOwner" classname="Hearthvale.Tests.PlayMode.WorldRuntimeIntegrationTests" runstate="Runnable" seed="1780205809" result="Passed" start-time="2026-12-13 16:25:32Z" end-time="2026-12-13 16:25:32Z" duration="0.247942" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[WorldBootstrap] Initialization failed at 'Village/WorldRuntime', field 'unsupported-scene-combination': WorldBootstrap supports one independent Village scene only; active scene count=2.
+]]></output>
+              </test-case>
+              <test-case id="1016" name="DebugButtonsDrivePauseResumeAndOneTwoFourTimesScale" fullname="Hearthvale.Tests.PlayMode.WorldRuntimeIntegrationTests.DebugButtonsDrivePauseResumeAndOneTwoFourTimesScale" methodname="DebugButtonsDrivePauseResumeAndOneTwoFourTimesScale" classname="Hearthvale.Tests.PlayMode.WorldRuntimeIntegrationTests" runstate="Runnable" seed="1376791315" result="Passed" start-time="2026-12-13 16:25:32Z" end-time="2026-12-13 16:25:32Z" duration="0.235732" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1019" name="MissingConfigFailsBeforeSessionAndShowsFieldPath" fullname="Hearthvale.Tests.PlayMode.WorldRuntimeIntegrationTests.MissingConfigFailsBeforeSessionAndShowsFieldPath" methodname="MissingConfigFailsBeforeSessionAndShowsFieldPath" classname="Hearthvale.Tests.PlayMode.WorldRuntimeIntegrationTests" runstate="Runnable" seed="1179105150" result="Passed" start-time="2026-12-13 16:25:32Z" end-time="2026-12-13 16:25:32Z" duration="0.240364" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+                <output><![CDATA[[WorldBootstrap] Initialization failed at 'Village/WorldRuntime', field 'worldTimeConfig': WorldTimeConfig reference is missing.
+]]></output>
+              </test-case>
+              <test-case id="1017" name="PreviewButtonsReplacePreviewAndPreserveAuthoritativeState" fullname="Hearthvale.Tests.PlayMode.WorldRuntimeIntegrationTests.PreviewButtonsReplacePreviewAndPreserveAuthoritativeState" methodname="PreviewButtonsReplacePreviewAndPreserveAuthoritativeState" classname="Hearthvale.Tests.PlayMode.WorldRuntimeIntegrationTests" runstate="Runnable" seed="1813811598" result="Passed" start-time="2026-12-13 16:25:32Z" end-time="2026-12-13 16:25:33Z" duration="0.240972" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1015" name="VillageRuntimeStartsAtEightAndAdvancesWithUnscaledFrames" fullname="Hearthvale.Tests.PlayMode.WorldRuntimeIntegrationTests.VillageRuntimeStartsAtEightAndAdvancesWithUnscaledFrames" methodname="VillageRuntimeStartsAtEightAndAdvancesWithUnscaledFrames" classname="Hearthvale.Tests.PlayMode.WorldRuntimeIntegrationTests" runstate="Runnable" seed="723823091" result="Passed" start-time="2026-12-13 16:25:33Z" end-time="2026-12-13 16:25:33Z" duration="0.243136" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+              <test-case id="1018" name="VillageUnloadReloadDisposesOldSubscriptionsAndRestoresBaseline" fullname="Hearthvale.Tests.PlayMode.WorldRuntimeIntegrationTests.VillageUnloadReloadDisposesOldSubscriptionsAndRestoresBaseline" methodname="VillageUnloadReloadDisposesOldSubscriptionsAndRestoresBaseline" classname="Hearthvale.Tests.PlayMode.WorldRuntimeIntegrationTests" runstate="Runnable" seed="824408409" result="Passed" start-time="2026-12-13 16:25:33Z" end-time="2026-12-13 16:25:33Z" duration="0.481948" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                </properties>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

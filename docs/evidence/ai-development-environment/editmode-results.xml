@@ -1,0 +1,710 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="145" result="Skipped:Ignored" total="145" passed="119" failed="0" inconclusive="0" skipped="26" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:57Z" duration="4.8786479">
+  <test-suite type="TestSuite" id="1181" name="Hearthvale" fullname="Hearthvale" runstate="Runnable" testcasecount="145" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:57Z" duration="4.878648" total="145" passed="119" failed="0" inconclusive="0" skipped="26" asserts="0">
+    <properties />
+    <reason>
+      <message><![CDATA[One or more child tests were ignored]]></message>
+    </reason>
+    <test-suite type="Assembly" id="1353" name="Hearthvale.ProjectFoundation.EditModeTests.dll" fullname="D:/codes/Unity/Hearthvale/Library/ScriptAssemblies/Hearthvale.ProjectFoundation.EditModeTests.dll" runstate="Runnable" testcasecount="145" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:57Z" duration="4.868809" total="145" passed="119" failed="0" inconclusive="0" skipped="26" asserts="0">
+      <properties>
+        <property name="_PID" value="57736" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <reason>
+        <message><![CDATA[One or more child tests were ignored]]></message>
+      </reason>
+      <test-suite type="TestSuite" id="1354" name="Hearthvale" fullname="Hearthvale" runstate="Runnable" testcasecount="145" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:57Z" duration="4.867636" total="145" passed="119" failed="0" inconclusive="0" skipped="26" asserts="0">
+        <properties />
+        <reason>
+          <message><![CDATA[One or more child tests were ignored]]></message>
+        </reason>
+        <test-suite type="TestSuite" id="1355" name="Tests" fullname="Hearthvale.Tests" runstate="Runnable" testcasecount="145" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:57Z" duration="4.866346" total="145" passed="119" failed="0" inconclusive="0" skipped="26" asserts="0">
+          <properties />
+          <reason>
+            <message><![CDATA[One or more child tests were ignored]]></message>
+          </reason>
+          <test-suite type="TestSuite" id="1356" name="EditMode" fullname="Hearthvale.Tests.EditMode" runstate="Runnable" testcasecount="145" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:57Z" duration="4.865266" total="145" passed="119" failed="0" inconclusive="0" skipped="26" asserts="0">
+            <properties />
+            <reason>
+              <message><![CDATA[One or more child tests were ignored]]></message>
+            </reason>
+            <test-suite type="TestFixture" id="1182" name="DayNightCycleTests" fullname="Hearthvale.Tests.EditMode.DayNightCycleTests" classname="Hearthvale.Tests.EditMode.DayNightCycleTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.103165" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1186" name="InitializeRejectsIncompleteLocalLightSetWithoutMutatingLights" fullname="Hearthvale.Tests.EditMode.DayNightCycleTests.InitializeRejectsIncompleteLocalLightSetWithoutMutatingLights" methodname="InitializeRejectsIncompleteLocalLightSetWithoutMutatingLights" classname="Hearthvale.Tests.EditMode.DayNightCycleTests" runstate="Runnable" seed="1610575002" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.020443" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1192" name="InitializeRejectsInvalidNightFillApproval" fullname="Hearthvale.Tests.EditMode.DayNightCycleTests.InitializeRejectsInvalidNightFillApproval" classname="Hearthvale.Tests.EditMode.DayNightCycleTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.019496" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1189" name="InitializeRejectsInvalidNightFillApproval(False,Directional,None)" fullname="Hearthvale.Tests.EditMode.DayNightCycleTests.InitializeRejectsInvalidNightFillApproval(False,Directional,None)" methodname="InitializeRejectsInvalidNightFillApproval" classname="Hearthvale.Tests.EditMode.DayNightCycleTests" runstate="Runnable" seed="2000786709" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.006500" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1190" name="InitializeRejectsInvalidNightFillApproval(True,Point,None)" fullname="Hearthvale.Tests.EditMode.DayNightCycleTests.InitializeRejectsInvalidNightFillApproval(True,Point,None)" methodname="InitializeRejectsInvalidNightFillApproval" classname="Hearthvale.Tests.EditMode.DayNightCycleTests" runstate="Runnable" seed="1818437801" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.005850" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1191" name="InitializeRejectsInvalidNightFillApproval(True,Directional,Hard)" fullname="Hearthvale.Tests.EditMode.DayNightCycleTests.InitializeRejectsInvalidNightFillApproval(True,Directional,Hard)" methodname="InitializeRejectsInvalidNightFillApproval" classname="Hearthvale.Tests.EditMode.DayNightCycleTests" runstate="Runnable" seed="440129316" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.005348" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1187" name="InitializeRejectsMissingNightFill" fullname="Hearthvale.Tests.EditMode.DayNightCycleTests.InitializeRejectsMissingNightFill" methodname="InitializeRejectsMissingNightFill" classname="Hearthvale.Tests.EditMode.DayNightCycleTests" runstate="Runnable" seed="532427916" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.005452" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1188" name="InitializeRejectsNightFillAtWrongPath" fullname="Hearthvale.Tests.EditMode.DayNightCycleTests.InitializeRejectsNightFillAtWrongPath" methodname="InitializeRejectsNightFillAtWrongPath" classname="Hearthvale.Tests.EditMode.DayNightCycleTests" runstate="Runnable" seed="906528759" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.005304" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1193" name="InitializeRejectsNightFillReferenceReuse" fullname="Hearthvale.Tests.EditMode.DayNightCycleTests.InitializeRejectsNightFillReferenceReuse" methodname="InitializeRejectsNightFillReferenceReuse" classname="Hearthvale.Tests.EditMode.DayNightCycleTests" runstate="Runnable" seed="1844893750" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.006097" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1184" name="PreviewOnlyChangesPresentationAndExitRestoresAuthoritativeSample" fullname="Hearthvale.Tests.EditMode.DayNightCycleTests.PreviewOnlyChangesPresentationAndExitRestoresAuthoritativeSample" methodname="PreviewOnlyChangesPresentationAndExitRestoresAuthoritativeSample" classname="Hearthvale.Tests.EditMode.DayNightCycleTests" runstate="Runnable" seed="1238859468" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.014590" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1183" name="RequiredPreviewTimesHaveDistinctLightingAndMidnightIsContinuous" fullname="Hearthvale.Tests.EditMode.DayNightCycleTests.RequiredPreviewTimesHaveDistinctLightingAndMidnightIsContinuous" methodname="RequiredPreviewTimesHaveDistinctLightingAndMidnightIsContinuous" classname="Hearthvale.Tests.EditMode.DayNightCycleTests" runstate="Runnable" seed="512603814" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.007770" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1194" name="SceneBaselineLeavesFogDisabledUntilRuntimePresentationStarts" fullname="Hearthvale.Tests.EditMode.DayNightCycleTests.SceneBaselineLeavesFogDisabledUntilRuntimePresentationStarts" methodname="SceneBaselineLeavesFogDisabledUntilRuntimePresentationStarts" classname="Hearthvale.Tests.EditMode.DayNightCycleTests" runstate="Runnable" seed="1829714365" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.005631" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1185" name="ShutdownRestoresOwnedDirectionalAndLocalLightBaselinesAndIsIdempotent" fullname="Hearthvale.Tests.EditMode.DayNightCycleTests.ShutdownRestoresOwnedDirectionalAndLocalLightBaselinesAndIsIdempotent" methodname="ShutdownRestoresOwnedDirectionalAndLocalLightBaselinesAndIsIdempotent" classname="Hearthvale.Tests.EditMode.DayNightCycleTests" runstate="Runnable" seed="806042407" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.006593" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1200" name="PlayerAssetContractTests" fullname="Hearthvale.Tests.EditMode.PlayerAssetContractTests" classname="Hearthvale.Tests.EditMode.PlayerAssetContractTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.034332" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <output><![CDATA[GfxDevice renderer is null. Unity cannot update the Ambient Probe and Reflection Probes that the SkyManager generates. Run the Editor without the -nographics argument or generate lighting for your scene.
+]]></output>
+              <test-case id="1201" name="CharacterSourceLicenseAndImporterAreApproved" fullname="Hearthvale.Tests.EditMode.PlayerAssetContractTests.CharacterSourceLicenseAndImporterAreApproved" methodname="CharacterSourceLicenseAndImporterAreApproved" classname="Hearthvale.Tests.EditMode.PlayerAssetContractTests" runstate="Runnable" seed="2128770231" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.003412" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1205" name="GameplayInputContainsOnlyMoveAndSprint" fullname="Hearthvale.Tests.EditMode.PlayerAssetContractTests.GameplayInputContainsOnlyMoveAndSprint" methodname="GameplayInputContainsOnlyMoveAndSprint" classname="Hearthvale.Tests.EditMode.PlayerAssetContractTests" runstate="Runnable" seed="1516298332" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.003790" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1202" name="GenericAvatarAndRequiredLocomotionClipsAreValid" fullname="Hearthvale.Tests.EditMode.PlayerAssetContractTests.GenericAvatarAndRequiredLocomotionClipsAreValid" methodname="GenericAvatarAndRequiredLocomotionClipsAreValid" classname="Hearthvale.Tests.EditMode.PlayerAssetContractTests" runstate="Runnable" seed="2107248159" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.012851" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1203" name="LocomotionControllerUsesActualSpeedBlendTree" fullname="Hearthvale.Tests.EditMode.PlayerAssetContractTests.LocomotionControllerUsesActualSpeedBlendTree" methodname="LocomotionControllerUsesActualSpeedBlendTree" classname="Hearthvale.Tests.EditMode.PlayerAssetContractTests" runstate="Runnable" seed="1687940918" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.003377" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1206" name="PlayerConsumesAuthoritativeSimulationDelta" fullname="Hearthvale.Tests.EditMode.PlayerAssetContractTests.PlayerConsumesAuthoritativeSimulationDelta" methodname="PlayerConsumesAuthoritativeSimulationDelta" classname="Hearthvale.Tests.EditMode.PlayerAssetContractTests" runstate="Runnable" seed="1992338918" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.000499" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1204" name="PlayerPrefabSeparatesRootFromVisualAndUsesUrpMaterials" fullname="Hearthvale.Tests.EditMode.PlayerAssetContractTests.PlayerPrefabSeparatesRootFromVisualAndUsesUrpMaterials" methodname="PlayerPrefabSeparatesRootFromVisualAndUsesUrpMaterials" classname="Hearthvale.Tests.EditMode.PlayerAssetContractTests" runstate="Runnable" seed="165575617" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.007208" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1207" name="PlayerRuntimeCodeDoesNotUseLegacyInputApi" fullname="Hearthvale.Tests.EditMode.PlayerAssetContractTests.PlayerRuntimeCodeDoesNotUseLegacyInputApi" methodname="PlayerRuntimeCodeDoesNotUseLegacyInputApi" classname="Hearthvale.Tests.EditMode.PlayerAssetContractTests" runstate="Runnable" seed="145297054" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.001778" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1208" name="PlayerLocomotionMathTests" fullname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests" classname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.006240" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1215" name="AccelerationAndDecelerationAreBoundedAndDoNotOvershoot" fullname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests.AccelerationAndDecelerationAreBoundedAndDoNotOvershoot" methodname="AccelerationAndDecelerationAreBoundedAndDoNotOvershoot" classname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests" runstate="Runnable" seed="103491771" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.000967" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1210" name="CameraBasisProjectsHorizontalAxesAndRemainsOrthonormal" fullname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests.CameraBasisProjectsHorizontalAxesAndRemainsOrthonormal" methodname="CameraBasisProjectsHorizontalAxesAndRemainsOrthonormal" classname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests" runstate="Runnable" seed="1055987394" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.000710" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1212" name="DegenerateVerticalCameraBasisFailsSafely" fullname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests.DegenerateVerticalCameraBasisFailsSafely" methodname="DegenerateVerticalCameraBasisFailsSafely" classname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests" runstate="Runnable" seed="316117579" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.000165" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1209" name="DiagonalInputIsClampedToUnitMagnitude" fullname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests.DiagonalInputIsClampedToUnitMagnitude" methodname="DiagonalInputIsClampedToUnitMagnitude" classname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests" runstate="Runnable" seed="737631156" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.000281" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1217" name="NonFiniteInputFailsToStationaryValues" fullname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests.NonFiniteInputFailsToStationaryValues" methodname="NonFiniteInputFailsToStationaryValues" classname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests" runstate="Runnable" seed="1252686351" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.000419" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1216" name="RotationIsLimitedByTurnRate" fullname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests.RotationIsLimitedByTurnRate" methodname="RotationIsLimitedByTurnRate" classname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests" runstate="Runnable" seed="867031198" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.000748" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1211" name="SameInputRotatesWithCameraYaw" fullname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests.SameInputRotatesWithCameraYaw" methodname="SameInputRotatesWithCameraYaw" classname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests" runstate="Runnable" seed="1995926594" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.001224" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1213" name="SteppedVelocityDoesNotDependOnWallClock" fullname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests.SteppedVelocityDoesNotDependOnWallClock" methodname="SteppedVelocityDoesNotDependOnWallClock" classname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests" runstate="Runnable" seed="1935935155" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.000239" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1214" name="WalkAndSprintTargetSpeedsAreDistinct" fullname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests.WalkAndSprintTargetSpeedsAreDistinct" methodname="WalkAndSprintTargetSpeedsAreDistinct" classname="Hearthvale.Tests.EditMode.PlayerLocomotionMathTests" runstate="Runnable" seed="312230892" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.000282" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1218" name="PlayerSceneIntegrityTests" fullname="Hearthvale.Tests.EditMode.PlayerSceneIntegrityTests" classname="Hearthvale.Tests.EditMode.PlayerSceneIntegrityTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.239576" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1219" name="FormalVillageContainsOneApprovedPlayerBoundToSpawnAndCamera" fullname="Hearthvale.Tests.EditMode.PlayerSceneIntegrityTests.FormalVillageContainsOneApprovedPlayerBoundToSpawnAndCamera" methodname="FormalVillageContainsOneApprovedPlayerBoundToSpawnAndCamera" classname="Hearthvale.Tests.EditMode.PlayerSceneIntegrityTests" runstate="Runnable" seed="400768284" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.239001" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1220" name="ProjectFoundationSettingsTests" fullname="Hearthvale.Tests.EditMode.ProjectFoundationSettingsTests" classname="Hearthvale.Tests.EditMode.ProjectFoundationSettingsTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.007284" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1224" name="ActiveInputHandlerIsInputSystemOnly" fullname="Hearthvale.Tests.EditMode.ProjectFoundationSettingsTests.ActiveInputHandlerIsInputSystemOnly" methodname="ActiveInputHandlerIsInputSystemOnly" classname="Hearthvale.Tests.EditMode.ProjectFoundationSettingsTests" runstate="Runnable" seed="1871955664" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.000458" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1221" name="EngineVersionIsPinnedToApprovedBaseline" fullname="Hearthvale.Tests.EditMode.ProjectFoundationSettingsTests.EngineVersionIsPinnedToApprovedBaseline" methodname="EngineVersionIsPinnedToApprovedBaseline" classname="Hearthvale.Tests.EditMode.ProjectFoundationSettingsTests" runstate="Runnable" seed="1000638904" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.000141" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1226" name="GraphicsAndEveryQualityLevelUseTheSameUrpAsset" fullname="Hearthvale.Tests.EditMode.ProjectFoundationSettingsTests.GraphicsAndEveryQualityLevelUseTheSameUrpAsset" methodname="GraphicsAndEveryQualityLevelUseTheSameUrpAsset" classname="Hearthvale.Tests.EditMode.ProjectFoundationSettingsTests" runstate="Runnable" seed="1469556925" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.001018" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1223" name="InputSystemPackageVersionIsPinned" fullname="Hearthvale.Tests.EditMode.ProjectFoundationSettingsTests.InputSystemPackageVersionIsPinned" methodname="InputSystemPackageVersionIsPinned" classname="Hearthvale.Tests.EditMode.ProjectFoundationSettingsTests" runstate="Runnable" seed="606954827" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.000215" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1227" name="TextSerializationAndVisibleMetaFilesAreEnabled" fullname="Hearthvale.Tests.EditMode.ProjectFoundationSettingsTests.TextSerializationAndVisibleMetaFilesAreEnabled" methodname="TextSerializationAndVisibleMetaFilesAreEnabled" classname="Hearthvale.Tests.EditMode.ProjectFoundationSettingsTests" runstate="Runnable" seed="873836597" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.000304" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1225" name="UniversalRendererIsValidForwardRendererWithoutCustomFeatures" fullname="Hearthvale.Tests.EditMode.ProjectFoundationSettingsTests.UniversalRendererIsValidForwardRendererWithoutCustomFeatures" methodname="UniversalRendererIsValidForwardRendererWithoutCustomFeatures" classname="Hearthvale.Tests.EditMode.ProjectFoundationSettingsTests" runstate="Runnable" seed="2053705628" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.000882" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1222" name="UrpPackageVersionIsPinned" fullname="Hearthvale.Tests.EditMode.ProjectFoundationSettingsTests.UrpPackageVersionIsPinned" methodname="UrpPackageVersionIsPinned" classname="Hearthvale.Tests.EditMode.ProjectFoundationSettingsTests" runstate="Runnable" seed="250790569" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.000222" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1228" name="RuntimeScenePolicyTests" fullname="Hearthvale.Tests.EditMode.RuntimeScenePolicyTests" classname="Hearthvale.Tests.EditMode.RuntimeScenePolicyTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:53Z" duration="0.107098" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1230" name="ApprovedPlayerAndTemporaryCameraHierarchyPasses" fullname="Hearthvale.Tests.EditMode.RuntimeScenePolicyTests.ApprovedPlayerAndTemporaryCameraHierarchyPasses" methodname="ApprovedPlayerAndTemporaryCameraHierarchyPasses" classname="Hearthvale.Tests.EditMode.RuntimeScenePolicyTests" runstate="Runnable" seed="612966496" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.031495" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1229" name="ApprovedRuntimeHierarchyPassesExactAllowlist" fullname="Hearthvale.Tests.EditMode.RuntimeScenePolicyTests.ApprovedRuntimeHierarchyPassesExactAllowlist" methodname="ApprovedRuntimeHierarchyPassesExactAllowlist" classname="Hearthvale.Tests.EditMode.RuntimeScenePolicyTests" runstate="Runnable" seed="1689793400" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.011892" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1235" name="ArbitraryMonoBehaviourIsNeverBroadlyExempted" fullname="Hearthvale.Tests.EditMode.RuntimeScenePolicyTests.ArbitraryMonoBehaviourIsNeverBroadlyExempted" methodname="ArbitraryMonoBehaviourIsNeverBroadlyExempted" classname="Hearthvale.Tests.EditMode.RuntimeScenePolicyTests" runstate="Runnable" seed="2007161656" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:52Z" duration="0.012802" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1233" name="CustomRuntimeTypeAtWrongPathFails" fullname="Hearthvale.Tests.EditMode.RuntimeScenePolicyTests.CustomRuntimeTypeAtWrongPathFails" methodname="CustomRuntimeTypeAtWrongPathFails" classname="Hearthvale.Tests.EditMode.RuntimeScenePolicyTests" runstate="Runnable" seed="1420883505" result="Passed" start-time="2026-12-13 16:24:52Z" end-time="2026-12-13 16:24:53Z" duration="0.012753" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1231" name="MisplacedPlayerComponentFails" fullname="Hearthvale.Tests.EditMode.RuntimeScenePolicyTests.MisplacedPlayerComponentFails" methodname="MisplacedPlayerComponentFails" classname="Hearthvale.Tests.EditMode.RuntimeScenePolicyTests" runstate="Runnable" seed="574322216" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.012852" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1234" name="StandardUiOutsideApprovedSubtreesFails" fullname="Hearthvale.Tests.EditMode.RuntimeScenePolicyTests.StandardUiOutsideApprovedSubtreesFails" methodname="StandardUiOutsideApprovedSubtreesFails" classname="Hearthvale.Tests.EditMode.RuntimeScenePolicyTests" runstate="Runnable" seed="30039344" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.012247" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1232" name="TemporaryFollowOutsideApprovedCameraPathFails" fullname="Hearthvale.Tests.EditMode.RuntimeScenePolicyTests.TemporaryFollowOutsideApprovedCameraPathFails" methodname="TemporaryFollowOutsideApprovedCameraPathFails" classname="Hearthvale.Tests.EditMode.RuntimeScenePolicyTests" runstate="Runnable" seed="16791674" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.011789" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1236" name="ThirdPartyAssetContractTests" fullname="Hearthvale.Tests.EditMode.ThirdPartyAssetContractTests" classname="Hearthvale.Tests.EditMode.ThirdPartyAssetContractTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.392774" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <output><![CDATA[GfxDevice renderer is null. Unity cannot update the Ambient Probe and Reflection Probes that the SkyManager generates. Run the Editor without the -nographics argument or generate lighting for your scene.
+]]></output>
+              <test-case id="1240" name="EveryImportedFileIsBelowSingleFileReviewLimit" fullname="Hearthvale.Tests.EditMode.ThirdPartyAssetContractTests.EveryImportedFileIsBelowSingleFileReviewLimit" methodname="EveryImportedFileIsBelowSingleFileReviewLimit" classname="Hearthvale.Tests.EditMode.ThirdPartyAssetContractTests" runstate="Runnable" seed="1213306859" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.005359" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1237" name="ImportedSourceInventoryMatchesApprovedSelection" fullname="Hearthvale.Tests.EditMode.ThirdPartyAssetContractTests.ImportedSourceInventoryMatchesApprovedSelection" methodname="ImportedSourceInventoryMatchesApprovedSelection" classname="Hearthvale.Tests.EditMode.ThirdPartyAssetContractTests" runstate="Runnable" seed="985582366" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.002990" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1241" name="OriginalArchivesRemainIgnoredAndUntracked" fullname="Hearthvale.Tests.EditMode.ThirdPartyAssetContractTests.OriginalArchivesRemainIgnoredAndUntracked" methodname="OriginalArchivesRemainIgnoredAndUntracked" classname="Hearthvale.Tests.EditMode.ThirdPartyAssetContractTests" runstate="Runnable" seed="904267263" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.378406" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1238" name="RequiredLicensesExistAndContainCc0Terms" fullname="Hearthvale.Tests.EditMode.ThirdPartyAssetContractTests.RequiredLicensesExistAndContainCc0Terms" methodname="RequiredLicensesExistAndContainCc0Terms" classname="Hearthvale.Tests.EditMode.ThirdPartyAssetContractTests" runstate="Runnable" seed="691313557" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.001943" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1239" name="UnapprovedExportFormatsAndNonPlayerCharactersAreAbsent" fullname="Hearthvale.Tests.EditMode.ThirdPartyAssetContractTests.UnapprovedExportFormatsAndNonPlayerCharactersAreAbsent" methodname="UnapprovedExportFormatsAndNonPlayerCharactersAreAbsent" classname="Hearthvale.Tests.EditMode.ThirdPartyAssetContractTests" runstate="Runnable" seed="1117791450" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.002523" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1242" name="TypedEventBusTests" fullname="Hearthvale.Tests.EditMode.TypedEventBusTests" classname="Hearthvale.Tests.EditMode.TypedEventBusTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.008684" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1246" name="AddAndCancelDuringPublicationAffectOnlyLaterPublications" fullname="Hearthvale.Tests.EditMode.TypedEventBusTests.AddAndCancelDuringPublicationAffectOnlyLaterPublications" methodname="AddAndCancelDuringPublicationAffectOnlyLaterPublications" classname="Hearthvale.Tests.EditMode.TypedEventBusTests" runstate="Runnable" seed="619171844" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.001595" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1249" name="DisposeDuringPublishFinishesSnapshotThenRejectsLaterOperations" fullname="Hearthvale.Tests.EditMode.TypedEventBusTests.DisposeDuringPublishFinishesSnapshotThenRejectsLaterOperations" methodname="DisposeDuringPublishFinishesSnapshotThenRejectsLaterOperations" classname="Hearthvale.Tests.EditMode.TypedEventBusTests" runstate="Runnable" seed="1786632914" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.001407" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1244" name="DuplicateDelegateIsRejectedAndOriginalRemainsOnce" fullname="Hearthvale.Tests.EditMode.TypedEventBusTests.DuplicateDelegateIsRejectedAndOriginalRemainsOnce" methodname="DuplicateDelegateIsRejectedAndOriginalRemainsOnce" classname="Hearthvale.Tests.EditMode.TypedEventBusTests" runstate="Runnable" seed="1970912405" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.000251" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1248" name="ListenerAndReporterFailuresAreVisibleAndDoNotBlockRemainingListeners" fullname="Hearthvale.Tests.EditMode.TypedEventBusTests.ListenerAndReporterFailuresAreVisibleAndDoNotBlockRemainingListeners" methodname="ListenerAndReporterFailuresAreVisibleAndDoNotBlockRemainingListeners" classname="Hearthvale.Tests.EditMode.TypedEventBusTests" runstate="Runnable" seed="945014740" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.001215" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1247" name="NestedPublishIsSynchronousDepthFirst" fullname="Hearthvale.Tests.EditMode.TypedEventBusTests.NestedPublishIsSynchronousDepthFirst" methodname="NestedPublishIsSynchronousDepthFirst" classname="Hearthvale.Tests.EditMode.TypedEventBusTests" runstate="Runnable" seed="1691302560" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.000744" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1245" name="NonOwnerThreadOperationsAreRejected" fullname="Hearthvale.Tests.EditMode.TypedEventBusTests.NonOwnerThreadOperationsAreRejected" methodname="NonOwnerThreadOperationsAreRejected" classname="Hearthvale.Tests.EditMode.TypedEventBusTests" runstate="Runnable" seed="1331796502" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.001564" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1243" name="RoutesConcreteTypesAndKeepsInstancesIsolated" fullname="Hearthvale.Tests.EditMode.TypedEventBusTests.RoutesConcreteTypesAndKeepsInstancesIsolated" methodname="RoutesConcreteTypesAndKeepsInstancesIsolated" classname="Hearthvale.Tests.EditMode.TypedEventBusTests" runstate="Runnable" seed="798234466" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.000309" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1250" name="SubscriptionDisposalIsIdempotentAndReleasesEntry" fullname="Hearthvale.Tests.EditMode.TypedEventBusTests.SubscriptionDisposalIsIdempotentAndReleasesEntry" methodname="SubscriptionDisposalIsIdempotentAndReleasesEntry" classname="Hearthvale.Tests.EditMode.TypedEventBusTests" runstate="Runnable" seed="57321835" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.000170" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1251" name="VillageArtImportContractTests" fullname="Hearthvale.Tests.EditMode.VillageArtImportContractTests" classname="Hearthvale.Tests.EditMode.VillageArtImportContractTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.254628" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1252" name="ApprovedModelsUseMeasuredArtImportSettings" fullname="Hearthvale.Tests.EditMode.VillageArtImportContractTests.ApprovedModelsUseMeasuredArtImportSettings" methodname="ApprovedModelsUseMeasuredArtImportSettings" classname="Hearthvale.Tests.EditMode.VillageArtImportContractTests" runstate="Runnable" seed="1887537898" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.082556" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1253" name="ApprovedTexturesUseExpectedColorAlphaAndSamplingSettings" fullname="Hearthvale.Tests.EditMode.VillageArtImportContractTests.ApprovedTexturesUseExpectedColorAlphaAndSamplingSettings" methodname="ApprovedTexturesUseExpectedColorAlphaAndSamplingSettings" classname="Hearthvale.Tests.EditMode.VillageArtImportContractTests" runstate="Runnable" seed="1050907152" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.070814" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1254" name="ImportedAssetsHaveNoAbsoluteSourcePathsAndResolveDependencies" fullname="Hearthvale.Tests.EditMode.VillageArtImportContractTests.ImportedAssetsHaveNoAbsoluteSourcePathsAndResolveDependencies" methodname="ImportedAssetsHaveNoAbsoluteSourcePathsAndResolveDependencies" classname="Hearthvale.Tests.EditMode.VillageArtImportContractTests" runstate="Runnable" seed="1014871294" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.086795" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1255" name="MeasurementReportCoversEveryApprovedModel" fullname="Hearthvale.Tests.EditMode.VillageArtImportContractTests.MeasurementReportCoversEveryApprovedModel" methodname="MeasurementReportCoversEveryApprovedModel" classname="Hearthvale.Tests.EditMode.VillageArtImportContractTests" runstate="Runnable" seed="363152132" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.013334" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1256" name="VillageArtToolingTests" fullname="Hearthvale.Tests.EditMode.VillageArtToolingTests" classname="Hearthvale.Tests.EditMode.VillageArtToolingTests" runstate="Runnable" testcasecount="11" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:54Z" duration="1.208741" total="11" passed="4" failed="0" inconclusive="0" skipped="7" asserts="0">
+              <properties />
+              <reason>
+                <message><![CDATA[One or more child tests were ignored]]></message>
+              </reason>
+              <test-case id="1257" name="LegacyBuilderRefusesReplacementSceneWithoutChangingIt" fullname="Hearthvale.Tests.EditMode.VillageArtToolingTests.LegacyBuilderRefusesReplacementSceneWithoutChangingIt" methodname="LegacyBuilderRefusesReplacementSceneWithoutChangingIt" classname="Hearthvale.Tests.EditMode.VillageArtToolingTests" runstate="Runnable" seed="485068571" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:53Z" duration="0.218250" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1266" name="ReplacementSceneSkipsLegacyRoadContractAndReportsConcreteCollisionErrors" fullname="Hearthvale.Tests.EditMode.VillageArtToolingTests.ReplacementSceneSkipsLegacyRoadContractAndReportsConcreteCollisionErrors" methodname="ReplacementSceneSkipsLegacyRoadContractAndReportsConcreteCollisionErrors" classname="Hearthvale.Tests.EditMode.VillageArtToolingTests" runstate="Runnable" seed="2110995462" result="Passed" start-time="2026-12-13 16:24:53Z" end-time="2026-12-13 16:24:54Z" duration="0.622654" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1267" name="ReplacementValidationReportContainsMeasuredMetrics" fullname="Hearthvale.Tests.EditMode.VillageArtToolingTests.ReplacementValidationReportContainsMeasuredMetrics" methodname="ReplacementValidationReportContainsMeasuredMetrics" classname="Hearthvale.Tests.EditMode.VillageArtToolingTests" runstate="Runnable" seed="813926818" result="Passed" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.364452" asserts="0">
+                <properties />
+                <output><![CDATA[VILLAGE_PLAYER_SPAWN_SUPPORT=MeshCollider:Village/Environment/Collision/Paths/path.014.330;position=(0.507,0.091,-43.260)
+]]></output>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1265" name="SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation" fullname="Hearthvale.Tests.EditMode.VillageArtToolingTests.SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation" classname="Hearthvale.Tests.EditMode.VillageArtToolingTests" runstate="Ignored" testcasecount="5" result="Skipped" label="Ignored" site="SetUp" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.000769" total="5" passed="0" failed="0" inconclusive="0" skipped="5" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy safety-boundary preflight applies only to archived old-map fixtures; replacement safety is validated by the collision branch." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy safety-boundary preflight applies only to archived old-map fixtures; replacement safety is validated by the collision branch.]]></message>
+                </reason>
+                <test-case id="1260" name="SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation(Trigger)" fullname="Hearthvale.Tests.EditMode.VillageArtToolingTests.SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation(Trigger)" methodname="SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation" classname="Hearthvale.Tests.EditMode.VillageArtToolingTests" runstate="Runnable" seed="219878395" result="Skipped" label="Ignored" site="Parent" start-time="0001-01-01 00:00:00Z" end-time="0001-01-01 00:00:00Z" duration="0.000000" asserts="0">
+                  <properties />
+                  <reason>
+                    <message><![CDATA[OneTimeSetUp: Legacy safety-boundary preflight applies only to archived old-map fixtures; replacement safety is validated by the collision branch.]]></message>
+                  </reason>
+                </test-case>
+                <test-case id="1261" name="SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation(WrongSize)" fullname="Hearthvale.Tests.EditMode.VillageArtToolingTests.SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation(WrongSize)" methodname="SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation" classname="Hearthvale.Tests.EditMode.VillageArtToolingTests" runstate="Runnable" seed="986084436" result="Skipped" label="Ignored" site="Parent" start-time="0001-01-01 00:00:00Z" end-time="0001-01-01 00:00:00Z" duration="0.000000" asserts="0">
+                  <properties />
+                  <reason>
+                    <message><![CDATA[OneTimeSetUp: Legacy safety-boundary preflight applies only to archived old-map fixtures; replacement safety is validated by the collision branch.]]></message>
+                  </reason>
+                </test-case>
+                <test-case id="1262" name="SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation(ExtraComponent)" fullname="Hearthvale.Tests.EditMode.VillageArtToolingTests.SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation(ExtraComponent)" methodname="SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation" classname="Hearthvale.Tests.EditMode.VillageArtToolingTests" runstate="Runnable" seed="2050691038" result="Skipped" label="Ignored" site="Parent" start-time="0001-01-01 00:00:00Z" end-time="0001-01-01 00:00:00Z" duration="0.000000" asserts="0">
+                  <properties />
+                  <reason>
+                    <message><![CDATA[OneTimeSetUp: Legacy safety-boundary preflight applies only to archived old-map fixtures; replacement safety is validated by the collision branch.]]></message>
+                  </reason>
+                </test-case>
+                <test-case id="1263" name="SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation(UnknownChild)" fullname="Hearthvale.Tests.EditMode.VillageArtToolingTests.SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation(UnknownChild)" methodname="SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation" classname="Hearthvale.Tests.EditMode.VillageArtToolingTests" runstate="Runnable" seed="1699080247" result="Skipped" label="Ignored" site="Parent" start-time="0001-01-01 00:00:00Z" end-time="0001-01-01 00:00:00Z" duration="0.000000" asserts="0">
+                  <properties />
+                  <reason>
+                    <message><![CDATA[OneTimeSetUp: Legacy safety-boundary preflight applies only to archived old-map fixtures; replacement safety is validated by the collision branch.]]></message>
+                  </reason>
+                </test-case>
+                <test-case id="1264" name="SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation(DuplicateSegment)" fullname="Hearthvale.Tests.EditMode.VillageArtToolingTests.SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation(DuplicateSegment)" methodname="SafetyBoundaryPreflightConflictAbortsWithoutPartialMutation" classname="Hearthvale.Tests.EditMode.VillageArtToolingTests" runstate="Runnable" seed="1827887665" result="Skipped" label="Ignored" site="Parent" start-time="0001-01-01 00:00:00Z" end-time="0001-01-01 00:00:00Z" duration="0.000000" asserts="0">
+                  <properties />
+                  <reason>
+                    <message><![CDATA[OneTimeSetUp: Legacy safety-boundary preflight applies only to archived old-map fixtures; replacement safety is validated by the collision branch.]]></message>
+                  </reason>
+                </test-case>
+              </test-suite>
+              <test-case id="1268" name="SceneIsolationGuardReportsDirtyUntitledSceneWithoutMutatingActiveScene" fullname="Hearthvale.Tests.EditMode.VillageArtToolingTests.SceneIsolationGuardReportsDirtyUntitledSceneWithoutMutatingActiveScene" methodname="SceneIsolationGuardReportsDirtyUntitledSceneWithoutMutatingActiveScene" classname="Hearthvale.Tests.EditMode.VillageArtToolingTests" runstate="Runnable" seed="2022860275" result="Passed" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.000714" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1259" name="ThirdEnabledDirectionalLightAbortsPreflightWithoutPartialMutation" fullname="Hearthvale.Tests.EditMode.VillageArtToolingTests.ThirdEnabledDirectionalLightAbortsPreflightWithoutPartialMutation" methodname="ThirdEnabledDirectionalLightAbortsPreflightWithoutPartialMutation" classname="Hearthvale.Tests.EditMode.VillageArtToolingTests" runstate="Ignored" seed="1765015008" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.000138" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy preflight applies only to archived old-map fixtures; replacement scenes are refused by the fail-closed guard." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy preflight applies only to archived old-map fixtures; replacement scenes are refused by the fail-closed guard.]]></message>
+                </reason>
+              </test-case>
+              <test-case id="1258" name="UnknownObjectInsideOwnedArtRootAbortsPreflightWithoutPartialMutation" fullname="Hearthvale.Tests.EditMode.VillageArtToolingTests.UnknownObjectInsideOwnedArtRootAbortsPreflightWithoutPartialMutation" methodname="UnknownObjectInsideOwnedArtRootAbortsPreflightWithoutPartialMutation" classname="Hearthvale.Tests.EditMode.VillageArtToolingTests" runstate="Ignored" seed="1145504297" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.000001" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy preflight applies only to archived old-map fixtures; replacement scenes are refused by the fail-closed guard." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy preflight applies only to archived old-map fixtures; replacement scenes are refused by the fail-closed guard.]]></message>
+                </reason>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1269" name="VillageArtValidatorRuntimePolicyTests" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Runnable" testcasecount="20" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:55Z" duration="0.951035" total="20" passed="1" failed="0" inconclusive="0" skipped="19" asserts="0">
+              <properties />
+              <reason>
+                <message><![CDATA[One or more child tests were ignored]]></message>
+              </reason>
+              <test-case id="1292" name="ApprovedCustomTypeAtWrongPathAndUnknownHearthvaleBehaviourAreRejectedPrecisely" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.ApprovedCustomTypeAtWrongPathAndUnknownHearthvaleBehaviourAreRejectedPrecisely" methodname="ApprovedCustomTypeAtWrongPathAndUnknownHearthvaleBehaviourAreRejectedPrecisely" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Ignored" seed="1956290602" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.000001" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy old-map structural validator assertions are superseded for the replacement scene." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                </reason>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1282" name="ApprovedLocalLightWithWrongTypeFailsWithSpecificPath" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.ApprovedLocalLightWithWrongTypeFailsWithSpecificPath" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Ignored" testcasecount="3" result="Skipped" label="Ignored" site="SetUp" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.000122" total="3" passed="0" failed="0" inconclusive="0" skipped="3" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy old-map structural validator assertions are superseded for the replacement scene." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                </reason>
+                <test-case id="1279" name="ApprovedLocalLightWithWrongTypeFailsWithSpecificPath(Directional)" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.ApprovedLocalLightWithWrongTypeFailsWithSpecificPath(Directional)" methodname="ApprovedLocalLightWithWrongTypeFailsWithSpecificPath" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Runnable" seed="1088671671" result="Skipped" label="Ignored" site="Parent" start-time="0001-01-01 00:00:00Z" end-time="0001-01-01 00:00:00Z" duration="0.000000" asserts="0">
+                  <properties />
+                  <reason>
+                    <message><![CDATA[OneTimeSetUp: Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                  </reason>
+                </test-case>
+                <test-case id="1280" name="ApprovedLocalLightWithWrongTypeFailsWithSpecificPath(Spot)" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.ApprovedLocalLightWithWrongTypeFailsWithSpecificPath(Spot)" methodname="ApprovedLocalLightWithWrongTypeFailsWithSpecificPath" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Runnable" seed="911422451" result="Skipped" label="Ignored" site="Parent" start-time="0001-01-01 00:00:00Z" end-time="0001-01-01 00:00:00Z" duration="0.000000" asserts="0">
+                  <properties />
+                  <reason>
+                    <message><![CDATA[OneTimeSetUp: Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                  </reason>
+                </test-case>
+                <test-case id="1281" name="ApprovedLocalLightWithWrongTypeFailsWithSpecificPath(Rectangle)" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.ApprovedLocalLightWithWrongTypeFailsWithSpecificPath(Rectangle)" methodname="ApprovedLocalLightWithWrongTypeFailsWithSpecificPath" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Runnable" seed="94788242" result="Skipped" label="Ignored" site="Parent" start-time="0001-01-01 00:00:00Z" end-time="0001-01-01 00:00:00Z" duration="0.000000" asserts="0">
+                  <properties />
+                  <reason>
+                    <message><![CDATA[OneTimeSetUp: Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                  </reason>
+                </test-case>
+              </test-suite>
+              <test-case id="1291" name="CameraMonoBehaviourFailsValidatorAndPolicy" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.CameraMonoBehaviourFailsValidatorAndPolicy" methodname="CameraMonoBehaviourFailsValidatorAndPolicy" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Ignored" seed="1556214875" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.000001" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy old-map structural validator assertions are superseded for the replacement scene." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                </reason>
+              </test-case>
+              <test-case id="1285" name="DisabledNightFillFails" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.DisabledNightFillFails" methodname="DisabledNightFillFails" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Ignored" seed="21803842" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.000001" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy old-map structural validator assertions are superseded for the replacement scene." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                </reason>
+              </test-case>
+              <test-case id="1272" name="DynamicLightingAndAmbientParametersRemainValidWhenStructureIsPreserved" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.DynamicLightingAndAmbientParametersRemainValidWhenStructureIsPreserved" methodname="DynamicLightingAndAmbientParametersRemainValidWhenStructureIsPreserved" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Ignored" seed="2088941738" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.000001" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy old-map structural validator assertions are superseded for the replacement scene." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                </reason>
+              </test-case>
+              <test-case id="1273" name="DynamicLocalLightParametersRemainValidWhenStructureIsPreserved" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.DynamicLocalLightParametersRemainValidWhenStructureIsPreserved" methodname="DynamicLocalLightParametersRemainValidWhenStructureIsPreserved" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Ignored" seed="1702460918" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.000001" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy old-map structural validator assertions are superseded for the replacement scene." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                </reason>
+              </test-case>
+              <test-case id="1278" name="ExtraSpotAndRectangleLightsFailWithSpecificPaths" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.ExtraSpotAndRectangleLightsFailWithSpecificPaths" methodname="ExtraSpotAndRectangleLightsFailWithSpecificPaths" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Ignored" seed="141399193" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.000003" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy old-map structural validator assertions are superseded for the replacement scene." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                </reason>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1276" name="MissingApprovedLocalLightFailsWithSpecificPath" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.MissingApprovedLocalLightFailsWithSpecificPath" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Ignored" testcasecount="2" result="Skipped" label="Ignored" site="SetUp" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.000089" total="2" passed="0" failed="0" inconclusive="0" skipped="2" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy old-map structural validator assertions are superseded for the replacement scene." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                </reason>
+                <test-case id="1274" name="MissingApprovedLocalLightFailsWithSpecificPath(&quot;Village/Lighting/NightLights/Bonfire Light&quot;)" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.MissingApprovedLocalLightFailsWithSpecificPath(&quot;Village/Lighting/NightLights/Bonfire Light&quot;)" methodname="MissingApprovedLocalLightFailsWithSpecificPath" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Runnable" seed="1714300406" result="Skipped" label="Ignored" site="Parent" start-time="0001-01-01 00:00:00Z" end-time="0001-01-01 00:00:00Z" duration="0.000000" asserts="0">
+                  <properties />
+                  <reason>
+                    <message><![CDATA[OneTimeSetUp: Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                  </reason>
+                </test-case>
+                <test-case id="1275" name="MissingApprovedLocalLightFailsWithSpecificPath(&quot;Village/Lighting/NightLights/Lantern Light&quot;)" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.MissingApprovedLocalLightFailsWithSpecificPath(&quot;Village/Lighting/NightLights/Lantern Light&quot;)" methodname="MissingApprovedLocalLightFailsWithSpecificPath" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Runnable" seed="53240516" result="Skipped" label="Ignored" site="Parent" start-time="0001-01-01 00:00:00Z" end-time="0001-01-01 00:00:00Z" duration="0.000000" asserts="0">
+                  <properties />
+                  <reason>
+                    <message><![CDATA[OneTimeSetUp: Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                  </reason>
+                </test-case>
+              </test-suite>
+              <test-case id="1283" name="MissingDirectionalLightFailsWithSpecificDiagnostics" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.MissingDirectionalLightFailsWithSpecificDiagnostics" methodname="MissingDirectionalLightFailsWithSpecificDiagnostics" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Ignored" seed="463471378" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.000001" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy old-map structural validator assertions are superseded for the replacement scene." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                </reason>
+              </test-case>
+              <test-case id="1284" name="MissingNightFillFailsWithSpecificDiagnostics" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.MissingNightFillFailsWithSpecificDiagnostics" methodname="MissingNightFillFailsWithSpecificDiagnostics" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Ignored" seed="1108820860" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.000001" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy old-map structural validator assertions are superseded for the replacement scene." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                </reason>
+              </test-case>
+              <test-case id="1286" name="NightFillWithShadowsFails" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.NightFillWithShadowsFails" methodname="NightFillWithShadowsFails" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Ignored" seed="2065199839" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.000001" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy old-map structural validator assertions are superseded for the replacement scene." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                </reason>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1289" name="NightFillWithWrongTypeFails" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.NightFillWithWrongTypeFails" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Ignored" testcasecount="2" result="Skipped" label="Ignored" site="SetUp" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:54Z" duration="0.000074" total="2" passed="0" failed="0" inconclusive="0" skipped="2" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy old-map structural validator assertions are superseded for the replacement scene." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                </reason>
+                <test-case id="1287" name="NightFillWithWrongTypeFails(Point)" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.NightFillWithWrongTypeFails(Point)" methodname="NightFillWithWrongTypeFails" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Runnable" seed="1441418323" result="Skipped" label="Ignored" site="Parent" start-time="0001-01-01 00:00:00Z" end-time="0001-01-01 00:00:00Z" duration="0.000000" asserts="0">
+                  <properties />
+                  <reason>
+                    <message><![CDATA[OneTimeSetUp: Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                  </reason>
+                </test-case>
+                <test-case id="1288" name="NightFillWithWrongTypeFails(Spot)" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.NightFillWithWrongTypeFails(Spot)" methodname="NightFillWithWrongTypeFails" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Runnable" seed="2027436709" result="Skipped" label="Ignored" site="Parent" start-time="0001-01-01 00:00:00Z" end-time="0001-01-01 00:00:00Z" duration="0.000000" asserts="0">
+                  <properties />
+                  <reason>
+                    <message><![CDATA[OneTimeSetUp: Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                  </reason>
+                </test-case>
+              </test-suite>
+              <test-case id="1271" name="ReplacementScenePassesValidatorAndRejectsMisplacedRuntimeComponents" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.ReplacementScenePassesValidatorAndRejectsMisplacedRuntimeComponents" methodname="ReplacementScenePassesValidatorAndRejectsMisplacedRuntimeComponents" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Runnable" seed="1883192231" result="Passed" start-time="2026-12-13 16:24:54Z" end-time="2026-12-13 16:24:55Z" duration="0.948158" asserts="0">
+                <properties />
+                <output><![CDATA[VILLAGE_PLAYER_SPAWN_SUPPORT=MeshCollider:Village/Environment/Collision/Paths/path.014.330;position=(0.507,0.091,-43.260)
+VILLAGE_PLAYER_SPAWN_SUPPORT=MeshCollider:Village/Environment/Collision/Paths/path.014.330;position=(0.507,0.091,-43.260)
+VILLAGE_PLAYER_SPAWN_SUPPORT=MeshCollider:Village/Environment/Collision/Paths/path.014.330;position=(0.507,0.091,-43.260)
+]]></output>
+              </test-case>
+              <test-case id="1290" name="SecondEnabledDirectionalLightFails" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.SecondEnabledDirectionalLightFails" methodname="SecondEnabledDirectionalLightFails" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Ignored" seed="1838015850" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:55Z" end-time="2026-12-13 16:24:55Z" duration="0.000002" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy old-map structural validator assertions are superseded for the replacement scene." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                </reason>
+              </test-case>
+              <test-case id="1270" name="TemporaryFormalScenePassesValidatorBeforeMutation" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.TemporaryFormalScenePassesValidatorBeforeMutation" methodname="TemporaryFormalScenePassesValidatorBeforeMutation" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Ignored" seed="639900004" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:55Z" end-time="2026-12-13 16:24:55Z" duration="0.000001" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy old-map structural validator assertions are superseded for the replacement scene." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                </reason>
+              </test-case>
+              <test-case id="1277" name="UnapprovedPointLightFailsWithSpecificPath" fullname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests.UnapprovedPointLightFailsWithSpecificPath" methodname="UnapprovedPointLightFailsWithSpecificPath" classname="Hearthvale.Tests.EditMode.VillageArtValidatorRuntimePolicyTests" runstate="Ignored" seed="551041664" result="Skipped" label="Ignored" start-time="2026-12-13 16:24:55Z" end-time="2026-12-13 16:24:55Z" duration="0.000001" asserts="0">
+                <properties>
+                  <property name="_SKIPREASON" value="Legacy old-map structural validator assertions are superseded for the replacement scene." />
+                </properties>
+                <reason>
+                  <message><![CDATA[Legacy old-map structural validator assertions are superseded for the replacement scene.]]></message>
+                </reason>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1293" name="VillageBuildSettingsTests" fullname="Hearthvale.Tests.EditMode.VillageBuildSettingsTests" classname="Hearthvale.Tests.EditMode.VillageBuildSettingsTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-13 16:24:55Z" end-time="2026-12-13 16:24:55Z" duration="0.005674" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <output><![CDATA[GfxDevice renderer is null. Unity cannot update the Ambient Probe and Reflection Probes that the SkyManager generates. Run the Editor without the -nographics argument or generate lighting for your scene.
+]]></output>
+              <test-case id="1295" name="SampleSceneIsRetainedButNotConfiguredForBuild" fullname="Hearthvale.Tests.EditMode.VillageBuildSettingsTests.SampleSceneIsRetainedButNotConfiguredForBuild" methodname="SampleSceneIsRetainedButNotConfiguredForBuild" classname="Hearthvale.Tests.EditMode.VillageBuildSettingsTests" runstate="Runnable" seed="1293572981" result="Passed" start-time="2026-12-13 16:24:55Z" end-time="2026-12-13 16:24:55Z" duration="0.001229" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1294" name="VillageIsTheSoleBuildSceneAtPersistedIndexZero" fullname="Hearthvale.Tests.EditMode.VillageBuildSettingsTests.VillageIsTheSoleBuildSceneAtPersistedIndexZero" methodname="VillageIsTheSoleBuildSceneAtPersistedIndexZero" classname="Hearthvale.Tests.EditMode.VillageBuildSettingsTests" runstate="Runnable" seed="1822480700" result="Passed" start-time="2026-12-13 16:24:55Z" end-time="2026-12-13 16:24:55Z" duration="0.000804" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1296" name="VillageLayoutTests" fullname="Hearthvale.Tests.EditMode.VillageLayoutTests" classname="Hearthvale.Tests.EditMode.VillageLayoutTests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-13 16:24:55Z" end-time="2026-12-13 16:24:56Z" duration="0.792370" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1300" name="AnchorsArePlainTransformsInsideTheirApprovedArea" fullname="Hearthvale.Tests.EditMode.VillageLayoutTests.AnchorsArePlainTransformsInsideTheirApprovedArea" methodname="AnchorsArePlainTransformsInsideTheirApprovedArea" classname="Hearthvale.Tests.EditMode.VillageLayoutTests" runstate="Runnable" seed="1518795186" result="Passed" start-time="2026-12-13 16:24:55Z" end-time="2026-12-13 16:24:56Z" duration="0.171049" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1302" name="AuthorCollidersAreDisabledAndProjectCollisionHierarchyIsOwned" fullname="Hearthvale.Tests.EditMode.VillageLayoutTests.AuthorCollidersAreDisabledAndProjectCollisionHierarchyIsOwned" methodname="AuthorCollidersAreDisabledAndProjectCollisionHierarchyIsOwned" classname="Hearthvale.Tests.EditMode.VillageLayoutTests" runstate="Runnable" seed="783897781" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.056140" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1299" name="ExactlySeventeenApprovedAnchorsUseStablePaths" fullname="Hearthvale.Tests.EditMode.VillageLayoutTests.ExactlySeventeenApprovedAnchorsUseStablePaths" methodname="ExactlySeventeenApprovedAnchorsUseStablePaths" classname="Hearthvale.Tests.EditMode.VillageLayoutTests" runstate="Runnable" seed="690943037" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.042821" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1297" name="FormalSceneHasOneApprovedAuthorFullScene" fullname="Hearthvale.Tests.EditMode.VillageLayoutTests.FormalSceneHasOneApprovedAuthorFullScene" methodname="FormalSceneHasOneApprovedAuthorFullScene" classname="Hearthvale.Tests.EditMode.VillageLayoutTests" runstate="Runnable" seed="1110823879" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.088491" asserts="0">
+                <properties />
+                <output><![CDATA[LAYOUT_DIAGNOSTIC fullScene=path=Village/AuthorLayout/Visual/FullScene; position=(0.000,0.000,0.000); euler=(0.000,0.000,0.000); childCount=1173; children=[bench.001, bench.002, bench.003, bench.004, bench.005, bench.006, bench.007, bench.008, bench.009, bench.010, bench.011, boat.001, bridge, bridge2, Cliffs.001, Cliffs.002, Cliffs.003, Cliffs.004, Cliffs.005, Cliffs.006, Cliffs.007, Cliffs.008, Cliffs.009, Cliffs.010, Cliffs.011, Cliffs.012, Cliffs.013, Cliffs.014, Cliffs.015, Cliffs.016, Cliffs.017, Cliffs.018, Cliffs.019, Cliffs.020, Cliffs.021, Cliffs.022, Cliffs.023, Cliffs.024, Cliffs.025, Cliffs.026, Cliffs.027, Cliffs.028, Cliffs.029, Cliffs.030, Cliffs.031, Cliffs.032, Cliffs.033, Cliffs.034, Cliffs.035, Cliffs.036, Cliffs.037, Cliffs.038, Cliffs.039, Cliffs.048, Cliffs.049, Cliffs.050, Cliffs.051, Cliffs.052, Cliffs.053, Cliffs.054, Cliffs.055, Cliffs.056, Cliffs.057, Cliffs.058, Cliffs.059, Cliffs.060, Cliffs.061, Cliffs.062, Cliffs.063, Cliffs.064, Cliffs.065, Cliffs.066, Cliffs.067, Cliffs.068, Cliffs.069, Cliffs.070, Cliffs.071, Cliffs.072, Cliffs.073, Cliffs.074, crate.001, crate.002, crate.003, crate.004, crate.005, crate.006, crate.007, crate.008, crate.009, crate.010, crate.011, crate.012, crate.013, crate.014, crate.015, crate.016, crate.017, crate.018, crate.019, crate.020, crate.021, crate.022, crate.023, crate.024, crate.025, crate.026, crate.027, Cube, Cube.001, Cube.004, fence.001, flower pot.001, flower pot.002, flower pot.003, flower pot.004, flower pot.005, flower pot.006, flower pot.007, flower pot.008, flower pot.009, flower pot.010, flower pot.011, flower pot.012, flower pot.013, flower pot.014, flower pot.015, flower pot.016, flower pot.017, flower pot.018, flower pot.019, flower pot.020, flower pot.021, flower pot.022, flower.001.11, flower.001.29, flower.001.33, flower.001.46, flower.001.49, flower.001.74, flower.001.102, flower.001.115, flower.001.119, flower.001.145, flower.001.186, flower.001.191, flower.001.218, flower.001.224, flower.001.238, flower.001.246, flower.001.266, flower.001.284, flower.001.287, flower.001.357, flower.001.426, flower.001.427, flower.001.432, flower.001.435, flower.001.438, flower.002.14, flower.002.16, flower.002.28, flower.002.34, flower.002.38, flower.002.61, flower.002.90, flower.002.105, flower.002.106, flower.002.146, flower.002.162, flower.002.169, flower.002.207, flower.002.241, flower.002.251, flower.002.260, flower.002.269, flower.002.290, flower.002.308, flower.002.315, flower.002.328, flower.002.341, flower.002.346, flower.002.369, flower.002.383, flower.002.397, flower.003.23, flower.003.52, flower.003.55, flower.003.82, flower.003.87, flower.003.109, flower.003.120, flower.003.122, flower.003.129, flower.003.130, flower.003.149, flower.003.189, flower.003.225, flower.003.233, flower.003.234, flower.003.250, flower.003.257, flower.003.275, flower.003.279, flower.003.285, flower.003.317, flower.003.347, flower.003.365, flower.003.368, flower.003.434, flower.003.449, flower.004.31, flower.004.97, flower.004.98, flower.004.100, flower.004.111, flower.004.137, flower.004.151, flower.004.173, flower.004.182, flower.004.184, flower.004.193, flower.004.204, flower.004.216, flower.004.295, flower.004.296, flower.004.297, flower.004.303, flower.004.307, flower.004.366, flower.004.379, flower.004.380, flower.004.387, flower.004.392, flower.004.394, flower.004.408, flower.004.428, flower.004.440, flower.005.15, flower.005.63, flower.005.123, flower.005.154, flower.005.223, flower.005.229, flower.005.264, flower.005.267, flower.005.276, flower.005.281, flower.005.323, flower.005.345, flower.005.389, flower.005.393, flower.005.407, flower.005.424, flower.006.24, flower.006.51, flower.006.66, flower.006.71, flower.006.83, flower.006.88, flower.006.114, flower.006.183, flower.006.192, flower.006.200, flower.006.202, flower.006.205, flower.006.226, flower.006.236, flower.006.239, flower.006.249, flower.006.262, flower.006.263, flower.006.286, flower.006.288, flower.006.373, flower.006.406, flower.006.411, flower.006.445, flower.007.8, flower.007.40, flower.007.44, flower.007.80, flower.007.86, flower.007.89, flower.007.94, flower.007.116, flower.007.117, flower.007.131, flower.007.135, flower.007.152, flower.007.172, flower.007.228, flower.007.268, flower.007.293, flower.007.312, flower.007.316, flower.007.320, flower.007.332, flower.007.403, flower.007.404, flower.007.416, flower.007.423, flower.007.451, flower.008.7, flower.008.21, flower.008.39, flower.008.43, flower.008.72, flower.008.92, flower.008.124, flower.008.126, flower.008.141, flower.008.144, flower.008.159, flower.008.163, flower.008.179, flower.008.190, flower.008.211, flower.008.230, flower.008.231, flower.008.232, flower.008.255, flower.008.258, flower.008.302, flower.008.306, flower.008.322, flower.008.333, flower.008.339, flower.008.353, flower.008.367, flower.008.377, flower.008.384, flower.008.425, flower.008.430, flower.008.436, flower.009.3, flower.009.20, flower.009.53, flower.009.69, flower.009.70, flower.009.76, flower.009.85, flower.009.113, flower.009.133, flower.009.170, flower.009.176, flower.009.196, flower.009.212, flower.009.227, flower.009.271, flower.009.274, flower.009.282, flower.009.338, flower.009.342, flower.009.354, flower.009.361, flower.009.382, flower.009.396, flower.009.412, flower.009.443, flower.011.0, flower.011.5, flower.011.13, flower.011.41, flower.011.60, flower.011.65, flower.011.81, flower.011.99, flower.011.121, flower.011.140, flower.011.167, flower.011.175, flower.011.187, flower.011.215, flower.011.219, flower.011.220, flower.011.240, flower.011.247, flower.011.261, flower.011.270, flower.011.294, flower.011.311, flower.011.325, flower.011.329, flower.011.330, flower.011.331, flower.011.356, flower.011.386, flower.011.390, flower.011.398, flower.011.399, flower.011.400, flower.011.405, flower.011.409, flower.011.415, ground, lantern.001, lantern.002, lantern.003, lantern.004, lantern.005, lantern.006, lantern.007, lantern.008, lantern.009, lantern.010, lantern.011, lantern.012, lantern.013, lantern.014, lantern.015, lantern.016, lantern.017, lantern.018, lantern.019, lantern.020, lantern.021, lantern.022, lantern.023, lantern.024, lantern.025, lantern.026, lantern.027, Mountain1_low.002, Mountain1_low.003, Mountain2_low.002, Mountain2_low.003, Mountain3_low.003, Mountain3_low.004, Mountain3_low.005, Mountain4_low.002, Mountain4_low.003, mountains, path.014.330, path.019, Plane.003, Plane.004, Plane.005, Plane.006, Plane.007, Plane.008, Plane.009, Plane.010, Plane.011, Plane.012, Plane.013, Plane.014, Plane.015, Plane.016, Plane.017, Plane.018, Plane.019, Plane.020, Plane.021, Plane.022, rock.002.2, rock.002.17, rock.002.18, rock.002.19, rock.002.45, rock.002.54, rock.002.64, rock.002.136, rock.002.147, rock.002.168, rock.002.195, rock.002.198, rock.002.208, rock.002.235, rock.002.304, rock.002.310, rock.002.314, rock.002.348, rock.002.358, rock.002.360, rock.002.381, rock.002.385, rock.002.401, rock.002.429, rock.003.58, rock.003.77, rock.003.128, rock.003.156, rock.003.177, rock.003.188, rock.003.222, rock.003.253, rock.003.254, rock.003.256, rock.003.319, rock.003.324, rock.003.326, rock.003.337, rock.003.364, rock.003.410, rock.003.442, rock.003.447, rock.004.56, rock.004.67, rock.004.84, rock.004.101, rock.004.134, rock.004.138, rock.004.142, rock.004.174, rock.004.194, rock.004.209, rock.004.237, rock.004.334, rock.004.335, rock.004.340, rock.004.355, rock.004.370, rock.004.421, rock.004.437, rock.004.444, rock.005.1, rock.005.22, rock.005.35, rock.005.36, rock.005.42, rock.005.78, rock.005.79, rock.005.93, rock.005.118, rock.005.160, rock.005.203, rock.005.214, rock.005.243, rock.005.299, rock.005.305, rock.005.318, rock.005.375, rock.005.414, rock.005.417, rock.005.422, rock.005.431, rock.005.450, rock.9, rock.010.4, rock.010.6, rock.010.12, rock.010.25, rock.010.57, rock.010.110, rock.010.157, rock.010.158, rock.010.171, rock.010.181, rock.010.197, rock.010.217, rock.010.221, rock.010.244, rock.010.259, rock.010.272, rock.010.283, rock.010.313, rock.010.327, rock.010.336, rock.010.343, rock.010.362, rock.010.433, rock.010.446, rock.011.26, rock.011.27, rock.011.30, rock.011.37, rock.011.47, rock.011.50, rock.011.59, rock.011.62, rock.011.68, rock.011.103, rock.011.104, rock.011.143, rock.011.150, rock.011.155, rock.011.166, rock.011.178, rock.011.180, rock.011.185, rock.011.201, rock.011.213, rock.011.242, rock.011.252, rock.011.291, rock.011.292, rock.011.298, rock.011.301, rock.011.344, rock.011.350, rock.011.352, rock.011.363, rock.011.372, rock.011.378, rock.011.395, rock.011.413, rock.011.418, rock.011.448, rock.012.10, rock.012.73, rock.012.96, rock.012.107, rock.012.108, rock.012.112, rock.012.165, rock.012.199, rock.012.206, rock.012.245, rock.012.248, rock.012.277, rock.012.321, rock.012.351, rock.012.374, rock.012.391, rock.012.419, rock.012.439, rock.012.441, rock.32, rock.48, rock.75, rock.91, rock.95, rock.125, rock.127, rock.132, rock.139, rock.148, rock.153, rock.161, rock.164, rock.210, rock.265, rock.273, rock.278, rock.280, rock.289, rock.300, rock.309, rock.349, rock.359, rock.371, rock.376, rock.388, rock.402, rock.420, Tree.001.0, Tree.001.10, Tree.001.17, Tree.001.21, Tree.001.26, Tree.001.28, Tree.001.39, Tree.001.52, Tree.001.53, Tree.001.61, Tree.001.72, Tree.001.78, Tree.001.81, Tree.001.86, Tree.001.92, Tree.001.104, Tree.001.121, Tree.001.130, Tree.001.132, Tree.001.134, Tree.001.138, Tree.001.146, Tree.001.149, Tree.001.161, Tree.001.163, Tree.001.165, Tree.001.169, Tree.001.171, Tree.001.179, Tree.001.182, Tree.001.202, Tree.001.203, Tree.001.206, Tree.001.208, Tree.001.209, Tree.001.216, Tree.001.227, Tree.001.228, Tree.001.229, Tree.001.235, Tree.001.239, Tree.001.252, Tree.001.255, Tree.001.256, Tree.001.262, Tree.001.265, Tree.001.266, Tree.001.270, Tree.001.271, Tree.001.286, Tree.001.291, Tree.001.297, Tree.001.301, Tree.001.302, Tree.001.307, Tree.001.318, Tree.001.321, Tree.001.325, Tree.002.6, Tree.002.14, Tree.002.15, Tree.002.22, Tree.002.24, Tree.002.29, Tree.002.31, Tree.002.34, Tree.002.36, Tree.002.41, Tree.002.42, Tree.002.43, Tree.002.59, Tree.002.64, Tree.002.65, Tree.002.73, Tree.002.76, Tree.002.82, Tree.002.84, Tree.002.87, Tree.002.102, Tree.002.105, Tree.002.109, Tree.002.118, Tree.002.119, Tree.002.120, Tree.002.123, Tree.002.124, Tree.002.131, Tree.002.135, Tree.002.137, Tree.002.140, Tree.002.142, Tree.002.153, Tree.002.167, Tree.002.170, Tree.002.175, Tree.002.189, Tree.002.190, Tree.002.196, Tree.002.199, Tree.002.200, Tree.002.213, Tree.002.219, Tree.002.220, Tree.002.221, Tree.002.224, Tree.002.226, Tree.002.237, Tree.002.240, Tree.002.241, Tree.002.242, Tree.002.244, Tree.002.247, Tree.002.249, Tree.002.250, Tree.002.251, Tree.002.260, Tree.002.268, Tree.002.277, Tree.002.295, Tree.002.299, Tree.002.300, Tree.002.306, Tree.002.308, Tree.002.314, Tree.002.315, Tree.002.317, Tree.002.320, Tree.002.324, Tree.002.326, Tree.003.1, Tree.003.3, Tree.003.8, Tree.003.12, Tree.003.13, Tree.003.30, Tree.003.35, Tree.003.38, Tree.003.40, Tree.003.45, Tree.003.46, Tree.003.49, Tree.003.54, Tree.003.56, Tree.003.57, Tree.003.63, Tree.003.69, Tree.003.70, Tree.003.80, Tree.003.83, Tree.003.88, Tree.003.90, Tree.003.95, Tree.003.96, Tree.003.97, Tree.003.98, Tree.003.107, Tree.003.108, Tree.003.112, Tree.003.114, Tree.003.115, Tree.003.126, Tree.003.136, Tree.003.148, Tree.003.151, Tree.003.154, Tree.003.158, Tree.003.166, Tree.003.168, Tree.003.172, Tree.003.174, Tree.003.180, Tree.003.181, Tree.003.184, Tree.003.185, Tree.003.188, Tree.003.191, Tree.003.192, Tree.003.193, Tree.003.194, Tree.003.210, Tree.003.212, Tree.003.214, Tree.003.215, Tree.003.232, Tree.003.234, Tree.003.245, Tree.003.253, Tree.003.254, Tree.003.267, Tree.003.269, Tree.003.272, Tree.003.276, Tree.003.281, Tree.003.282, Tree.003.283, Tree.003.290, Tree.003.294, Tree.003.303, Tree.003.304, Tree.003.305, Tree.003.309, Tree.003.312, Tree.003.322, Tree.4, Tree.004.2, Tree.004.7, Tree.004.11, Tree.004.18, Tree.004.19, Tree.004.20, Tree.004.32, Tree.004.33, Tree.004.55, Tree.004.67, Tree.004.75, Tree.004.79, Tree.004.91, Tree.004.100, Tree.004.101, Tree.004.103, Tree.004.106, Tree.004.110, Tree.004.113, Tree.004.125, Tree.004.127, Tree.004.128, Tree.004.129, Tree.004.133, Tree.004.141, Tree.004.150, Tree.004.155, Tree.004.156, Tree.004.157, Tree.004.162, Tree.004.164, Tree.004.176, Tree.004.183, Tree.004.187, Tree.004.198, Tree.004.204, Tree.004.207, Tree.004.217, Tree.004.218, Tree.004.223, Tree.004.225, Tree.004.231, Tree.004.236, Tree.004.248, Tree.004.257, Tree.004.274, Tree.004.275, Tree.004.285, Tree.004.287, Tree.004.289, Tree.004.292, Tree.004.310, Tree.004.311, Tree.004.323, Tree.004.327, Tree.5, Tree.9, Tree.16, Tree.23, Tree.25, Tree.27, Tree.37, tree.037.0, tree.037.4, tree.037.12, tree.037.14, tree.037.62, tree.037.63, tree.037.78, tree.037.79, tree.037.96, tree.037.104, tree.037.113, tree.037.121, tree.037.123, tree.037.124, tree.037.154, tree.037.155, tree.037.158, tree.037.163, tree.037.166, tree.037.167, tree.037.177, tree.037.178, tree.038.7, tree.038.10, tree.038.21, tree.038.25, tree.038.36, tree.038.37, tree.038.50, tree.038.52, tree.038.55, tree.038.57, tree.038.58, tree.038.66, tree.038.70, tree.038.93, tree.038.95, tree.038.116, tree.038.119, tree.038.120, tree.038.132, tree.038.136, tree.038.139, tree.038.143, tree.038.160, tree.038.168, tree.038.183, tree.038.184, tree.038.187, tree.039.15, tree.039.17, tree.039.20, tree.039.60, tree.039.65, tree.039.74, tree.039.75, tree.039.90, tree.039.100, tree.039.106, tree.039.125, tree.039.133, tree.039.140, tree.039.144, tree.039.146, tree.039.164, tree.039.165, tree.039.191, tree.039.198, tree.039.199, tree.040.1, tree.040.2, tree.040.16, tree.040.24, tree.040.44, tree.040.51, tree.040.59, tree.040.61, tree.040.69, tree.040.76, tree.040.86, tree.040.105, tree.040.109, tree.040.110, tree.040.111, tree.040.115, tree.040.118, tree.040.134, tree.040.135, tree.040.138, tree.040.142, tree.040.147, tree.040.150, tree.040.157, tree.040.170, tree.040.188, tree.040.190, tree.040.193, tree.040.196, tree.040.200, tree.040.202, tree.040.203, tree.040.204, Tree.44, Tree.47, Tree.48, Tree.50, Tree.51, Tree.58, Tree.60, Tree.62, Tree.66, Tree.68, Tree.71, Tree.74, Tree.77, Tree.85, Tree.89, Tree.93, Tree.94, Tree.99, Tree.111, Tree.116, Tree.117, Tree.122, Tree.139, Tree.143, Tree.144, Tree.145, Tree.147, Tree.152, Tree.159, Tree.160, Tree.173, Tree.177, Tree.178, Tree.186, Tree.195, Tree.197, Tree.201, Tree.205, Tree.211, Tree.222, Tree.230, Tree.233, Tree.238, Tree.261, Tree.264, Tree.273, Tree.278, Tree.279, Tree.280, Tree.284, Tree.288, Tree.293, Tree.296, Tree.298, Tree.313, Tree.316, Tree.319, Tree2.002.3, Tree2.002.5, Tree2.002.22, Tree2.002.27, Tree2.002.38, Tree2.002.39, Tree2.002.53, Tree2.002.67, Tree2.002.80, Tree2.002.82, Tree2.002.92, Tree2.002.97, Tree2.002.103, Tree2.002.108, Tree2.002.112, Tree2.002.127, Tree2.002.129, Tree2.002.137, Tree2.002.148, Tree2.002.159, Tree2.002.174, Tree2.002.176, Tree2.002.185, Tree2.003.9, Tree2.003.19, Tree2.003.28, Tree2.003.34, Tree2.003.42, Tree2.003.77, Tree2.003.87, Tree2.003.88, Tree2.003.89, Tree2.003.91, Tree2.003.98, Tree2.003.99, Tree2.003.101, Tree2.003.114, Tree2.003.128, Tree2.003.130, Tree2.003.141, Tree2.003.145, Tree2.003.152, Tree2.003.153, Tree2.003.161, Tree2.003.169, Tree2.003.173, Tree2.003.179, Tree2.003.180, Tree2.003.182, Tree2.003.192, Tree2.003.195, Tree2.003.197, Tree3.002.6, Tree3.002.23, Tree3.002.29, Tree3.002.32, Tree3.002.33, Tree3.002.35, Tree3.002.41, Tree3.002.45, Tree3.002.46, Tree3.002.47, Tree3.002.49, Tree3.002.56, Tree3.002.64, Tree3.002.72, Tree3.002.81, Tree3.002.83, Tree3.002.84, Tree3.002.94, Tree3.002.107, Tree3.002.162, Tree3.002.172, Tree3.002.181, Tree3.002.189, Tree3.002.194, Tree3.004.8, Tree3.004.11, Tree3.004.13, Tree3.004.26, Tree3.004.30, Tree3.004.31, Tree3.004.40, Tree3.004.43, Tree3.004.48, Tree3.004.54, Tree3.004.68, Tree3.004.71, Tree3.004.73, Tree3.004.85, Tree3.004.102, Tree3.004.117, Tree3.004.122, Tree3.004.126, Tree3.004.131, Tree3.004.149, Tree3.004.151, Tree3.004.156, Tree3.004.171, Tree3.004.175, Tree3.004.186, Tree3.004.201, water]; components=[Transform]; isPrefabInstance=True; nearestPrefabPath=Assets/ThirdParty/OccaSoftware/LowPolyFantasyVillage/Samples/Demo/Scene/Village.fbx
+]]></output>
+              </test-case>
+              <test-case id="1308" name="OldAuthoredGroundRoadsAndUnapprovedLandmarkArtPathsAreAbsent" fullname="Hearthvale.Tests.EditMode.VillageLayoutTests.OldAuthoredGroundRoadsAndUnapprovedLandmarkArtPathsAreAbsent" methodname="OldAuthoredGroundRoadsAndUnapprovedLandmarkArtPathsAreAbsent" classname="Hearthvale.Tests.EditMode.VillageLayoutTests" runstate="Runnable" seed="110077186" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.042800" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1301" name="PlayerSpawnIsAPlainTransformBeforePlayerController" fullname="Hearthvale.Tests.EditMode.VillageLayoutTests.PlayerSpawnIsAPlainTransformBeforePlayerController" methodname="PlayerSpawnIsAPlainTransformBeforePlayerController" classname="Hearthvale.Tests.EditMode.VillageLayoutTests" runstate="Runnable" seed="470275150" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.044289" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1298" name="RequiredRegionsWoodlandAndSpawnExist" fullname="Hearthvale.Tests.EditMode.VillageLayoutTests.RequiredRegionsWoodlandAndSpawnExist" methodname="RequiredRegionsWoodlandAndSpawnExist" classname="Hearthvale.Tests.EditMode.VillageLayoutTests" runstate="Runnable" seed="475222354" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.042616" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1303" name="StaticCollisionAndSafetyBoundaryValidationPasses" fullname="Hearthvale.Tests.EditMode.VillageLayoutTests.StaticCollisionAndSafetyBoundaryValidationPasses" methodname="StaticCollisionAndSafetyBoundaryValidationPasses" classname="Hearthvale.Tests.EditMode.VillageLayoutTests" runstate="Runnable" seed="2077101627" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.125447" asserts="0">
+                <properties />
+                <output><![CDATA[VILLAGE_PLAYER_SPAWN_SUPPORT=MeshCollider:Village/Environment/Collision/Paths/path.014.330;position=(0.507,0.091,-43.260)
+]]></output>
+              </test-case>
+              <test-case id="1307" name="StaticValidationFailsClosedForBoundaryGap" fullname="Hearthvale.Tests.EditMode.VillageLayoutTests.StaticValidationFailsClosedForBoundaryGap" methodname="StaticValidationFailsClosedForBoundaryGap" classname="Hearthvale.Tests.EditMode.VillageLayoutTests" runstate="Runnable" seed="1876601370" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.045095" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1305" name="StaticValidationFailsClosedForMissingSupportAndBlocking" fullname="Hearthvale.Tests.EditMode.VillageLayoutTests.StaticValidationFailsClosedForMissingSupportAndBlocking" methodname="StaticValidationFailsClosedForMissingSupportAndBlocking" classname="Hearthvale.Tests.EditMode.VillageLayoutTests" runstate="Runnable" seed="1137734367" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.044347" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1304" name="StaticValidationFailsClosedForSuspendedAnchor" fullname="Hearthvale.Tests.EditMode.VillageLayoutTests.StaticValidationFailsClosedForSuspendedAnchor" methodname="StaticValidationFailsClosedForSuspendedAnchor" classname="Hearthvale.Tests.EditMode.VillageLayoutTests" runstate="Runnable" seed="657805235" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.042859" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1306" name="WaterBankClearanceRejectsWallIntrusion" fullname="Hearthvale.Tests.EditMode.VillageLayoutTests.WaterBankClearanceRejectsWallIntrusion" methodname="WaterBankClearanceRejectsWallIntrusion" classname="Hearthvale.Tests.EditMode.VillageLayoutTests" runstate="Runnable" seed="1106417653" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.043767" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1195" name="VillageMaterialContractTests" fullname="Hearthvale.Tests.EditMode.VillageMaterialContractTests" classname="Hearthvale.Tests.EditMode.VillageMaterialContractTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.040700" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1199" name="FantasyAssetsUseBaseColorOnlyWithoutOrmOrUnrealNormalMaps" fullname="Hearthvale.Tests.EditMode.VillageMaterialContractTests.FantasyAssetsUseBaseColorOnlyWithoutOrmOrUnrealNormalMaps" methodname="FantasyAssetsUseBaseColorOnlyWithoutOrmOrUnrealNormalMaps" classname="Hearthvale.Tests.EditMode.VillageMaterialContractTests" runstate="Runnable" seed="1251702785" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.007728" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1198" name="LeafFlowerMaterialsUseOpaqueAlphaClippingAndTwoSidedRendering" fullname="Hearthvale.Tests.EditMode.VillageMaterialContractTests.LeafFlowerMaterialsUseOpaqueAlphaClippingAndTwoSidedRendering" methodname="LeafFlowerMaterialsUseOpaqueAlphaClippingAndTwoSidedRendering" classname="Hearthvale.Tests.EditMode.VillageMaterialContractTests" runstate="Runnable" seed="1903711527" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.022592" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1196" name="MaterialFolderContainsExactlyTheApprovedUrpMaterials" fullname="Hearthvale.Tests.EditMode.VillageMaterialContractTests.MaterialFolderContainsExactlyTheApprovedUrpMaterials" methodname="MaterialFolderContainsExactlyTheApprovedUrpMaterials" classname="Hearthvale.Tests.EditMode.VillageMaterialContractTests" runstate="Runnable" seed="1356779514" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.005034" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1197" name="TexturedMaterialsResolveExistingBaseMaps" fullname="Hearthvale.Tests.EditMode.VillageMaterialContractTests.TexturedMaterialsResolveExistingBaseMaps" methodname="TexturedMaterialsResolveExistingBaseMaps" classname="Hearthvale.Tests.EditMode.VillageMaterialContractTests" runstate="Runnable" seed="1278848448" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.000731" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1309" name="VillagePrefabContractTests" fullname="Hearthvale.Tests.EditMode.VillagePrefabContractTests" classname="Hearthvale.Tests.EditMode.VillagePrefabContractTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.120663" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1313" name="AnchorsAreGroundedAndOutsidePhysicalObstacles" fullname="Hearthvale.Tests.EditMode.VillagePrefabContractTests.AnchorsAreGroundedAndOutsidePhysicalObstacles" methodname="AnchorsAreGroundedAndOutsidePhysicalObstacles" classname="Hearthvale.Tests.EditMode.VillagePrefabContractTests" runstate="Runnable" seed="216908362" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.105698" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1310" name="PrefabAssetsMatchApprovedUsableModelSelection" fullname="Hearthvale.Tests.EditMode.VillagePrefabContractTests.PrefabAssetsMatchApprovedUsableModelSelection" methodname="PrefabAssetsMatchApprovedUsableModelSelection" classname="Hearthvale.Tests.EditMode.VillagePrefabContractTests" runstate="Runnable" seed="1105220244" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.001158" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1311" name="PrefabsHaveSeparatedVisualCollisionAndAnchorOwnership" fullname="Hearthvale.Tests.EditMode.VillagePrefabContractTests.PrefabsHaveSeparatedVisualCollisionAndAnchorOwnership" methodname="PrefabsHaveSeparatedVisualCollisionAndAnchorOwnership" classname="Hearthvale.Tests.EditMode.VillagePrefabContractTests" runstate="Runnable" seed="906669124" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.007127" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1312" name="VisibleRenderersUseCompleteProjectUrpMaterials" fullname="Hearthvale.Tests.EditMode.VillagePrefabContractTests.VisibleRenderersUseCompleteProjectUrpMaterials" methodname="VisibleRenderersUseCompleteProjectUrpMaterials" classname="Hearthvale.Tests.EditMode.VillagePrefabContractTests" runstate="Runnable" seed="421125173" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:56Z" duration="0.005511" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1314" name="WorldRuntimeLifecycleTests" fullname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests" classname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:57Z" duration="0.258390" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1321" name="AdditiveSceneStopsAdvancementAndCanRecoverAfterSingletonScene" fullname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests.AdditiveSceneStopsAdvancementAndCanRecoverAfterSingletonScene" methodname="AdditiveSceneStopsAdvancementAndCanRecoverAfterSingletonScene" classname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests" runstate="Runnable" seed="1047470399" result="Passed" start-time="2026-12-13 16:24:56Z" end-time="2026-12-13 16:24:57Z" duration="0.187875" asserts="0">
+                <properties />
+                <output><![CDATA[[WorldBootstrap] Initialization failed at 'Village/WorldRuntime/WorldRuntimeBootstrap', field 'unsupported-scene-combination': WorldBootstrap supports one independent Village scene only; active scene count=2.
+]]></output>
+              </test-case>
+              <test-case id="1316" name="DefaultConfigValidatesAndStartsAtDayOneEightAm" fullname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests.DefaultConfigValidatesAndStartsAtDayOneEightAm" methodname="DefaultConfigValidatesAndStartsAtDayOneEightAm" classname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests" runstate="Runnable" seed="2044585391" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.013568" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1319" name="DisableAndReenableCreatesDisposedOldSessionAndFreshConfiguredSession" fullname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests.DisableAndReenableCreatesDisposedOldSessionAndFreshConfiguredSession" methodname="DisableAndReenableCreatesDisposedOldSessionAndFreshConfiguredSession" classname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests" runstate="Runnable" seed="1649310667" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.008543" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1320" name="DuplicateBootstrapIsRejectedWhileStableOwnerContinues" fullname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests.DuplicateBootstrapIsRejectedWhileStableOwnerContinues" methodname="DuplicateBootstrapIsRejectedWhileStableOwnerContinues" classname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests" runstate="Runnable" seed="644194971" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.007942" asserts="0">
+                <properties />
+                <output><![CDATA[[WorldBootstrap] Initialization failed at 'Village/ZWorldRuntime', field 'owner': Duplicate WorldBootstrap rejected; deterministic owner is 'Village/WorldRuntime/WorldRuntimeBootstrap'.
+]]></output>
+              </test-case>
+              <test-case id="1323" name="FailedInitializationReleasesOwnerSlotForValidBootstrap" fullname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests.FailedInitializationReleasesOwnerSlotForValidBootstrap" methodname="FailedInitializationReleasesOwnerSlotForValidBootstrap" classname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests" runstate="Runnable" seed="1173849164" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.008288" asserts="0">
+                <properties />
+                <output><![CDATA[[WorldBootstrap] Initialization failed at 'ZWorldRuntime', field 'initialHour': Initial time must use hour 0..23, minute 0..59 and second 0..59.
+]]></output>
+              </test-case>
+              <test-case id="1317" name="InvalidConfigFailsBeforeSessionCreation" fullname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests.InvalidConfigFailsBeforeSessionCreation" methodname="InvalidConfigFailsBeforeSessionCreation" classname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests" runstate="Runnable" seed="173952101" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.007146" asserts="0">
+                <properties />
+                <output><![CDATA[[WorldBootstrap] Initialization failed at 'WorldRuntime', field 'initialHour': Initial time must use hour 0..23, minute 0..59 and second 0..59.
+]]></output>
+              </test-case>
+              <test-case id="1318" name="MissingDayNightReferenceFailsWithoutSession" fullname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests.MissingDayNightReferenceFailsWithoutSession" methodname="MissingDayNightReferenceFailsWithoutSession" classname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests" runstate="Runnable" seed="906784338" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.006971" asserts="0">
+                <properties />
+                <output><![CDATA[[WorldBootstrap] Initialization failed at 'WorldRuntime', field 'dayNightCycle': DayNightCycle reference is missing.
+]]></output>
+              </test-case>
+              <test-case id="1322" name="SessionRejectsConfiguredDisallowedScale" fullname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests.SessionRejectsConfiguredDisallowedScale" methodname="SessionRejectsConfiguredDisallowedScale" classname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests" runstate="Runnable" seed="498322839" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.007706" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1315" name="SessionSeparatesCalendarCompressionFromEntityTime" fullname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests.SessionSeparatesCalendarCompressionFromEntityTime" methodname="SessionSeparatesCalendarCompressionFromEntityTime" classname="Hearthvale.Tests.EditMode.WorldRuntimeLifecycleTests" runstate="Runnable" seed="1733243484" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.008481" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1324" name="WorldRuntimeSceneIntegrityTests" fullname="Hearthvale.Tests.EditMode.WorldRuntimeSceneIntegrityTests" classname="Hearthvale.Tests.EditMode.WorldRuntimeSceneIntegrityTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.311561" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <output><![CDATA[GfxDevice renderer is null. Unity cannot update the Ambient Probe and Reflection Probes that the SkyManager generates. Run the Editor without the -nographics argument or generate lighting for your scene.
+]]></output>
+              <test-case id="1326" name="ReplacementSceneNightSocketsResolveToApprovedAnchors" fullname="Hearthvale.Tests.EditMode.WorldRuntimeSceneIntegrityTests.ReplacementSceneNightSocketsResolveToApprovedAnchors" methodname="ReplacementSceneNightSocketsResolveToApprovedAnchors" classname="Hearthvale.Tests.EditMode.WorldRuntimeSceneIntegrityTests" runstate="Runnable" seed="328350568" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.175375" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1325" name="VillageClosesReopensAndRetainsAllRuntimeReferences" fullname="Hearthvale.Tests.EditMode.WorldRuntimeSceneIntegrityTests.VillageClosesReopensAndRetainsAllRuntimeReferences" methodname="VillageClosesReopensAndRetainsAllRuntimeReferences" classname="Hearthvale.Tests.EditMode.WorldRuntimeSceneIntegrityTests" runstate="Runnable" seed="729434671" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.134077" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1327" name="WorldTimeRuntimeTests" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" testcasecount="22" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.019073" total="22" passed="22" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1348" name="CallbackReadsFinalCommittedSnapshotWhileBoundaryPayloadKeepsExactBoundaryTime" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.CallbackReadsFinalCommittedSnapshotWhileBoundaryPayloadKeepsExactBoundaryTime" methodname="CallbackReadsFinalCommittedSnapshotWhileBoundaryPayloadKeepsExactBoundaryTime" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="1369773383" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.001213" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1338" name="ConsecutiveMultipleDaysPublishEveryBoundary" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.ConsecutiveMultipleDaysPublishEveryBoundary" methodname="ConsecutiveMultipleDaysPublishEveryBoundary" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="537929387" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000886" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1347" name="ControlEventsOnlyPublishForActualStateChanges" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.ControlEventsOnlyPublishForActualStateChanges" methodname="ControlEventsOnlyPublishForActualStateChanges" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="1770946761" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.001239" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1328" name="DefaultSnapshotDerivesDayTimeScaleAndPauseState" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.DefaultSnapshotDerivesDayTimeScaleAndPauseState" methodname="DefaultSnapshotDerivesDayTimeScaleAndPauseState" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="1846123005" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000312" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1329" name="DefaultVisualSamplesDefineNightLocalLightingAndInterpolation" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.DefaultVisualSamplesDefineNightLocalLightingAndInterpolation" methodname="DefaultVisualSamplesDefineNightLocalLightingAndInterpolation" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="6211176" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.002039" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1337" name="DifferentFrameDistributionPreservesFinalTimeAndBoundaryOrder" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.DifferentFrameDistributionPreservesFinalTimeAndBoundaryOrder" methodname="DifferentFrameDistributionPreservesFinalTimeAndBoundaryOrder" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="1954821419" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.001218" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1335" name="ExactMinuteBoundaryAndIncrementsBeforeAndAfterAreDeterministic" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.ExactMinuteBoundaryAndIncrementsBeforeAndAfterAreDeterministic" methodname="ExactMinuteBoundaryAndIncrementsBeforeAndAfterAreDeterministic" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="1040819881" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.001164" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1334" name="InvalidLocalLightIntensityIsRejected" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.InvalidLocalLightIntensityIsRejected" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.002062" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1330" name="InvalidLocalLightIntensityIsRejected(-0.01f)" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.InvalidLocalLightIntensityIsRejected(-0.01f)" methodname="InvalidLocalLightIntensityIsRejected" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="1775312187" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000977" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1331" name="InvalidLocalLightIntensityIsRejected(1.01f)" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.InvalidLocalLightIntensityIsRejected(1.01f)" methodname="InvalidLocalLightIntensityIsRejected" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="1495720631" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000193" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1332" name="InvalidLocalLightIntensityIsRejected(float.NaN)" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.InvalidLocalLightIntensityIsRejected(float.NaN)" methodname="InvalidLocalLightIntensityIsRejected" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="2060952862" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000148" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1333" name="InvalidLocalLightIntensityIsRejected(float.PositiveInfinity)" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.InvalidLocalLightIntensityIsRejected(float.PositiveInfinity)" methodname="InvalidLocalLightIntensityIsRejected" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="577058393" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000104" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1336" name="MidnightAdvancePublishesFourMinutesOneHourAndOneDayInOrder" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.MidnightAdvancePublishesFourMinutesOneHourAndOneDayInOrder" methodname="MidnightAdvancePublishesFourMinutesOneHourAndOneDayInOrder" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="974659328" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.001849" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1340" name="NegativeAdvanceIsRejectedBeforeMutation" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.NegativeAdvanceIsRejectedBeforeMutation" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000712" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1339" name="NegativeAdvanceIsRejectedBeforeMutation(-1.0d)" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.NegativeAdvanceIsRejectedBeforeMutation(-1.0d)" methodname="NegativeAdvanceIsRejectedBeforeMutation" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="772017281" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000380" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="ParameterizedMethod" id="1344" name="NonFiniteAdvanceIsRejectedBeforeMutation" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.NonFiniteAdvanceIsRejectedBeforeMutation" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000544" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1341" name="NonFiniteAdvanceIsRejectedBeforeMutation(double.NaN)" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.NonFiniteAdvanceIsRejectedBeforeMutation(double.NaN)" methodname="NonFiniteAdvanceIsRejectedBeforeMutation" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="282848126" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000103" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1342" name="NonFiniteAdvanceIsRejectedBeforeMutation(double.PositiveInfinity)" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.NonFiniteAdvanceIsRejectedBeforeMutation(double.PositiveInfinity)" methodname="NonFiniteAdvanceIsRejectedBeforeMutation" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="1753118044" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000053" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1343" name="NonFiniteAdvanceIsRejectedBeforeMutation(double.NegativeInfinity)" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.NonFiniteAdvanceIsRejectedBeforeMutation(double.NegativeInfinity)" methodname="NonFiniteAdvanceIsRejectedBeforeMutation" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="491388612" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000039" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1345" name="OversizedAndUnrepresentableAdvanceIsRejectedBeforeMutationAndPublication" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.OversizedAndUnrepresentableAdvanceIsRejectedBeforeMutationAndPublication" methodname="OversizedAndUnrepresentableAdvanceIsRejectedBeforeMutationAndPublication" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="1775934128" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000301" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1346" name="PauseConsumesNoRealDeltaAndScalePreservesCurrentTime" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.PauseConsumesNoRealDeltaAndScalePreservesCurrentTime" methodname="PauseConsumesNoRealDeltaAndScalePreservesCurrentTime" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="2123741175" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000220" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1350" name="PublicationFailureContinuesLaterBoundariesAndNeverReplays" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.PublicationFailureContinuesLaterBoundariesAndNeverReplays" methodname="PublicationFailureContinuesLaterBoundariesAndNeverReplays" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="1039837177" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000956" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1349" name="ReentrantAdvanceAndControlChangesAreRejectedWithoutMutatingState" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.ReentrantAdvanceAndControlChangesAreRejectedWithoutMutatingState" methodname="ReentrantAdvanceAndControlChangesAreRejectedWithoutMutatingState" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="1983668425" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000485" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1352" name="TenTimesScaleAdvancesByTenAndPreservesCurrentTimeOnSelection" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.TenTimesScaleAdvancesByTenAndPreservesCurrentTimeOnSelection" methodname="TenTimesScaleAdvancesByTenAndPreservesCurrentTimeOnSelection" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="2019345406" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000205" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1351" name="UnsupportedScaleIsRejectedWithoutMutation" fullname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests.UnsupportedScaleIsRejectedWithoutMutation" methodname="UnsupportedScaleIsRejectedWithoutMutation" classname="Hearthvale.Tests.EditMode.WorldTimeRuntimeTests" runstate="Runnable" seed="1325185945" result="Passed" start-time="2026-12-13 16:24:57Z" end-time="2026-12-13 16:24:57Z" duration="0.000183" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

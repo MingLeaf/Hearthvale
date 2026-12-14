@@ -68,6 +68,10 @@ NPC 决策采用 LLM + Utility AI + Behavior Tree 混合架构。LLM 只能提�
 - [docs/TDD.md](docs/TDD.md)：技术设计文档 V1.0。
 - [docs/ROADMAP.md](docs/ROADMAP.md)：当前开发进度、阶段顺序、首个纵向里程碑与验收条件的唯一来源。
 - [docs/DECISIONS.md](docs/DECISIONS.md)：已确定设计决策、原因与待决问题。
+- [docs/AI/SetupReport.md](docs/AI/SetupReport.md)：AI Native 开发环境安装、连接与端到端验收报告。
+- [docs/AI/DailyUsageGuide.md](docs/AI/DailyUsageGuide.md)：功能、调试、UI、关卡、优化和测试示例提示词。
+- [docs/AI/Toolchain.md](docs/AI/Toolchain.md)：最终工具链、版本、路径、许可和更新策略。
+- [scripts/ai/start.cmd](scripts/ai/start.cmd)：一键启动 unityMCP 和 Unity Editor；也可双击桌面 Hearthvale AI 快捷方式。
 - [openspec/config.yaml](openspec/config.yaml)：OpenSpec 项目上下文与规范约束。
 
 ## OpenSpec 工作流

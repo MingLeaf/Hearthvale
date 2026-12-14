@@ -51,6 +51,9 @@ desktop.ini
 *.ipa
 *.unitypackage
 
+# Local AI runtime caches, logs, test results, and downloaded tool sources
+.ai-tools/
+
 # Local configuration and secrets
 .env
 .env.*
@@ -84,3 +87,7 @@ openspec/.cache/
 /Assets/Low Poly Fantasy Village.meta
 /Assets/ThirdParty/OccaSoftware/LowPolyFantasyVillage/
 /Assets/ThirdParty/OccaSoftware/LowPolyFantasyVillage.meta
+
+# Python runtime caches
+__pycache__/
+*.py[cod]
