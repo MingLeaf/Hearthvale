@@ -1,0 +1,121 @@
+using Hearthvale.Presentation.CameraSystem;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Hearthvale.Tests.EditMode
+{
+    public sealed class CameraSystemCoreTests
+    {
+        [Test]
+        public void StateMachineStartsResidentAndRejectsDuplicateToggle()
+        {
+            var machine = new CameraModeStateMachine();
+            Assert.That(machine.Phase, Is.EqualTo(CameraTransitionPhase.StableResident));
+            Assert.That(machine.CurrentMode, Is.EqualTo(CameraMode.Resident));
+            Assert.That(machine.IsTransitioning, Is.False);
+
+            Assert.That(machine.TryBeginToggle(out var source, out var target), Is.True);
+            Assert.That(source, Is.EqualTo(CameraMode.Resident));
+            Assert.That(target, Is.EqualTo(CameraMode.Observer));
+            Assert.That(machine.Phase, Is.EqualTo(CameraTransitionPhase.EnteringObserver));
+            Assert.That(machine.IsTransitioning, Is.True);
+            Assert.That(machine.TryBeginToggle(out _, out _), Is.False);
+        }
+
+        [Test]
+        public void StateMachineCompletesBothDirectionsAndAbortsBackToSource()
+        {
+            var machine = new CameraModeStateMachine();
+            Assert.That(machine.TryBeginToggle(out _, out _), Is.True);
+            machine.CompleteTransition();
+            Assert.That(machine.Phase, Is.EqualTo(CameraTransitionPhase.StableObserver));
+            Assert.That(machine.CurrentMode, Is.EqualTo(CameraMode.Observer));
+
+            Assert.That(machine.TryBeginToggle(out var source, out var target), Is.True);
+            Assert.That(source, Is.EqualTo(CameraMode.Observer));
+            Assert.That(target, Is.EqualTo(CameraMode.Resident));
+            Assert.That(machine.Phase, Is.EqualTo(CameraTransitionPhase.ReturningResident));
+
+            machine.AbortTransition();
+            Assert.That(machine.Phase, Is.EqualTo(CameraTransitionPhase.StableObserver));
+            Assert.That(machine.CurrentMode, Is.EqualTo(CameraMode.Observer));
+
+            Assert.That(machine.TryBeginToggle(out _, out _), Is.True);
+            machine.CompleteTransition();
+            Assert.That(machine.Phase, Is.EqualTo(CameraTransitionPhase.StableResident));
+            Assert.That(machine.CurrentMode, Is.EqualTo(CameraMode.Resident));
+        }
+
+        [Test]
+        public void ResetCreatesStableRequestedMode()
+        {
+            var machine = new CameraModeStateMachine();
+            machine.Reset(CameraMode.Observer);
+            Assert.That(machine.Phase, Is.EqualTo(CameraTransitionPhase.StableObserver));
+            Assert.That(machine.CurrentMode, Is.EqualTo(CameraMode.Observer));
+            machine.Reset();
+            Assert.That(machine.Phase, Is.EqualTo(CameraTransitionPhase.StableResident));
+            Assert.That(machine.CurrentMode, Is.EqualTo(CameraMode.Resident));
+        }
+
+        [Test]
+        public void PlanarDirectionUsesYawOnlyAndClampsInputMagnitude()
+        {
+            var forward = ObserverCameraMath.ResolvePlanarDirection(Vector2.up, 0f);
+            Assert.That(forward.x, Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(forward.z, Is.EqualTo(1f).Within(0.0001f));
+
+            var right = ObserverCameraMath.ResolvePlanarDirection(Vector2.up, 90f);
+            Assert.That(right.x, Is.EqualTo(1f).Within(0.0001f));
+            Assert.That(right.z, Is.EqualTo(0f).Within(0.0001f));
+
+            var diagonal = ObserverCameraMath.ResolvePlanarDirection(new Vector2(50f, 50f), 35f);
+            Assert.That(diagonal.y, Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(diagonal.magnitude, Is.EqualTo(1f).Within(0.0001f));
+        }
+
+        [Test]
+        public void MouseWheelIsNormalizedToOneStepPerDetent()
+        {
+            Assert.That(ObserverCameraMath.NormalizeZoomDelta(120f), Is.EqualTo(1f).Within(0.0001f));
+            Assert.That(ObserverCameraMath.NormalizeZoomDelta(-120f), Is.EqualTo(-1f).Within(0.0001f));
+            Assert.That(ObserverCameraMath.NormalizeZoomDelta(240f), Is.EqualTo(2f).Within(0.0001f));
+            Assert.That(ObserverCameraMath.NormalizeZoomDelta(12000f), Is.EqualTo(3f).Within(0.0001f));
+            Assert.That(ObserverCameraMath.NormalizeZoomDelta(float.NaN), Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void InvalidMathInputsFailClosed()
+        {
+            Assert.That(ObserverCameraMath.ClampInput(new Vector2(float.NaN, 1f)), Is.EqualTo(Vector2.zero));
+            Assert.That(ObserverCameraMath.TryCreatePlanarBasis(float.PositiveInfinity, out var forward, out var right), Is.False);
+            Assert.That(forward, Is.EqualTo(Vector3.forward));
+            Assert.That(right, Is.EqualTo(Vector3.right));
+            Assert.That(ObserverCameraMath.WrapYaw(float.NaN), Is.EqualTo(0f));
+            Assert.That(ObserverCameraMath.ClampPitch(float.NaN, 25f, 70f), Is.EqualTo(0f));
+            Assert.That(ObserverCameraMath.ClampDistance(float.NaN, 8f, 220f), Is.EqualTo(8f));
+        }
+
+        [Test]
+        public void ObserverPoseClampsYawPitchDistanceAndPivot()
+        {
+            var config = ScriptableObject.CreateInstance<CameraSystemConfig>();
+            try
+            {
+                var pose = new ObserverCameraPose(new Vector3(200f, -5f, -300f), -10f, 100f, 500f);
+                var clamped = ObserverCameraMath.ClampPose(pose, config);
+
+                Assert.That(clamped.Pivot.x, Is.EqualTo(config.ObserverPivotMaxX).Within(0.001f));
+                Assert.That(clamped.Pivot.y, Is.EqualTo(config.ObserverMinHeight).Within(0.001f));
+                Assert.That(clamped.Pivot.z, Is.EqualTo(config.ObserverPivotMinZ).Within(0.001f));
+                Assert.That(clamped.Yaw, Is.EqualTo(350f).Within(0.001f));
+                Assert.That(clamped.Pitch, Is.EqualTo(config.ObserverMaxPitch).Within(0.001f));
+                Assert.That(clamped.Distance, Is.EqualTo(config.ObserverMaxDistance).Within(0.001f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(config);
+            }
+        }
+    }
+}

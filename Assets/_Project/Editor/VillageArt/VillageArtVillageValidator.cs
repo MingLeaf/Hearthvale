@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Hearthvale.Presentation;
+using Hearthvale.Presentation.CameraSystem;
 using Hearthvale.Presentation.Player;
 using Hearthvale.Editor.VillageReplacement;
 using UnityEditor;
@@ -497,7 +498,7 @@ namespace Hearthvale.Editor.VillageArt
                 errors.Add("VillageCamera must be the enabled MainCamera.");
             }
 
-            if (camera != null && camera.GetComponents<MonoBehaviour>().Any(component => component is not TemporaryPlayerFollowCamera))
+            if (camera != null && camera.GetComponents<MonoBehaviour>().Any(component => component is not CameraRigController && component is not CameraOcclusionFade))
             {
                 errors.Add("VillageCamera contains an unapproved MonoBehaviour");
             }
@@ -1254,7 +1255,7 @@ namespace Hearthvale.Editor.VillageArt
                 {
                     errors.Add("VillageCamera fixed transform differs from the approved overview framing.");
                 }
-                if (camera.GetComponents<MonoBehaviour>().Any(component => component is not TemporaryPlayerFollowCamera))
+                if (camera.GetComponents<MonoBehaviour>().Any(component => component is not CameraRigController && component is not CameraOcclusionFade))
                 {
                     errors.Add("VillageCamera contains an unapproved MonoBehaviour.");
                 }

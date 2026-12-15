@@ -13,12 +13,13 @@ namespace Hearthvale.Presentation.Player
         [SerializeField] private PlayerAnimationDriver animationDriver;
         [SerializeField] private PlayerMovementConfig movementConfig;
         [SerializeField] private Transform spawnPoint;
-        [SerializeField] private Camera movementCamera;
+        [SerializeField] private UnityEngine.Camera movementCamera;
         [SerializeField] private WorldBootstrap worldRuntime;
 
         private Vector3 _horizontalVelocity;
         private bool _initialized;
         private bool _controlEnabled = true;
+        private bool _hasControlAuthorityRequest;
         private bool _cameraBasisFailureLogged;
         private WorldRuntimeSession _lastSession;
         private long _lastConsumedSimulationFrameIndex = -1;
@@ -156,10 +157,14 @@ namespace Hearthvale.Presentation.Player
             }
 
             _horizontalVelocity = Vector3.zero;
-            _controlEnabled = true;
+            if (!_hasControlAuthorityRequest)
+            {
+                _controlEnabled = true;
+            }
+
             InitializationError = null;
             _initialized = true;
-            inputReader.SetInputEnabled(true);
+            inputReader.SetInputEnabled(_controlEnabled);
             animationDriver.ResetSpeed();
             CurrentSimulationTimeScale = 1f;
             CurrentSimulationDelta = 0f;
@@ -193,6 +198,7 @@ namespace Hearthvale.Presentation.Player
         }
         public void SetControlEnabled(bool enabled)
         {
+            _hasControlAuthorityRequest = true;
             if (!_initialized)
             {
                 _controlEnabled = enabled;

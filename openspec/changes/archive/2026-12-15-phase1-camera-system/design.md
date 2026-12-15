@@ -164,7 +164,7 @@
 - 每帧归一化 WASD 输入；`forward = Quaternion.Euler(0,yaw,0) * Vector3.forward`，`right = Quaternion.Euler(0,yaw,0) * Vector3.right`，因此俯仰不进入移动方向。
 - `Boost` 只改变 Pivot 平面速度倍率。
 - 右键按住时读取 Mouse Delta：yaw 不限制，pitch clamp 到批准范围。
-- 滚轮按指数/分段缩放，distance clamp 到 `min/max`；不使用 FOV 缩放来伪装距离，避免破坏居民 FOV 与碰撞参数。
+- 滚轮原始值按标准 `120` 单位归一化为缩放步进，再以指数目标距离和独立平滑阻尼靠近，distance clamp 到 `min/max`；单次滚轮不得直接跳到极限。不使用 FOV 缩放来伪装距离，避免破坏居民 FOV 与碰撞参数。
 - Pivot X/Z clamp 到由正式地面 Collider 和可通行范围测得的矩形。初始实测地面范围约 X `[-97.0,96.5]`、Z `[-110.6,74.3]`，Apply 中减去安全 inset 后写入配置；不使用 `AuthorLayout/Visual/FullScene` 总包围盒，也不沿用 `80 × 80 m`。
 - Pivot Y 使用地面探针或批准最小观察高度建立；探针失败时保持上一个有效高度，不落入水域/悬崖。
 - Camera position = pivot - viewRotation * forward * distance。最终位置再做地面/建筑碰撞 SphereCast。

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Hearthvale.Presentation;
+using Hearthvale.Presentation.CameraSystem;
 using Hearthvale.Presentation.Player;
 using Hearthvale.World;
 using UnityEditor;
@@ -29,7 +30,6 @@ namespace Hearthvale.Editor.Player
         public const string CameraPath = "Village/Camera/VillageCamera";
         public const float VisualScale = 0.53f;
         public const float VisualFootOffset = 0.04f;
-        public const float TemporaryCameraDistance = 16f;
 
         private static readonly string[] MaterialNames =
         {
@@ -353,14 +353,19 @@ namespace Hearthvale.Editor.Player
             SetReference(controller, "movementCamera", camera);
             SetReference(controller, "worldRuntime", worldRuntime);
 
-            var follow = cameraTransform.GetComponent<TemporaryPlayerFollowCamera>();
-            if (follow == null)
+            var cameraSystemController = root.Find("Camera")?.GetComponent<CameraSystemController>();
+            if (cameraSystemController != null)
             {
-                follow = cameraTransform.gameObject.AddComponent<TemporaryPlayerFollowCamera>();
+                SetReference(cameraSystemController, "playerController", controller);
+                EditorUtility.SetDirty(cameraSystemController);
             }
 
-            follow.Configure(player.transform, -cameraTransform.forward * TemporaryCameraDistance);
-            EditorUtility.SetDirty(follow);
+            var cameraRig = cameraTransform.GetComponent<CameraRigController>();
+            if (cameraRig != null)
+            {
+                SetReference(cameraRig, "followTarget", player.transform);
+                EditorUtility.SetDirty(cameraRig);
+            }
             EditorSceneManager.MarkSceneDirty(openScene);
             EditorSceneManager.SaveScene(openScene);
         }

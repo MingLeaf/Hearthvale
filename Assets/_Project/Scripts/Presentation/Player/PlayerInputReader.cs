@@ -25,19 +25,19 @@ namespace Hearthvale.Presentation.Player
 
         [SerializeField] private InputActionAsset gameplayActions;
 
+        private InputActionAsset _runtimeActions;
         private InputActionMap _gameplayMap;
         private InputAction _moveAction;
         private InputAction _sprintAction;
-        private Vector2 _moveValue;
-        private bool _sprintHeld;
         private bool _initialized;
         private bool _inputEnableRequested;
-        private bool _callbacksAttached;
-        private bool _refreshFromDevicePending = true;
+        private bool _applicationFocused = true;
 
         public bool IsInitialized => _initialized;
         public bool InputEnabled => _inputEnableRequested;
-        public InputActionAsset GameplayActions => gameplayActions;
+        public bool GameplayMapEnabled => _gameplayMap != null && _gameplayMap.enabled;
+        public bool ApplicationFocused => _applicationFocused;
+        public InputActionAsset GameplayActions => _runtimeActions != null ? _runtimeActions : gameplayActions;
         public string InitializationError { get; private set; }
 
         public bool TryInitialize(out string error)
@@ -53,7 +53,8 @@ namespace Hearthvale.Presentation.Player
                 return FailInitialization("gameplayActions", "Gameplay Input Action Asset reference is missing.", out error);
             }
 
-            _gameplayMap = gameplayActions.FindActionMap(GameplayMapName, false);
+            _runtimeActions = UnityEngine.Object.Instantiate(gameplayActions);
+            _gameplayMap = _runtimeActions.FindActionMap(GameplayMapName, false);
             if (_gameplayMap == null)
             {
                 return FailInitialization("gameplayMap", $"Gameplay action map '{GameplayMapName}' is missing.", out error);
@@ -93,17 +94,7 @@ namespace Hearthvale.Presentation.Player
             }
 
             _inputEnableRequested = true;
-            if (_gameplayMap.enabled && _callbacksAttached)
-            {
-                _refreshFromDevicePending = true;
-                return;
-            }
-
-            AttachCallbacks();
-            _gameplayMap.Enable();
-            _moveValue = Vector2.zero;
-            _sprintHeld = false;
-            _refreshFromDevicePending = true;
+            UpdateMapState();
         }
 
         public PlayerInputIntent ReadIntent()
@@ -113,23 +104,19 @@ namespace Hearthvale.Presentation.Player
                 return default;
             }
 
-            if (_refreshFromDevicePending)
-            {
-                _refreshFromDevicePending = false;
-                _moveValue = _moveAction.ReadValue<Vector2>();
-                _sprintHeld = _sprintAction.IsPressed();
-            }
-
             return new PlayerInputIntent(
-                PlayerLocomotionMath.ClampInput(_moveValue),
-                _sprintHeld);
+                PlayerLocomotionMath.ClampInput(_moveAction.ReadValue<Vector2>()),
+                _sprintAction.IsPressed());
         }
 
         public void ClearCachedInput()
         {
-            _moveValue = Vector2.zero;
-            _sprintHeld = false;
-            _refreshFromDevicePending = true;
+            // Input is sampled from the current device state on every ReadIntent call.
+        }
+
+        private void OnEnable()
+        {
+            UpdateMapState();
         }
 
         private void OnDisable()
@@ -140,35 +127,47 @@ namespace Hearthvale.Presentation.Player
         private void OnDestroy()
         {
             DisableAndClear();
+            ReleaseRuntimeActions();
         }
 
-        private void AttachCallbacks()
+        private void OnApplicationFocus(bool hasFocus)
         {
-            if (_callbacksAttached)
+            HandleApplicationFocus(hasFocus);
+        }
+
+        public void HandleApplicationFocus(bool hasFocus)
+        {
+            _applicationFocused = hasFocus;
+            if (!hasFocus)
+            {
+                DisableAndClear();
+                return;
+            }
+
+            UpdateMapState();
+        }
+
+        private void UpdateMapState()
+        {
+            if (!_initialized)
             {
                 return;
             }
 
-            _moveAction.performed += HandleMove;
-            _moveAction.canceled += HandleMove;
-            _sprintAction.performed += HandleSprint;
-            _sprintAction.canceled += HandleSprint;
-            _callbacksAttached = true;
-        }
-
-        private void DetachCallbacks()
-        {
-            if (!_callbacksAttached)
+            var shouldEnable = _inputEnableRequested && isActiveAndEnabled && _applicationFocused;
+            if (!shouldEnable)
             {
+                DisableAndClear();
                 return;
             }
 
-            _moveAction.performed -= HandleMove;
-            _moveAction.canceled -= HandleMove;
-            _sprintAction.performed -= HandleSprint;
-            _sprintAction.canceled -= HandleSprint;
-            _callbacksAttached = false;
+            if (!_gameplayMap.enabled)
+            {
+                _gameplayMap.Enable();
+            }
         }
+
+
 
         private void DisableAndClear()
         {
@@ -177,26 +176,28 @@ namespace Hearthvale.Presentation.Player
                 _gameplayMap.Disable();
             }
 
-            DetachCallbacks();
             ClearCachedInput();
         }
 
-        private void HandleMove(InputAction.CallbackContext context)
-        {
-            _moveValue = PlayerLocomotionMath.ClampInput(context.ReadValue<Vector2>());
-            _refreshFromDevicePending = false;
-        }
 
-        private void HandleSprint(InputAction.CallbackContext context)
+
+        private void ReleaseRuntimeActions()
         {
-            _sprintHeld = context.ReadValue<float>() > 0.5f;
-            _refreshFromDevicePending = false;
+            _gameplayMap = null;
+            _moveAction = null;
+            _sprintAction = null;
+            if (_runtimeActions != null)
+            {
+                UnityEngine.Object.Destroy(_runtimeActions);
+                _runtimeActions = null;
+            }
         }
 
         private bool FailInitialization(string field, string message, out string error)
         {
             InitializationError = $"{field}: {message}";
             error = InitializationError;
+            ReleaseRuntimeActions();
             return false;
         }
     }

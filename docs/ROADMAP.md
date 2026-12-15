@@ -1,10 +1,10 @@
 # Hearthvale 开发路线与里程碑 V1.1
 
 - 文档状态：当前开发阶段、阶段顺序、完成状态、下一里程碑与阶段退出条件的唯一来源
-- 最后更新：2026-12-14
-- 已完成：`phase1-project-foundation`（2026-12-05）、`phase1-village-art-integration`（2026-12-06）、`phase1-world-runtime`（2026-12-09，已归档，带人工验收 carryover）、`phase1-engineering-regression-guards`（2026-12-09）、`phase1-village-scene-replacement`（2026-12-13，已归档，人工验收通过）、`phase1-player-controller`（2026-12-14，已归档，自动化与人工验收通过）
-- 当前 Change：`phase1-camera-system`（Proposal/Design/Specs/Tasks 已人工批准；Apply 前置收尾中）
-- 下一里程碑：完成 Camera System Apply、真实 Windows 构建与 Phase 1 人工退出验收
+- 最后更新：2026-12-15
+- 已完成：`phase1-project-foundation`（2026-12-05）、`phase1-village-art-integration`（2026-12-06）、`phase1-world-runtime`（2026-12-09，已归档，carryover 已由 2026-12-15 补充验收覆盖）、`phase1-engineering-regression-guards`（2026-12-09）、`phase1-village-scene-replacement`（2026-12-13，已归档，人工验收通过）、`phase1-player-controller`（2026-12-14，已归档，自动化与人工验收通过）、`phase1-camera-system`（2026-12-15，已归档，自动化、Windows 构建与人工验收通过）
+- 当前 Change：无；Phase 1 已于 2026-12-15 结项关闭，Phase 2 尚未开始
+- 下一里程碑：另行建立 Phase 2 Proposal；不得提前实施 NPC Runtime
 - 目标：以可玩纵向闭环为主线推进，逐步扩展至完整 MVP。
 
 ## 1. 执行原则
@@ -75,8 +75,8 @@
 - 结果：已实现唯一权威游戏时钟、逐边界时间事件、强类型同步 EventBus、暂停/恢复/加速、四灯昼夜表现、生命周期安全和最小 Debug UI；正式规格 `world-time-runtime`、`runtime-debug-ui` 已同步，`village-greybox` Delta 已完成演进。
 - 自动化结果：Unity 编译通过；EditMode 117 / 117、PlayMode 7 / 7 通过；Village Validator 无错误；Builder 回归与两次场景 SHA-256 幂等检查通过。
 - 范围边界：本 Change 不包含居民移动、玩家角色或观察模式摄像机；这些能力按后续独立 Change 推进。
-- 后续顺序：`phase1-player-controller`，然后 `phase1-camera-system`。Player Controller 已由用户批准并进入 Apply；Camera System 尚未创建，不得提前实施。
-- 未完成 carryover：最终七张 Game View 截图、实际 Game View 按钮交互和最终夜间视觉确认仍待人工验收，不从自动化结果推断为通过。
+- 后续顺序：`phase1-player-controller` 已完成并归档；`phase1-camera-system` 已完成 Proposal/Design/Specs/Tasks 审核、Apply 主体实现、自动化回归和 Windows Development Build；并于 2026-12-15 通过用户人工验收，任务 `45/45`。
+- 历史 carryover：最终光照截图与按钮事件证据已自动采集，并于 2026-12-15 随 Camera System 用户人工验收通过。
 - 原因：先稳定正式美术资源、场景引用和碰撞基础，再建设可独立验收的世界运行时，减少灰盒替换和后续输入/摄像机耦合导致的返工。
 
 #### 1.4 `phase1-player-controller`：已完成并归档
@@ -101,6 +101,8 @@
 - 居民/观察模式切换保持同一持续世界。
 - 事件不会造成不受控状态修改或主线程阻塞。
 - 场景、材质、碰撞及必要 `.meta` 在资源替换和工程重开后保持有效。
+
+**结项状态：Phase 1 已于 2026-12-15 全部验收通过并正式关闭。**
 
 ### Phase 2：NPC 需求、Utility AI、行为树、导航及基础自主行为
 
@@ -231,4 +233,6 @@ VS-1 从 Phase 1-4 抽取闭环所需能力，并包含 Phase 7 的最小持久�
 
 **`phase1-village-scene-replacement`** 已于 2026-12-13 完成并归档：作者完整场景、六类功能区域、PlayerSpawn、17 个锚点、静态碰撞、安全边界、固定方向光色昼夜、Market Bonfire 与已修正的 Tavern 挂墙 Lantern 均完成。任务 `44/44` 全部勾选；完整 EditMode `98/0/26`、PlayMode `7/0`、Validator PASS、OpenSpec strict validation、最终 Game View/Scene View 与人工查看均通过。按用户指令，8.4 不生成新截图。归档位置：`openspec/changes/archive/2026-12-13-phase1-village-scene-replacement/`。
 
-**`phase1-player-controller`** 已完成自动化实现、全量回归和用户人工验收，任务 `59/59` 完成，并于 2026-12-14 归档。后续 **`phase1-camera-system`** 已完成 Proposal/Design/Specs/Tasks 人工审核和正式 Apply 授权；完成实现、全量测试、真实 Windows 构建与人工退出验收后，方可视为 Phase 1 基础摄像机目标完成。
+**`phase1-player-controller`** 已于 2026-12-14 完成、人工验收并归档（任务 `59/59`）。**`phase1-camera-system`** 已于 2026-12-15 完成实现、自动化回归、真实 Windows 构建、用户人工验收和归档（任务 `45/45`），归档位置：`openspec/changes/archive/2026-12-15-phase1-camera-system/`。Phase 1 至此正式结束，未提前进入 Phase 2。
+
+`phase1-camera-system` 实现了 Resident/Observer 模式、互斥输入所有权、Player 初始化握手、观察 Pivot/边界、滚轮归一化与平滑阻尼、SphereCast 遮挡与透明恢复、LateUpdate unscaled 过渡及最小 Mode UI；`TemporaryPlayerFollowCamera` 已退役。结项自动化基线为 EditMode `166 / 140 passed / 0 failed / 26 ignored`、PlayMode `32 / 31 passed / 0 failed / 1 Explicit`、Village Validator `0 errors`、OpenSpec strict `9/9`。最新 Windows Development Build 已生成并成功启动，Player log 确认 Resident Camera 初始化。Camera 最终实现已纳入独立本地提交，未执行 push。

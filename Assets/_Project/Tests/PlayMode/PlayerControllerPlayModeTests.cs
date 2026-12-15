@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Linq;
 using Hearthvale.Core.WorldTime;
 using Hearthvale.Presentation;
+using Hearthvale.Presentation.CameraSystem;
 using Hearthvale.Presentation.Player;
 using Hearthvale.World;
 using NUnit.Framework;
@@ -53,10 +54,13 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(player.transform.position.y, Is.InRange(0.0f, 0.35f));
             Assert.That(player.AnimationDriver.CurrentSpeed, Is.EqualTo(0f).Within(0.01f));
 
-            var follow = FindTransform("Village/Camera/VillageCamera").GetComponent<TemporaryPlayerFollowCamera>();
-            Assert.That(follow, Is.Not.Null);
-            Assert.That(follow.Target, Is.SameAs(player.transform));
-            Assert.That(follow.IsFollowing, Is.True);
+            var cameraSystem = FindTransform("Village/Camera").GetComponent<CameraSystemController>();
+            Assert.That(cameraSystem, Is.Not.Null);
+            Assert.That(cameraSystem.IsInitialized, Is.True, cameraSystem.InitializationError);
+            Assert.That(cameraSystem.CurrentMode, Is.EqualTo(CameraMode.Resident));
+            Assert.That(cameraSystem.Phase, Is.EqualTo(CameraTransitionPhase.StableResident));
+            Assert.That(cameraSystem.Player, Is.SameAs(player));
+            Assert.That(player.ControlEnabled, Is.True);
         }
 
         [UnityTest]
@@ -408,7 +412,7 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(second.IsInitialized, Is.True, second.InitializationError);
             Assert.That(Object.FindObjectsOfType<PlayerController>(true), Has.Length.EqualTo(1));
             Assert.That(Object.FindObjectsOfType<PlayerInputReader>(true), Has.Length.EqualTo(1));
-            Assert.That(Object.FindObjectsOfType<TemporaryPlayerFollowCamera>(true), Has.Length.EqualTo(1));
+            Assert.That(Object.FindObjectsOfType<CameraSystemController>(true), Has.Length.EqualTo(1));
             Assert.That(second.transform.position.y, Is.InRange(0.0f, 0.35f));
         }
 

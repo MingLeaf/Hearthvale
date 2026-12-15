@@ -2,29 +2,15 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace Hearthvale.Presentation.Player
+namespace Hearthvale.Presentation.CameraSystem
 {
-    // TEMPORARY: owned by phase1-player-controller. The next Camera System Change must replace or remove this component.
     [DisallowMultipleComponent]
-    [AddComponentMenu("Hearthvale/Temporary/Temporary Player Follow Camera")]
-    public sealed class TemporaryPlayerFollowCamera : MonoBehaviour
+    public sealed class CameraOcclusionFade : MonoBehaviour
     {
         private const string VisualRootPath = "AuthorLayout/Visual/FullScene";
         private const int RaycastHitCapacity = 64;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int LegacyColorId = Shader.PropertyToID("_Color");
-
-        [SerializeField] private Transform target;
-        [SerializeField] private Vector3 worldOffset;
-
-        [Header("Occlusion Fade")]
-        [SerializeField] private bool occlusionFadeEnabled = true;
-        [SerializeField, Range(0.05f, 0.95f)] private float occludedAlpha = 0.24f;
-        [SerializeField, Min(0.01f)] private float fadeDurationSeconds = 0.18f;
-        [SerializeField, Min(0f)] private float releaseDelaySeconds = 0.12f;
-        [SerializeField, Min(0.1f)] private float headProbeHeight = 1.62f;
-        [SerializeField, Min(0.1f)] private float torsoProbeHeight = 1.02f;
-        [SerializeField, Min(1f)] private float maximumRayDistance = 30f;
 
         private readonly Dictionary<string, List<Renderer>> _renderersByName =
             new Dictionary<string, List<Renderer>>();
@@ -34,21 +20,34 @@ namespace Hearthvale.Presentation.Player
         private readonly List<Renderer> _boundsOcclusionCandidates = new List<Renderer>();
         private readonly RaycastHit[] _raycastHits = new RaycastHit[RaycastHitCapacity];
 
-        private Vector3 _baselinePosition;
-        private bool _baselineCaptured;
+        private CameraSystemConfig _config;
+        private Transform _target;
+        private bool _initialized;
         private bool _rendererMapBuilt;
 
-        public Transform Target => target;
-        public Vector3 WorldOffset => worldOffset;
-        public bool IsFollowing => isActiveAndEnabled && target != null;
-        public bool OcclusionFadeEnabled => occlusionFadeEnabled;
+        public bool IsInitialized => _initialized;
         public int ActiveOccluderCount => _activeOccluders.Count;
-        public IReadOnlyCollection<Renderer> ActiveOccluders => _activeOccluders;
 
-        public void Configure(Transform followTarget, Vector3 fixedWorldOffset)
+        public bool TryInitialize(CameraSystemConfig config, Transform target, out string error)
         {
-            target = followTarget;
-            worldOffset = fixedWorldOffset;
+            if (config == null)
+            {
+                error = "CameraSystemConfig reference is missing.";
+                return false;
+            }
+
+            if (target == null)
+            {
+                error = "Camera fade target is missing.";
+                return false;
+            }
+
+            _config = config;
+            _target = target;
+            BuildRendererMap();
+            _initialized = true;
+            error = null;
+            return true;
         }
 
         public bool TryGetFadeAlpha(Renderer renderer, out float alpha)
@@ -63,47 +62,69 @@ namespace Hearthvale.Presentation.Player
             return false;
         }
 
-        private void Awake()
+        public void Tick(Vector3 cameraPosition, Vector3 headPosition, Vector3 torsoPosition, float deltaTime)
         {
-            CaptureBaseline();
-            BuildRendererMap();
-        }
-
-        private void LateUpdate()
-        {
-            if (target == null)
+            if (!_initialized)
             {
-                ReleaseAllOccluders();
                 return;
             }
 
-            transform.position = target.position + worldOffset;
-            UpdateOcclusionFade(Time.deltaTime);
+            if (_config == null || !_config.OcclusionFadeEnabled || _target == null)
+            {
+                ReleaseAll();
+                return;
+            }
+
+            BuildRendererMap();
+            _activeOccluders.Clear();
+            ProbeOccluders(cameraPosition, headPosition);
+            ProbeOccluders(cameraPosition, torsoPosition);
+
+            var now = Time.unscaledTime;
+            foreach (var renderer in _activeOccluders)
+            {
+                if (!_fadeStates.TryGetValue(renderer, out var state))
+                {
+                    state = new FadeState(renderer);
+                    _fadeStates.Add(renderer, state);
+                }
+
+                state.LastOccludedTime = now;
+            }
+
+            var step = _config.FadeDurationSeconds <= 0.0001f
+                ? 1f
+                : Mathf.Max(0f, deltaTime) / _config.FadeDurationSeconds;
+            foreach (var state in _fadeStates.Values)
+            {
+                var held = now - state.LastOccludedTime <= _config.FadeReleaseDelaySeconds;
+                var targetAlpha = _activeOccluders.Contains(state.Renderer) || held
+                    ? _config.OccludedAlpha
+                    : 1f;
+                state.Alpha = Mathf.MoveTowards(state.Alpha, targetAlpha, step);
+                state.ApplyAlpha();
+            }
+        }
+
+        public void ReleaseAll()
+        {
+            foreach (var state in _fadeStates.Values)
+            {
+                state.Restore();
+            }
+
+            _fadeStates.Clear();
+            _activeOccluders.Clear();
         }
 
         private void OnDisable()
         {
-            ReleaseAllOccluders();
-            if (_baselineCaptured)
-            {
-                transform.position = _baselinePosition;
-            }
+            ReleaseAll();
         }
 
         private void OnDestroy()
         {
-            ReleaseAllOccluders();
-        }
-
-        private void CaptureBaseline()
-        {
-            if (_baselineCaptured)
-            {
-                return;
-            }
-
-            _baselinePosition = transform.position;
-            _baselineCaptured = true;
+            ReleaseAll();
         }
 
         private void BuildRendererMap()
@@ -126,7 +147,7 @@ namespace Hearthvale.Presentation.Player
                 var renderer = renderers[index];
                 if (renderer == null ||
                     renderer is not MeshRenderer && renderer is not SkinnedMeshRenderer ||
-                    target != null && renderer.transform.IsChildOf(target))
+                    _target != null && renderer.transform.IsChildOf(_target))
                 {
                     continue;
                 }
@@ -146,51 +167,11 @@ namespace Hearthvale.Presentation.Player
             }
         }
 
-        private void UpdateOcclusionFade(float deltaTime)
-        {
-            if (!occlusionFadeEnabled)
-            {
-                ReleaseAllOccluders();
-                return;
-            }
-
-            BuildRendererMap();
-            _activeOccluders.Clear();
-            var cameraPosition = transform.position;
-            ProbeOccluders(cameraPosition, target.position + Vector3.up * headProbeHeight);
-            ProbeOccluders(cameraPosition, target.position + Vector3.up * torsoProbeHeight);
-
-            var now = Time.unscaledTime;
-            foreach (var renderer in _activeOccluders)
-            {
-                if (!_fadeStates.TryGetValue(renderer, out var state))
-                {
-                    state = new FadeState(renderer);
-                    _fadeStates.Add(renderer, state);
-                }
-
-                state.LastOccludedTime = now;
-            }
-
-            var step = fadeDurationSeconds <= 0.0001f
-                ? 1f
-                : deltaTime / fadeDurationSeconds;
-            foreach (var state in _fadeStates.Values)
-            {
-                var held = now - state.LastOccludedTime <= releaseDelaySeconds;
-                var targetAlpha = _activeOccluders.Contains(state.Renderer) || held
-                    ? occludedAlpha
-                    : 1f;
-                state.Alpha = Mathf.MoveTowards(state.Alpha, targetAlpha, step);
-                state.ApplyAlpha();
-            }
-        }
-
         private void ProbeOccluders(Vector3 cameraPosition, Vector3 targetPosition)
         {
             var toTarget = targetPosition - cameraPosition;
             var distance = toTarget.magnitude;
-            if (distance <= 0.01f || distance > maximumRayDistance)
+            if (distance <= 0.01f || distance > _config.MaximumOcclusionRayDistance)
             {
                 return;
             }
@@ -206,7 +187,7 @@ namespace Hearthvale.Presentation.Player
             for (var index = 0; index < hitCount; index++)
             {
                 var collider = _raycastHits[index].collider;
-                if (collider == null || collider.transform.IsChildOf(target))
+                if (collider == null || collider.transform.IsChildOf(_target))
                 {
                     continue;
                 }
@@ -287,26 +268,11 @@ namespace Hearthvale.Presentation.Player
             return renderer != null;
         }
 
-        private void ReleaseAllOccluders()
-        {
-            foreach (var state in _fadeStates.Values)
-            {
-                state.Restore();
-            }
-
-            _fadeStates.Clear();
-            _activeOccluders.Clear();
-        }
-
         private static bool IsFadeableColliderPath(string path)
         {
-            if (path.StartsWith("Village/Landmarks/", System.StringComparison.Ordinal) &&
-                (path.Contains("/Collision/Buildings/") || path.Contains("/Collision/Props/")))
-            {
-                return true;
-            }
-
             return path.StartsWith("Village/Environment/Collision/Trees/", System.StringComparison.Ordinal) ||
+                   path.Contains("/Collision/Buildings/", System.StringComparison.Ordinal) ||
+                   path.Contains("/Collision/Props/", System.StringComparison.Ordinal) ||
                    path.StartsWith("Village/Environment/Collision/LargeObstacles/", System.StringComparison.Ordinal) ||
                    path.StartsWith("Village/Environment/Collision/Bridges/", System.StringComparison.Ordinal);
         }
@@ -414,7 +380,7 @@ namespace Hearthvale.Presentation.Player
             {
                 var material = new Material(source)
                 {
-                    name = source.name + " (Player Occlusion Fade)"
+                    name = source.name + " (Camera Occlusion Fade)"
                 };
 
                 if (material.HasProperty("_Surface"))

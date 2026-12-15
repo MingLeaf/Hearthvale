@@ -200,6 +200,20 @@
 - 动画：1D Speed Blend Tree 阈值对应 walk/sprint 实际米每秒；Apply Root Motion 关闭。Idle/Walk/Run 初始化、重置、阻挡和场景重载不得残留满速状态。
 - 相机：`TemporaryPlayerFollowCamera` 仅为本 Change 临时测试组件，固定在 `Village/Camera/VillageCamera`，保持原 rotation/FOV，以固定世界 offset 跟随。它可对玩家头部/躯干做遮挡射线，将命中的建筑、树木、道具、桥和大障碍代理映射到可视 Renderer；树冠无碰撞几何时使用 `Tree*` Renderer Bounds 补充检测，并用运行时 URP Lit 材质实例平滑淡出/恢复；不修改第三方源材质、不读取相机控制输入。North、South、East、West 四段 SafetyBoundary 采用用户手动拟合并验收的四组 Position/Y rotation/BoxCollider Size；四墙均高 `40 m`，South/East 带拟合旋转，生成入口和回归测试固定这组值。闭合验证按实际墙体四角配对重叠判断，不再强制轴对齐 Ground AABB 矩形。下一 Camera System Change 必须替换或移除；不得扩展为本轮正式相机。
 - 校验：RuntimeScenePolicy 仅按精确路径允许玩家职责和临时跟随。自动化覆盖输入、数学、资源、Prefab、场景、出生、移动、walk/sprint、禁用/恢复、代表障碍、时间倍率和重载；用户已于 2026-12-14 确认两桥、建筑/树/道具、水域/悬崖/SafetyBoundary、六区和 17 锚点等全部人工验收通过。
+## D-026 Camera System Mode Ownership、输入交接与安全跟随
+
+- 状态：已于 2026-12-15 通过自动化与用户人工验收；Camera Archive 尚未执行。本决策不授权提前进入 Phase 2。
+- 实现边界：使用 Unity 原生 Camera、项目自有 CameraSystemController/CameraRigController/ObserverCameraMath 和 ScriptableObject 配置；不引入 Cinemachine 或通用摄像机框架。
+- 模式：Resident 为默认稳定态；Observer 使用独立 Pivot；EnteringObserver/ReturningResident 由轻量状态机驱动，过渡中忽略重复切换且不排队。最后有效 Observer Pose 只在当前场景生命周期内保留，场景重载恢复首次总览。
+- 输入：`PlayerInputReader` 独占 Gameplay；`CameraInputReader` 独占 ObserverCamera 与 ModeControl；两者各自实例化运行时 Input Action Asset。`CameraSystemController.RequestToggle()` 是 V 键和 ModePanel Button 的唯一切换入口，并统一协调 `PlayerController.SetControlEnabled(bool)`。
+- 初始化握手：Player 未初始化时，`SetControlEnabled(bool)` 记录权威请求；`TryInitialize()` 只应用该请求，不覆盖 Camera 的控制权决定。Player 控制禁用仅停止主动水平意图并清缓存，仍按 WorldClock 契约处理重力和碰撞。
+- 输入清理：失焦、文本焦点、pointer-over UI、模式切换和组件禁用均清理移动、Sprint、旋转、滚轮与 V 锁存；V 仅在重新释放后可再次触发。窗口失去焦点不保留移动或旋转状态。
+- 居民镜头：CameraRigController 在 LateUpdate 消费 `Time.unscaledDeltaTime`；居民跟随保持固定 yaw/pitch。SphereCastNonAlloc/OverlapSphereNonAlloc 仅接受批准环境代理，排除 Player、Trigger、水域和无关 Collider；遍历有效命中取最近距离，查询饱和时保守回退。
+- 观察镜头：WASD 按当前 yaw 的平面基移动，Shift 加速；右键 Mouse Delta 旋转，滚轮指数缩放。Pivot、俯仰和距离均 clamp，地面探针与最终 Camera 运动路径防止进入地形或建筑；最远距离基于正式地图而非旧 `80 × 80 m` 约束。
+- 遮挡透明：建筑、树、道具、桥和大障碍代理可映射到可视 Renderer；运行时克隆材质调整透明与阴影，不改第三方源材质，并在遮挡解除、模式退出、组件禁用及卸载时恢复所有原始状态。
+- 时间：Camera 模式切换不得主动暂停、恢复、重置或修改 WorldClock。切换保留 paused 与 `1x/2x/4x/10x`；运行态权威日历继续推进，暂停态保持不变。Camera 操作与过渡只使用 unscaled client frame time，不修改全局 `Time.timeScale`。
+- 生命周期：正式 Village 路径与 GUID 不变，只允许一个实际 Camera、AudioListener、EventSystem、WorldBootstrap、Player 和 Mode UI。`TemporaryPlayerFollowCamera` 已退役，不得恢复为并行 Camera 驱动者。
+
 ## 待决问题
 
 以下问题尚未形成已决架构，需由后续 OpenSpec Change 经人工审核：

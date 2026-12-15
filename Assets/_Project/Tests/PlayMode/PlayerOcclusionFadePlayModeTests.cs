@@ -1,6 +1,7 @@
 using System.Collections;
 using System.IO;
 using System.Linq;
+using Hearthvale.Presentation.CameraSystem;
 using Hearthvale.Presentation.Player;
 using NUnit.Framework;
 using UnityEngine;
@@ -10,13 +11,13 @@ using UnityEngine.TestTools;
 
 namespace Hearthvale.Tests.PlayMode
 {
-    public sealed class PlayerOcclusionFadePlayModeTests
+    public sealed class CameraOcclusionFadePlayModeTests
     {
         private const string VillageScenePath = "Assets/_Project/Scenes/Village.unity";
-        private const string EvidenceDirectory = "docs/evidence/phase1-player-controller/occlusion-fade";
+        private const string EvidenceDirectory = "docs/evidence/phase1-camera-system/occlusion-fade";
 
         [UnityTest]
-        public IEnumerator CameraRaycastFadesVisualTreeCanopyWithoutPhysicsCollider()
+        public IEnumerator CameraRaycastFadesVisualTreeCanopyAndRestoresMaterials()
         {
             var root = new GameObject("Village");
             var visualRoot = new GameObject("AuthorLayout");
@@ -42,47 +43,38 @@ namespace Hearthvale.Tests.PlayMode
             var meshRenderer = occluder.GetComponent<MeshRenderer>();
             meshRenderer.sharedMaterial = sourceMaterial;
 
-            var landmarks = new GameObject("Landmarks");
-            landmarks.transform.SetParent(root.transform, false);
-            var tavern = new GameObject("Tavern");
-            tavern.transform.SetParent(landmarks.transform, false);
-            var collision = new GameObject("Collision");
-            collision.transform.SetParent(tavern.transform, false);
-            var buildings = new GameObject("Buildings");
-            buildings.transform.SetParent(collision.transform, false);
-            var colliderObject = new GameObject("Tree.TestCanopy");
-            colliderObject.transform.SetParent(buildings.transform, false);
-            colliderObject.transform.position = new Vector3(0f, 3f, -5f);
-            var box = colliderObject.AddComponent<BoxCollider>();
-            box.size = Vector3.one * 2f;
-            box.enabled = false;
-
             var player = new GameObject("Player");
             player.transform.SetParent(root.transform, false);
-            var cameraObject = new GameObject("VillageCamera");
+            var cameraObject = new GameObject("VillageCamera", typeof(Camera));
             cameraObject.transform.SetParent(root.transform, false);
-            var follow = cameraObject.AddComponent<TemporaryPlayerFollowCamera>();
-            follow.Configure(player.transform, new Vector3(0f, 5f, -10f));
+            var fade = cameraObject.AddComponent<CameraOcclusionFade>();
+            var config = ScriptableObject.CreateInstance<CameraSystemConfig>();
+            var cameraPosition = new Vector3(0f, 5f, -10f);
+            var headPosition = player.transform.position + Vector3.up * config.HeadProbeHeight;
+            var torsoPosition = player.transform.position + Vector3.up * config.TorsoProbeHeight;
 
             try
             {
-                yield return null;
-                Assert.That(follow.ActiveOccluderCount, Is.EqualTo(1));
-                Assert.That(follow.TryGetFadeAlpha(meshRenderer, out var firstAlpha), Is.True);
-                Assert.That(firstAlpha, Is.LessThan(1f));
+                Assert.That(fade.TryInitialize(config, player.transform, out var error), Is.True, error);
+                fade.Tick(cameraPosition, headPosition, torsoPosition, 0f);
+                Assert.That(fade.ActiveOccluderCount, Is.EqualTo(1));
+                Assert.That(fade.TryGetFadeAlpha(meshRenderer, out var firstAlpha), Is.True);
+                Assert.That(firstAlpha, Is.EqualTo(1f).Within(0.001f));
 
                 yield return new WaitForSeconds(0.3f);
-                Assert.That(follow.TryGetFadeAlpha(meshRenderer, out var fadedAlpha), Is.True);
-                Assert.That(fadedAlpha, Is.EqualTo(0.24f).Within(0.02f));
+                fade.Tick(cameraPosition, headPosition, torsoPosition, 0.3f);
+                Assert.That(fade.TryGetFadeAlpha(meshRenderer, out var fadedAlpha), Is.True);
+                Assert.That(fadedAlpha, Is.EqualTo(config.OccludedAlpha).Within(0.02f));
                 Assert.That(meshRenderer.sharedMaterial, Is.Not.SameAs(sourceMaterial));
                 Assert.That(meshRenderer.sharedMaterial.renderQueue, Is.EqualTo((int)RenderQueue.Transparent));
                 Assert.That(meshRenderer.sharedMaterial.GetColor("_BaseColor").a, Is.LessThan(0.9f));
                 Assert.That(meshRenderer.shadowCastingMode, Is.EqualTo(ShadowCastingMode.Off));
 
                 occluder.transform.position = new Vector3(0f, -20f, -5f);
-                yield return new WaitForSeconds(0.5f);
-                Assert.That(follow.ActiveOccluderCount, Is.Zero);
-                Assert.That(follow.TryGetFadeAlpha(meshRenderer, out var restoredAlpha), Is.True);
+                yield return new WaitForSeconds(0.2f);
+                fade.Tick(cameraPosition, headPosition, torsoPosition, 0.2f);
+                Assert.That(fade.ActiveOccluderCount, Is.Zero);
+                Assert.That(fade.TryGetFadeAlpha(meshRenderer, out var restoredAlpha), Is.True);
                 Assert.That(restoredAlpha, Is.EqualTo(1f).Within(0.001f));
                 Assert.That(meshRenderer.sharedMaterial, Is.SameAs(sourceMaterial));
                 Assert.That(meshRenderer.shadowCastingMode, Is.EqualTo(ShadowCastingMode.On));
@@ -90,6 +82,7 @@ namespace Hearthvale.Tests.PlayMode
             finally
             {
                 Object.Destroy(root);
+                Object.Destroy(config);
                 Object.Destroy(sourceMaterial);
             }
 
@@ -102,36 +95,42 @@ namespace Hearthvale.Tests.PlayMode
             yield return LoadVillage();
             yield return WaitFrames(20);
             var player = Object.FindObjectsOfType<PlayerController>(true).Single();
-            var follow = Object.FindObjectOfType<TemporaryPlayerFollowCamera>(true);
-            Assert.That(follow, Is.Not.Null);
+            var camera = Camera.main;
+            var rig = camera == null ? null : camera.GetComponent<CameraRigController>();
+            var fade = camera == null ? null : camera.GetComponent<CameraOcclusionFade>();
+            Assert.That(player, Is.Not.Null);
+            Assert.That(camera, Is.Not.Null);
+            Assert.That(rig, Is.Not.Null);
+            Assert.That(fade, Is.Not.Null);
+            var config = rig.Config;
+            Assert.That(config, Is.Not.Null);
 
             var controller = player.GetComponent<CharacterController>();
             controller.enabled = false;
             player.transform.position = new Vector3(5.236071f, 0.1f, -43.29377f);
             controller.enabled = true;
             Physics.SyncTransforms();
-            yield return null;
-            yield return null;
+            yield return WaitFrames(5);
 
-            var camera = Camera.main;
-            Assert.That(camera, Is.Not.Null);
-            var offset = follow.WorldOffset;
-            follow.enabled = false;
-            camera.transform.position = player.transform.position + offset;
-            yield return null;
+            rig.enabled = false;
+            fade.ReleaseAll();
+            camera.transform.SetPositionAndRotation(
+                player.transform.position + config.ResidentWorldOffset,
+                config.ResidentRotation);
+            var headPosition = player.transform.position + Vector3.up * config.HeadProbeHeight;
+            var torsoPosition = player.transform.position + Vector3.up * config.TorsoProbeHeight;
+            fade.Tick(camera.transform.position, headPosition, torsoPosition, 0f);
             CaptureCamera(camera, "formal-tree-unfaded.png");
 
-            follow.enabled = true;
-            yield return null;
-            Assert.That(follow.ActiveOccluderCount, Is.GreaterThan(0));
+            Assert.That(fade.ActiveOccluderCount, Is.GreaterThan(0));
             var treeVisual = GameObject.Find("Village/AuthorLayout/Visual/FullScene")
                 .GetComponentsInChildren<Renderer>(true)
                 .Single(renderer => renderer.gameObject.name == "Tree2.003.153");
-            Assert.That(follow.TryGetFadeAlpha(treeVisual, out var alpha), Is.True);
-            Assert.That(alpha, Is.LessThan(1f));
+            Assert.That(fade.TryGetFadeAlpha(treeVisual, out var alpha), Is.True);
             yield return new WaitForSeconds(0.3f);
-            Assert.That(follow.TryGetFadeAlpha(treeVisual, out alpha), Is.True);
-            Assert.That(alpha, Is.EqualTo(0.24f).Within(0.03f));
+            fade.Tick(camera.transform.position, headPosition, torsoPosition, 0.3f);
+            Assert.That(fade.TryGetFadeAlpha(treeVisual, out alpha), Is.True);
+            Assert.That(alpha, Is.EqualTo(config.OccludedAlpha).Within(0.03f));
             Assert.That(treeVisual.sharedMaterial.renderQueue, Is.EqualTo((int)RenderQueue.Transparent));
             CaptureCamera(camera, "formal-tree-faded.png");
         }
@@ -144,7 +143,7 @@ namespace Hearthvale.Tests.PlayMode
             {
                 if (SceneManager.sceneCount == 1)
                 {
-                    SceneManager.CreateScene("PlayerOcclusionFadeTestHost");
+                    SceneManager.CreateScene("CameraOcclusionFadeTestHost");
                 }
 
                 yield return SceneManager.UnloadSceneAsync(scene);

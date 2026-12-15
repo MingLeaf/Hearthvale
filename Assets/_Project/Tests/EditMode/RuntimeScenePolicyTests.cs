@@ -1,4 +1,5 @@
 using Hearthvale.Presentation;
+using Hearthvale.Presentation.CameraSystem;
 using Hearthvale.Presentation.Player;
 using Hearthvale.World;
 using NUnit.Framework;
@@ -34,11 +35,11 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
-        public void ApprovedPlayerAndTemporaryCameraHierarchyPasses()
+        public void ApprovedPlayerAndCameraSystemHierarchyPasses()
         {
             var root = CreateApprovedRuntimeHierarchy();
             CreateApprovedPlayer(root.transform);
-            CreateApprovedTemporaryCamera(root.transform);
+            CreateApprovedCameraSystem(root.transform);
 
             Assert.That(RuntimeScenePolicy.TryValidate(root, out var errors), Is.True, string.Join("\n", errors));
         }
@@ -57,16 +58,19 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
-        public void TemporaryFollowOutsideApprovedCameraPathFails()
+        public void CameraSystemComponentsOutsideExactPathsFail()
         {
             var root = CreateApprovedRuntimeHierarchy();
             var misplacedCamera = new GameObject("MisplacedCamera", typeof(Camera));
             misplacedCamera.transform.SetParent(root.transform, false);
-            misplacedCamera.AddComponent<TemporaryPlayerFollowCamera>();
+            misplacedCamera.AddComponent<CameraRigController>();
+            misplacedCamera.AddComponent<CameraOcclusionFade>();
 
             Assert.That(RuntimeScenePolicy.TryValidate(root, out var errors), Is.False);
-            Assert.That(string.Join("\n", errors), Does.Contain("TemporaryPlayerFollowCamera"));
-            Assert.That(string.Join("\n", errors), Does.Contain("Village/Camera/VillageCamera"));
+            var message = string.Join("\n", errors);
+            Assert.That(message, Does.Contain("CameraRigController"));
+            Assert.That(message, Does.Contain("CameraOcclusionFade"));
+            Assert.That(message, Does.Contain("Village/Camera/VillageCamera"));
         }
         [Test]
         public void CustomRuntimeTypeAtWrongPathFails()
@@ -115,13 +119,21 @@ namespace Hearthvale.Tests.EditMode
             return player.AddComponent<PlayerController>();
         }
 
-        private static TemporaryPlayerFollowCamera CreateApprovedTemporaryCamera(Transform root)
+        private static void CreateApprovedCameraSystem(Transform root)
         {
             var cameraRoot = new GameObject("Camera");
             cameraRoot.transform.SetParent(root, false);
+            cameraRoot.AddComponent<CameraInputReader>();
+            cameraRoot.AddComponent<CameraSystemController>();
+
             var cameraObject = new GameObject("VillageCamera", typeof(Camera));
             cameraObject.transform.SetParent(cameraRoot.transform, false);
-            return cameraObject.AddComponent<TemporaryPlayerFollowCamera>();
+            cameraObject.AddComponent<CameraRigController>();
+            cameraObject.AddComponent<CameraOcclusionFade>();
+
+            var modePanel = new GameObject("ModePanel", typeof(RectTransform));
+            modePanel.transform.SetParent(root.Find("DebugCanvas"), false);
+            modePanel.AddComponent<RuntimeModeUI>();
         }
         private static GameObject CreateApprovedRuntimeHierarchy()
         {

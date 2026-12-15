@@ -251,9 +251,19 @@
 - 正式玩家为 `Village/Player` 单一 Prefab 实例，`CharacterController` 是水平位移与碰撞权威；不得用 Transform 直接推进玩家或添加 Rigidbody 竞争位移。
 - WorldRuntimeSession 统一将日历增量除以日历压缩率，提供实体模拟秒，玩家只消费该步长。Player 根保持单位缩放；模型缩放、朝向和脚底偏移只在 `Visual` 子层维护。当前源模型原始高度约 `3.39 m`，Visual 使用 `0.53` 缩放，Prefab 实测高度 `1.797187 m`、Bounds 最小 Y `0.000034 m`。
 - 玩家采用 Generic Avatar；Idle/Walk/Run 使用项目自有循环 clip 和 1D Speed Blend Tree。Animator Apply Root Motion 关闭，动画 Speed 来自 CharacterController 实际水平位移而非输入意图。
-- Gameplay Input Actions 只包含 Move 与 Sprint。控制的启用、禁用、按住键恢复和场景卸载必须通过 Input Reader/Controller 生命周期对称处理，不保留旧方向、sprint 标志或重复回调用。
+- `PlayerInputReader` 独占 Gameplay Map（Move/Sprint），`CameraInputReader` 独占 ObserverCamera 与 ModeControl Map；两者使用各自运行时实例化的 Input Action Asset。控制启用、禁用、按住键恢复、失焦、文本焦点和场景卸载必须通过 Reader/Controller 生命周期对称处理，不保留旧方向、sprint、旋转、缩放或重复回调用。
 - 玩家帧级 movement、gravity、turning、collision advancement 与 Animator playback 从 WorldClock 的暂停状态和 `1x/2x/4x/10x` 倍率派生。暂停冻结玩家，倍率同步缩放玩家和动画；全局 `Time.timeScale` 不被改写。Motor 对放大 delta 使用有上限子步以避免穿透。
-- `TemporaryPlayerFollowCamera` 是 `phase1-player-controller` 已通过人工验收的临时测试组件，只固定在 `Village/Camera/VillageCamera`，并保持原 rotation/FOV。它可执行摄像机到玩家头部/躯干的遮挡射线，把建筑、树木、道具、桥和大障碍的碰撞代理映射到可视 Renderer，通过碰撞代理或针对 `Tree*` 树冠的 Renderer Bounds 补充检测，并使用运行时 URP Lit 材质实例平滑淡出/恢复；不修改第三方源材质、不由输入驱动、不承担正式 Camera System 的旋转/缩放/模式职责。下一正式 Camera System Change 必须替换或移除，不将其作为长期接口。
+- 正式相机由 `phase1-camera-system` 接管 `Village/Camera/VillageCamera`，仅使用 Unity 原生 Camera 与项目自有轻量逻辑，不引入 Cinemachine。`CameraSystemController` 统一协调 Resident/Observer 模式、Player `SetControlEnabled` 与输入权限；`CameraRigController` 在 LateUpdate 使用 `Time.unscaledDeltaTime` 驱动跟随、观察和过渡。
+### 10.3 Camera System 长期边界
+
+- 正式 Village 只保留一个实际渲染 Camera、一个 AudioListener、一个 EventSystem、一个 WorldBootstrap 和一个 Player。`TemporaryPlayerFollowCamera` 已退役，不得恢复为第二 Camera 驱动者。
+- Resident 使用固定 yaw/pitch、平滑跟随和目标高度；玩家移动继续使用 Camera 水平基。球体投射优先选择最近批准障碍，安全距离优先于配置的最小跟随距离，缓冲饱和或初始重叠时回到最后安全位姿。
+- Observer 使用独立 Pivot，支持 WASD 平面移动、Shift 加速、右键鼠标旋转、滚轮缩放及正式地图边界/俯仰/距离限制。总览距离必须覆盖整个当前 Village。
+- 模式切换由单一 `RequestToggle()` 入口接收 V/UI 按钮请求，过渡中不排队重复请求。过渡逐帧做路径碰撞检查，受阻挡时在 hard limit 内安全中止，不允许无限卡住或为满足时长强制穿模。
+- 相机模式切换不得主动暂停、恢复、重置或修改 WorldClock。切换保留下暂停与倍率状态；运行中的权威日历继续推进，暂停时保持不变。Camera 操作和过渡只消费客户端 unscaled frame time，不修改全局 `Time.timeScale`。
+- 建筑、树木、道具、桥和大障碍的碰撞代理可映射到可视 Renderer 做运行时透明；所有 shared materials、RenderQueue、ShadowCastingMode、alpha/keywords 必须在遮挡解除、模式退出、组件禁用和场景卸载时恢复。第三方源材质不得修改。
+- RuntimeScenePolicy 只允许 CameraSystemController、CameraInputReader 位于 `Village/Camera`，CameraRigController、CameraOcclusionFade 位于 `Village/Camera/VillageCamera`，RuntimeModeUI 位于 `Village/DebugCanvas/ModePanel`；额外 Camera 驱动、临时跟随或任意 MonoBehaviour 不得整体豁免。
+
 - RuntimeScenePolicy 只按精确路径允许 World Runtime、Debug UI、Player 角色职责和临时相机适配；Player 子树、任意 Animator、额外玩家或相机输入/缩放/模式逻辑均不得整体豁免。
 ## 11. 依赖与程序集策略
 

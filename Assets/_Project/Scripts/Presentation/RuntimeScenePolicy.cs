@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Hearthvale.Presentation.CameraSystem;
 using Hearthvale.Presentation.Player;
 using Hearthvale.World;
 using UnityEngine;
@@ -23,7 +24,11 @@ namespace Hearthvale.Presentation
                 { typeof(PlayerInputReader), "Village/Player" },
                 { typeof(PlayerMotor), "Village/Player" },
                 { typeof(PlayerAnimationDriver), "Village/Player" },
-                { typeof(TemporaryPlayerFollowCamera), "Village/Camera/VillageCamera" }
+                { typeof(CameraSystemController), "Village/Camera" },
+                { typeof(CameraInputReader), "Village/Camera" },
+                { typeof(CameraRigController), "Village/Camera/VillageCamera" },
+                { typeof(CameraOcclusionFade), "Village/Camera/VillageCamera" },
+                { typeof(RuntimeModeUI), "Village/DebugCanvas/ModePanel" }
             };
 
         private static readonly HashSet<Type> StandardUiTypes =

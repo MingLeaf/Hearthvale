@@ -5,92 +5,48 @@
       "name": "Gameplay",
       "id": "a81058bf-16d6-460b-abbf-ee37e72dc0fc",
       "actions": [
-        {
-          "name": "Move",
-          "type": "Value",
-          "id": "395826c4-3059-4c99-864a-443ff6b94441",
-          "expectedControlType": "Vector2",
-          "processors": "",
-          "interactions": "",
-          "initialStateCheck": true
-        },
-        {
-          "name": "Sprint",
-          "type": "Button",
-          "id": "4cf00ba5-2203-489e-b16e-e31bbe9ed8f1",
-          "expectedControlType": "Button",
-          "processors": "",
-          "interactions": "",
-          "initialStateCheck": false
-        }
+        { "name": "Move", "type": "Value", "id": "395826c4-3059-4c99-864a-443ff6b94441", "expectedControlType": "Vector2", "processors": "", "interactions": "", "initialStateCheck": true },
+        { "name": "Sprint", "type": "Button", "id": "4cf00ba5-2203-489e-b16e-e31bbe9ed8f1", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false }
       ],
       "bindings": [
-        {
-          "name": "WASD",
-          "id": "5c177e6c-746b-4345-aafe-ba9fe703471c",
-          "path": "2DVector",
-          "interactions": "",
-          "processors": "",
-          "groups": "",
-          "action": "Move",
-          "isComposite": true,
-          "isPartOfComposite": false
-        },
-        {
-          "name": "up",
-          "id": "574e1907-3ef8-4c11-a92f-929d9f031850",
-          "path": "<Keyboard>/w",
-          "interactions": "",
-          "processors": "",
-          "groups": "",
-          "action": "Move",
-          "isComposite": false,
-          "isPartOfComposite": true
-        },
-        {
-          "name": "down",
-          "id": "7aeabdbc-b9e3-426d-afe6-e6ff17aae2e0",
-          "path": "<Keyboard>/s",
-          "interactions": "",
-          "processors": "",
-          "groups": "",
-          "action": "Move",
-          "isComposite": false,
-          "isPartOfComposite": true
-        },
-        {
-          "name": "left",
-          "id": "414cfcb5-5612-410a-bad5-184ec5f6b03b",
-          "path": "<Keyboard>/a",
-          "interactions": "",
-          "processors": "",
-          "groups": "",
-          "action": "Move",
-          "isComposite": false,
-          "isPartOfComposite": true
-        },
-        {
-          "name": "right",
-          "id": "ecd91d44-71ab-4230-ba17-219ae77d030a",
-          "path": "<Keyboard>/d",
-          "interactions": "",
-          "processors": "",
-          "groups": "",
-          "action": "Move",
-          "isComposite": false,
-          "isPartOfComposite": true
-        },
-        {
-          "name": "",
-          "id": "9d880892-f63b-455c-8082-7b6ee7ee7bd4",
-          "path": "<Keyboard>/leftShift",
-          "interactions": "",
-          "processors": "",
-          "groups": "",
-          "action": "Sprint",
-          "isComposite": false,
-          "isPartOfComposite": false
-        }
+        { "name": "WASD", "id": "5c177e6c-746b-4345-aafe-ba9fe703471c", "path": "2DVector", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": true, "isPartOfComposite": false },
+        { "name": "up", "id": "574e1907-3ef8-4c11-a92f-929d9f031850", "path": "<Keyboard>/w", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": true },
+        { "name": "down", "id": "7aeabdbc-b9e3-426d-afe6-e6ff17aae2e0", "path": "<Keyboard>/s", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": true },
+        { "name": "left", "id": "414cfcb5-5612-410a-bad5-184ec5f6b03b", "path": "<Keyboard>/a", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": true },
+        { "name": "right", "id": "ecd91d44-71ab-4230-ba17-219ae77d030a", "path": "<Keyboard>/d", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": true },
+        { "name": "", "id": "9d880892-f63b-455c-8082-7b6ee7ee7bd4", "path": "<Keyboard>/leftShift", "interactions": "", "processors": "", "groups": "", "action": "Sprint", "isComposite": false, "isPartOfComposite": false }
+      ]
+    },
+    {
+      "name": "ObserverCamera",
+      "id": "2e9518bb-aeec-49d1-b8ed-898bdafe8e1b",
+      "actions": [
+        { "name": "Move", "type": "Value", "id": "d362a1e1-1a77-49aa-b84c-c12fbec12711", "expectedControlType": "Vector2", "processors": "", "interactions": "", "initialStateCheck": true },
+        { "name": "Boost", "type": "Button", "id": "8ba285be-2a09-43ba-8aad-b495281d06f1", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+        { "name": "Rotate", "type": "Value", "id": "07aee4f0-bd57-4b42-a944-e1904bd5a5d8", "expectedControlType": "Vector2", "processors": "", "interactions": "", "initialStateCheck": false },
+        { "name": "RotateModifier", "type": "Button", "id": "d687861b-d31a-4038-a741-26fe8d63b845", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false },
+        { "name": "Zoom", "type": "Value", "id": "702de0b5-2489-4fde-8620-3b1cd86271c6", "expectedControlType": "Axis", "processors": "", "interactions": "", "initialStateCheck": false }
+      ],
+      "bindings": [
+        { "name": "WASD", "id": "d7e3b61a-2eaf-43f8-889e-349a8b6fbbe2", "path": "2DVector", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": true, "isPartOfComposite": false },
+        { "name": "up", "id": "3d04f002-0ee4-4465-bccd-9b30480a0ff3", "path": "<Keyboard>/w", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": true },
+        { "name": "down", "id": "fe387ffb-daf5-4512-b56f-36f19cce5887", "path": "<Keyboard>/s", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": true },
+        { "name": "left", "id": "83242817-ee84-4c4f-a048-d03c80682e34", "path": "<Keyboard>/a", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": true },
+        { "name": "right", "id": "68b0ef14-685a-4095-bb2c-629af2514c83", "path": "<Keyboard>/d", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": true },
+        { "name": "", "id": "09aca486-5acc-40fd-8219-f7bf4c04b198", "path": "<Keyboard>/leftShift", "interactions": "", "processors": "", "groups": "", "action": "Boost", "isComposite": false, "isPartOfComposite": false },
+        { "name": "", "id": "d4df3335-63ee-4280-ac4c-9b455edeae50", "path": "<Mouse>/delta", "interactions": "", "processors": "", "groups": "", "action": "Rotate", "isComposite": false, "isPartOfComposite": false },
+        { "name": "", "id": "51f81c11-421e-4654-8700-9ad7d2f5c946", "path": "<Mouse>/rightButton", "interactions": "", "processors": "", "groups": "", "action": "RotateModifier", "isComposite": false, "isPartOfComposite": false },
+        { "name": "", "id": "85a4f5d9-3bfe-477e-bf26-e0dce2815841", "path": "<Mouse>/scroll/y", "interactions": "", "processors": "", "groups": "", "action": "Zoom", "isComposite": false, "isPartOfComposite": false }
+      ]
+    },
+    {
+      "name": "ModeControl",
+      "id": "812f216c-3f58-43a6-9e7f-c2fe70b04d50",
+      "actions": [
+        { "name": "ToggleObserver", "type": "Button", "id": "5847c616-8999-4cd8-85e3-f9df9875e032", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false }
+      ],
+      "bindings": [
+        { "name": "", "id": "054fa878-baf5-48e7-8430-97eb300a9339", "path": "<Keyboard>/v", "interactions": "", "processors": "", "groups": "", "action": "ToggleObserver", "isComposite": false, "isPartOfComposite": false }
       ]
     }
   ],

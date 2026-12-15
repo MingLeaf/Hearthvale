@@ -104,3 +104,7 @@ Village SHALL permit only the approved World Runtime, player-controller and form
 
 - **WHEN** 移除 World Runtime、Player、正式摄像机组、配置引用和调试/模式 UI
 - **THEN** 作者美术实例、正式功能标记、Collider 代理、空间锚点、安全边界和批准灯光仍可独立保留，主摄像机可恢复为 Apply 记录的静态基础取景且不丢失场景 GUID
+
+## REMOVED Requirements
+
+### Requirement: Temporary camera fades mapped occluders

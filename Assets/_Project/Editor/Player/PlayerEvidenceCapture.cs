@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using Hearthvale.Presentation.CameraSystem;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -67,17 +68,24 @@ namespace Hearthvale.Editor.Player
             renderer.updateWhenOffscreen = true;
             renderer.forceMatrixRecalculationPerRender = true;
             AnimationMode.StartAnimationMode();
-            var followPosition = player.position - sourceCamera.transform.forward * PlayerVillageInstaller.TemporaryCameraDistance;
+            var cameraConfig = AssetDatabase.LoadAssetAtPath<CameraSystemConfig>("Assets/_Project/Configs/CameraSystemConfig.asset");
+            if (cameraConfig == null)
+            {
+                throw new InvalidOperationException("CameraSystemConfig is missing.");
+            }
+
+            var followPosition = player.position + cameraConfig.ResidentWorldOffset;
+            var followRotation = cameraConfig.ResidentRotation;
             AnimationMode.SampleAnimationClip(animator.gameObject, idleClip, 0.5f);
-            Capture(renderer, animator, sourceCamera, followPosition, sourceCamera.transform.rotation,
+            Capture(renderer, animator, sourceCamera, followPosition, followRotation,
                 "player-idle-follow.png", "Idle", 0f, "automated sampled render of formal Player Idle clip; gameplay movement still requires manual Play Mode acceptance", rows);
 
             AnimationMode.SampleAnimationClip(animator.gameObject, walkClip, 0.45f);
-            Capture(renderer, animator, sourceCamera, followPosition, sourceCamera.transform.rotation,
+            Capture(renderer, animator, sourceCamera, followPosition, followRotation,
                 "player-walk-state.png", "Walk", 2.1f, "automated sampled render of formal Player Walk clip; not runtime input evidence", rows);
 
             AnimationMode.SampleAnimationClip(animator.gameObject, runClip, 0.30f);
-            Capture(renderer, animator, sourceCamera, followPosition, sourceCamera.transform.rotation,
+            Capture(renderer, animator, sourceCamera, followPosition, followRotation,
                 "player-run-state.png", "Run", 4.8f, "automated sampled render of formal Player Run clip; not runtime input evidence", rows);
 
             AnimationMode.SampleAnimationClip(animator.gameObject, idleClip, 0.5f);

@@ -1,0 +1,307 @@
+using System;
+using Hearthvale.Presentation.Player;
+using UnityEngine;
+
+namespace Hearthvale.Presentation.CameraSystem
+{
+    [DisallowMultipleComponent]
+    [DefaultExecutionOrder(-20)]
+    public sealed class CameraSystemController : MonoBehaviour
+    {
+        [SerializeField] private CameraRigController cameraRig;
+        [SerializeField] private CameraInputReader cameraInputReader;
+        [SerializeField] private PlayerController playerController;
+        [SerializeField] private RuntimeModeUI runtimeModeUI;
+
+        private readonly CameraModeStateMachine _stateMachine = new CameraModeStateMachine();
+        private ObserverCameraPose? _lastObserverPose;
+        private bool _initialized;
+        private bool _failed;
+
+        public event Action<CameraMode, CameraTransitionPhase> StateChanged;
+
+        public bool IsInitialized => _initialized && !_failed;
+        public bool InitializationFailed => _failed;
+        public CameraMode CurrentMode => _stateMachine.CurrentMode;
+        public CameraTransitionPhase Phase => _stateMachine.Phase;
+        public bool IsTransitioning => _stateMachine.IsTransitioning;
+        public string InitializationError { get; private set; }
+        public CameraRigController Rig => cameraRig;
+        public CameraInputReader InputReader => cameraInputReader;
+        public PlayerController Player => playerController;
+
+        private void OnEnable()
+        {
+            if (_initialized && !_failed)
+            {
+                cameraInputReader.SetModeControlEnabled(true);
+                ApplyCurrentModeAuthority();
+                NotifyStateChanged();
+                return;
+            }
+
+            TryInitialize();
+        }
+
+        private void Update()
+        {
+            if (!IsInitialized)
+            {
+                return;
+            }
+
+            if (cameraInputReader.TryConsumeToggleRequest())
+            {
+                RequestToggle();
+            }
+
+            var observerInput = _stateMachine.Phase == CameraTransitionPhase.StableObserver
+                ? cameraInputReader.ReadObserverInput()
+                : default;
+            cameraRig.SetObserverInput(observerInput);
+        }
+
+        public bool TryInitialize()
+        {
+            if (_initialized && !_failed)
+            {
+                return true;
+            }
+
+            _failed = false;
+            InitializationError = null;
+            if (cameraRig == null || cameraInputReader == null || playerController == null)
+            {
+                return FailInitialization(
+                    "references",
+                    "CameraRigController, CameraInputReader and PlayerController are required.");
+            }
+
+            if (!cameraRig.TryInitialize(cameraRig.Config, playerController.transform, out var rigError))
+            {
+                return FailInitialization("cameraRig", rigError);
+            }
+
+            if (!cameraInputReader.TryInitialize(out var inputError))
+            {
+                return FailInitialization("cameraInputReader", inputError);
+            }
+
+            cameraRig.TransitionFinished -= HandleTransitionFinished;
+            cameraRig.TransitionFinished += HandleTransitionFinished;
+            cameraInputReader.ApplicationFocusChanged -= HandleApplicationFocusChanged;
+            cameraInputReader.ApplicationFocusChanged += HandleApplicationFocusChanged;
+            _stateMachine.Reset(CameraMode.Resident);
+            _lastObserverPose = null;
+            _initialized = true;
+            _failed = false;
+            cameraInputReader.SetObserverInputEnabled(false);
+            cameraInputReader.SetModeControlEnabled(true);
+            playerController.SetControlEnabled(true);
+            runtimeModeUI?.Initialize(this);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            Debug.Log(
+                "[CameraSystemController] Initialized mode=" + CurrentMode +
+                " camera=" + cameraRig.TargetCamera.transform.position.ToString("F2") +
+                " player=" + playerController.transform.position.ToString("F2") + ".",
+                this);
+#endif
+            NotifyStateChanged();
+            return true;
+        }
+
+        public bool RequestToggle()
+        {
+            if (!IsInitialized)
+            {
+                return false;
+            }
+
+            if (!_stateMachine.TryBeginToggle(out var sourceMode, out var targetMode))
+            {
+                return false;
+            }
+
+            cameraInputReader.SetObserverInputEnabled(false);
+            playerController.SetControlEnabled(false);
+            if (sourceMode == CameraMode.Resident && targetMode == CameraMode.Observer)
+            {
+                var targetPose = _lastObserverPose ?? cameraRig.Config.CreateOverviewPose();
+                cameraRig.BeginEnteringObserver(targetPose);
+            }
+            else if (sourceMode == CameraMode.Observer && targetMode == CameraMode.Resident)
+            {
+                _lastObserverPose = cameraRig.CurrentObserverPose;
+                cameraRig.BeginReturningResident();
+            }
+            else
+            {
+                _stateMachine.AbortTransition();
+                return false;
+            }
+
+            NotifyStateChanged();
+            return true;
+        }
+
+        private void HandleTransitionFinished(CameraTransitionResult result)
+        {
+            if (!IsInitialized)
+            {
+                return;
+            }
+
+            if (result == CameraTransitionResult.Completed)
+            {
+                _stateMachine.CompleteTransition();
+                if (_stateMachine.Phase == CameraTransitionPhase.StableObserver)
+                {
+                    _lastObserverPose = cameraRig.CurrentObserverPose;
+                    cameraInputReader.SetObserverInputEnabled(true);
+                    playerController.SetControlEnabled(false);
+                }
+                else
+                {
+                    cameraInputReader.SetObserverInputEnabled(false);
+                    playerController.SetControlEnabled(true);
+                }
+            }
+            else
+            {
+                var sourceMode = _stateMachine.CurrentMode;
+                _stateMachine.AbortTransition();
+                if (sourceMode == CameraMode.Resident)
+                {
+                    cameraRig.AbortToResident();
+                    cameraInputReader.SetObserverInputEnabled(false);
+                    playerController.SetControlEnabled(true);
+                }
+                else
+                {
+                    var observerPose = _lastObserverPose ?? cameraRig.Config.CreateOverviewPose();
+                    cameraRig.AbortToObserver(observerPose);
+                    cameraInputReader.SetObserverInputEnabled(true);
+                    playerController.SetControlEnabled(false);
+                }
+            }
+
+            NotifyStateChanged();
+        }
+
+        private void ApplyCurrentModeAuthority()
+        {
+            if (_stateMachine.Phase == CameraTransitionPhase.StableObserver)
+            {
+                cameraInputReader.SetObserverInputEnabled(true);
+                playerController.SetControlEnabled(false);
+                return;
+            }
+
+            if (_stateMachine.Phase == CameraTransitionPhase.StableResident)
+            {
+                cameraInputReader.SetObserverInputEnabled(false);
+                playerController.SetControlEnabled(true);
+            }
+        }
+
+        private void HandleApplicationFocusChanged(bool hasFocus)
+        {
+            if (!hasFocus && cameraRig != null)
+            {
+                cameraRig.SetObserverInput(default);
+            }
+        }
+
+        private void NotifyStateChanged()
+        {
+            StateChanged?.Invoke(_stateMachine.CurrentMode, _stateMachine.Phase);
+        }
+
+        private bool FailInitialization(string fieldName, string message)
+        {
+            InitializationError = fieldName + ": " + message;
+            _failed = true;
+            _initialized = false;
+            cameraInputReader?.SetObserverInputEnabled(false);
+            cameraInputReader?.SetModeControlEnabled(false);
+            playerController?.SetControlEnabled(false);
+            cameraRig?.ReleaseFadeMaterials();
+            runtimeModeUI?.ShowUnavailable(InitializationError);
+            Debug.LogError(
+                $"[CameraSystemController] Initialization failed at '{GetPath(transform)}', field '{fieldName}': {message}",
+                this);
+            return false;
+        }
+
+        private void OnDisable()
+        {
+            if (_stateMachine.IsTransitioning)
+            {
+                var sourceMode = _stateMachine.CurrentMode;
+                _stateMachine.AbortTransition();
+                if (cameraRig != null)
+                {
+                    if (sourceMode == CameraMode.Resident)
+                    {
+                        cameraRig.AbortToResident();
+                    }
+                    else
+                    {
+                        cameraRig.AbortToObserver(_lastObserverPose ?? cameraRig.Config.CreateOverviewPose());
+                    }
+                }
+
+                NotifyStateChanged();
+            }
+
+            if (cameraInputReader != null)
+            {
+                cameraInputReader.SetObserverInputEnabled(false);
+                cameraInputReader.SetModeControlEnabled(false);
+            }
+
+            if (playerController != null)
+            {
+                playerController.SetControlEnabled(false);
+            }
+
+            if (cameraRig != null)
+            {
+                cameraRig.SetObserverInput(default);
+                cameraRig.ReleaseFadeMaterials();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (cameraRig != null)
+            {
+                cameraRig.TransitionFinished -= HandleTransitionFinished;
+            }
+
+            if (cameraInputReader != null)
+            {
+                cameraInputReader.ApplicationFocusChanged -= HandleApplicationFocusChanged;
+            }
+
+            runtimeModeUI?.Shutdown();
+        }
+
+        private static string GetPath(Transform transform)
+        {
+            if (transform == null)
+            {
+                return "<missing>";
+            }
+
+            var path = transform.name;
+            while (transform.parent != null)
+            {
+                transform = transform.parent;
+                path = transform.name + "/" + path;
+            }
+
+            return path;
+        }
+    }
+}
