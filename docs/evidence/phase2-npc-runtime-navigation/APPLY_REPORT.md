@@ -200,3 +200,11 @@
 1. 用户人工 Play Mode 验收：**已通过（2026-12-20 用户确认）**；不再等待。
 2. 本轮已完成验收标记与本地提交；正式 Specs 同步、Archive 本 Change、ROADMAP 后续阶段状态更新与 `push` 仍需另行批准后执行。
 3. 后续若发现新问题：按新问题清单做定向修复并重跑对应测试。
+
+## 7. Apply 收尾：剩余 6 项补齐（2026-12-20，最终状态）
+
+- 状态：`1.5 / 4.5 / 5.6 / 5.8 / 7.5 / 8.4` 已全部实现并实际验证，任务 **59/59**；本节为任务完成度与最终回归的最新事实，前文第 6 节中“仍未勾选/未单独执行”的表述保留为历史记录。
+- 实现范围：新增 `scripts/ai/check-navigation-dependencies.ps1`；修复 `VillageNpcInstaller` 重复重建 AnimatorController 的非幂等；增强 `VillageNavMeshBaker` 字段级构建前校验与顺序无关的规范几何哈希；增强 `VillageNavigationValidator` 的禁用区/桥路由测试入口与 Agent 配置诊断；增强 `VillageNavMeshLoader` 恢复提示/可测绑定；`NpcSimulationCoordinator` 同步真实消费 delta；`VillageArtVillageValidator` 增加 NPC/导航/锚点/建筑碰撞/面板装配检查；补齐 EditMode/PlayMode 用例。
+- 关键实测：安装器连续两次后 30 个资产哈希、2188 Transform/6808 Component、GUID/19 锚点层级与 git diff 0 差异；真实移走本地 NavMesh 后构建前检查明确失败，重建后通过且连续两次 manifest 一致；10x 真实阻塞 0.41 s 的长帧消费 4.1192 模拟秒并推进 7.282 m；>5 s 仍首子步前失败。
+- 最终验证：批处理 EditMode `210 total / 184 passed / 0 failed / 26 ignored`；批处理 PlayMode `61 total / 60 passed / 0 failed / 1 Explicit skipped`；正式 Navigation Validator `errors=0; anchors=19; bridges=2`；正式 VillageArt Validator `errors=0`；Windows Development Build 成功（147010365 bytes，00:00:09.6019652 s）。
+- 证据：`REMAINING_TASKS_VERIFICATION.md`、`SIMULATION_TIME.md`、`LOCAL_NAVIGATION_REBUILD.md`、`TEST_RESULTS.md` 与 `.ai-tools/test-results/`。未 Archive、未同步正式 Specs/历史归档、未 push。

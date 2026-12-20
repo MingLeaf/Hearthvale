@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Hearthvale.Agents;
@@ -420,6 +421,8 @@ namespace Hearthvale.Tests.PlayMode
             var pausedRotation = context.Runtime.transform.rotation;
             var pausedAnimatorSpeed = context.Animator.speed;
             var pausedSpeedParameter = context.Animator.GetFloat(Animator.StringToHash("Speed"));
+            var pausedNormalizedTime = context.Animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
+            var pausedGameSeconds = context.Session.CurrentSnapshot.TotalGameSeconds;
             for (var frame = 0; frame < 5; frame++)
             {
                 yield return null;
@@ -432,6 +435,14 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(context.Animator.speed, Is.EqualTo(0f));
             Assert.That(pausedAnimatorSpeed, Is.EqualTo(0f));
             Assert.That(context.Animator.GetFloat(Animator.StringToHash("Speed")), Is.EqualTo(pausedSpeedParameter).Within(0.0001f));
+            Assert.That(context.AnimationDriver.PlaybackScale, Is.EqualTo(0f));
+            Assert.That(context.Session.CurrentSnapshot.TotalGameSeconds, Is.EqualTo(pausedGameSeconds).Within(0.000001d));
+            Assert.That(Math.Abs(context.Animator.GetCurrentAnimatorStateInfo(0).normalizedTime - pausedNormalizedTime),
+                Is.LessThan(0.0001f), "Animator state time must stay frozen while paused.");
+            Debug.Log($"[NpcTimingTest] PauseFrozen gameDelta={context.Session.CurrentSnapshot.TotalGameSeconds - pausedGameSeconds:F6}s " +
+                      $"positionDelta={Vector3.Distance(context.Runtime.CurrentPosition, pausedPosition):F6}m " +
+                      $"normalizedDelta={Math.Abs(context.Animator.GetCurrentAnimatorStateInfo(0).normalizedTime - pausedNormalizedTime):F6} " +
+                      $"playback={context.AnimationDriver.PlaybackScale:F3} animatorSpeed={context.Animator.speed:F3}.");
 
             context.Session.SetPaused(false);
             var restartPosition = pausedPosition;
@@ -444,94 +455,144 @@ namespace Hearthvale.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ScaleChangesEntitySimulationAndSameSimTimeHasComparableMovementRate()
+        public IEnumerator ScaleChangesEntitySimulationAndSameRealTimeAdvancesProportionallyAcrossOneTwoFourTen()
+        {
+            var target = AnchorId.Create("anchor.market.bonfire");
+            var scales = new[] { WorldTimeScale.One, WorldTimeScale.Two, WorldTimeScale.Four, WorldTimeScale.Ten };
+            var stableSpeeds = new List<float>();
+            foreach (var scale in scales)
+            {
+                yield return ReloadVillageForMeasurement();
+                var context = InspectVillage();
+                Assert.That(context.Coordinator.IsBound, Is.True, context.Coordinator.InitializationError);
+                context.Session.SetTimeScale(scale);
+                yield return null;
+                Assert.That(context.Session.CurrentSnapshot.TimeScale, Is.EqualTo(scale));
+                Assert.That(context.Runtime.TryMoveTo(target), Is.True, context.Runtime.Failure.ToString());
+                yield return WaitUntil(() => context.Runtime.State == NpcNavigationState.Moving, 5f);
+                Assert.That(context.Runtime.State, Is.EqualTo(NpcNavigationState.Moving));
+
+                var samples = new StableSpeedSamples();
+                var realStart = Time.realtimeSinceStartupAsDouble;
+                var gameStart = context.Session.CurrentSnapshot.TotalGameSeconds;
+                var lastFrame = context.Session.SimulationFrameIndex;
+                while (Time.realtimeSinceStartupAsDouble - realStart < 0.5d && context.Runtime.State == NpcNavigationState.Moving)
+                {
+                    var beforePosition = context.Runtime.CurrentPosition;
+                    var beforeYaw = context.Runtime.transform.eulerAngles.y;
+                    var beforeCorner = context.Runtime.CornerIndex;
+                    yield return null;
+                    if (context.Runtime.State != NpcNavigationState.Moving)
+                    {
+                        break;
+                    }
+
+                    var frameIndex = context.Session.SimulationFrameIndex;
+                    var simulationDelta = frameIndex != lastFrame ? context.Session.LastSimulationDeltaSeconds : 0d;
+                    lastFrame = frameIndex;
+                    samples.Observe(
+                        HorizontalDistance(beforePosition, context.Runtime.CurrentPosition),
+                        simulationDelta,
+                        Mathf.Abs(Mathf.DeltaAngle(beforeYaw, context.Runtime.transform.eulerAngles.y)),
+                        beforeCorner != context.Runtime.CornerIndex);
+                }
+
+                var realSeconds = Time.realtimeSinceStartupAsDouble - realStart;
+                var simulationSeconds = (context.Session.CurrentSnapshot.TotalGameSeconds - gameStart) /
+                                        context.Session.Config.GameSecondsPerRealSecond;
+                var multiplier = (int)scale;
+                Assert.That(context.Runtime.State, Is.EqualTo(NpcNavigationState.Moving),
+                    $"Route ended before the {scale} measurement window; choose a longer route.");
+                Assert.That(simulationSeconds / realSeconds, Is.InRange(0.6d * multiplier, 1.5d * multiplier),
+                    $"Expected about {multiplier}x simulation advance.");
+                Assert.That(samples.Samples, Is.GreaterThanOrEqualTo(5), $"Need stable {scale} movement samples.");
+                Assert.That(samples.Speed, Is.EqualTo(2.1f).Within(0.35f),
+                    $"Stable {scale} walk speed was {samples.Speed:F3} m/s over {samples.Samples} samples.");
+                stableSpeeds.Add(samples.Speed);
+                Debug.Log($"[NpcTimingTest] Scale={multiplier}x real={realSeconds:F4}s simulation={simulationSeconds:F4}s " +
+                          $"rate={simulationSeconds / realSeconds:F3}x distance={samples.Distance:F3}m speed={samples.Speed:F3}m/s " +
+                          $"samples={samples.Samples} animatorSpeedParam={context.Animator.GetFloat(Animator.StringToHash("Speed")):F3} " +
+                          $"playback={context.AnimationDriver.PlaybackScale:F3}.");
+            }
+
+            Assert.That(stableSpeeds.Max() - stableSpeeds.Min(), Is.LessThan(0.35f),
+                "Stable walk speed diverged across 1x/2x/4x/10x: " + string.Join(",", stableSpeeds.Select(value => value.ToString("F3"))));
+            Assert.That(Time.timeScale, Is.EqualTo(1f));
+        }
+
+        [UnityTest]
+        public IEnumerator SyntheticSubstepsProduceComparableDisplacementForEqualSimulationTimeAcrossScales()
+        {
+            var target = AnchorId.Create("anchor.market.bonfire");
+            var displacements = new Dictionary<int, float>();
+            foreach (var scale in new[] { WorldTimeScale.One, WorldTimeScale.Two, WorldTimeScale.Four, WorldTimeScale.Ten })
+            {
+                yield return ReloadVillageForMeasurement();
+                var context = InspectVillage();
+                context.Session.SetTimeScale(scale);
+                Assert.That(context.Runtime.TryMoveTo(target), Is.True, context.Runtime.Failure.ToString());
+                var start = context.Runtime.CurrentPosition;
+                var firstFrame = context.Coordinator.LastConsumedSimulationFrameIndex + 100000L;
+                for (var index = 0; index < 10; index++)
+                {
+                    Assert.That(context.Coordinator.ApplySimulationFrameForTests(firstFrame + index, 0.05d, 0.05d, false), Is.True);
+                }
+
+                var displacement = HorizontalDistance(start, context.Runtime.CurrentPosition);
+                Assert.That(context.Runtime.State, Is.EqualTo(NpcNavigationState.Moving),
+                    $"Synthetic 0.5 s simulation ended early at {scale}: {context.Runtime.State}/{context.Runtime.Failure}.");
+                Assert.That(displacement, Is.GreaterThan(0.2f));
+                displacements[(int)scale] = displacement;
+                Debug.Log($"[NpcTimingTest] EqualSimulationTime Scale={(int)scale}x injectedSimulation=0.5000s " +
+                          $"substeps=10 displacement={displacement:F4}m playback={context.AnimationDriver.PlaybackScale:F3} " +
+                          $"animatorSpeedParam={context.Animator.GetFloat(Animator.StringToHash("Speed")):F3} state={context.Runtime.State}.");
+            }
+
+            Assert.That(displacements.Values.Max() - displacements.Values.Min(), Is.LessThan(0.02f),
+                "Equal simulated time produced different displacement: " +
+                string.Join(",", displacements.Select(pair => pair.Key + "x=" + pair.Value.ToString("F4"))));
+        }
+
+        [UnityTest]
+        public IEnumerator TenXRealLongFrameConsumesFourToFiveSimulationSecondsInSubsteps()
         {
             var context = InspectVillage();
-            var target = AnchorId.Create("anchor.market.bonfire");
-            var one = new StableSpeedSamples();
-
-            context.Session.SetTimeScale(WorldTimeScale.One);
-            Assert.That(context.Runtime.TryMoveTo(target), Is.True, context.Runtime.Failure.ToString());
+            Assert.That(context.Coordinator.IsBound, Is.True, context.Coordinator.InitializationError);
+            Assert.That(context.Session.SetTimeScale(WorldTimeScale.Ten), Is.True);
+            yield return null;
+            Assert.That(context.Runtime.TryMoveTo(AnchorId.Create("anchor.market.bonfire")), Is.True, context.Runtime.Failure.ToString());
             yield return WaitUntil(() => context.Runtime.State == NpcNavigationState.Moving, 5f);
             Assert.That(context.Runtime.State, Is.EqualTo(NpcNavigationState.Moving));
 
-            var oneRealStart = Time.realtimeSinceStartup;
-            var oneGameStart = context.Session.CurrentSnapshot.TotalGameSeconds;
-            var oneLastFrame = context.Session.SimulationFrameIndex;
-            while (Time.realtimeSinceStartup - oneRealStart < 0.8f && context.Runtime.State == NpcNavigationState.Moving)
+            var before = context.Runtime.CurrentPosition;
+            var frameBefore = context.Session.SimulationFrameIndex;
+            var blockedStart = Time.realtimeSinceStartupAsDouble;
+            while (Time.realtimeSinceStartupAsDouble - blockedStart < 0.41d)
             {
-                var beforePosition = context.Runtime.CurrentPosition;
-                var beforeYaw = context.Runtime.transform.eulerAngles.y;
-                var beforeCorner = context.Runtime.CornerIndex;
-                yield return null;
-                if (context.Runtime.State != NpcNavigationState.Moving)
-                {
-                    break;
-                }
-
-                var frameIndex = context.Session.SimulationFrameIndex;
-                var simulationDelta = frameIndex != oneLastFrame ? context.Session.LastSimulationDeltaSeconds : 0d;
-                oneLastFrame = frameIndex;
-                one.Observe(
-                    HorizontalDistance(beforePosition, context.Runtime.CurrentPosition),
-                    simulationDelta,
-                    Mathf.Abs(Mathf.DeltaAngle(beforeYaw, context.Runtime.transform.eulerAngles.y)),
-                    beforeCorner != context.Runtime.CornerIndex);
             }
 
-            var oneRealSeconds = Time.realtimeSinceStartup - oneRealStart;
-            var oneSimulationSeconds = (context.Session.CurrentSnapshot.TotalGameSeconds - oneGameStart) /
-                                       context.Session.Config.GameSecondsPerRealSecond;
-            Assert.That(oneSimulationSeconds / oneRealSeconds, Is.InRange(0.6d, 1.5d),
-                "1x must advance simulation at approximately real time.");
-            Assert.That(one.Samples, Is.GreaterThanOrEqualTo(5), "Need stable 1x movement samples.");
-            Assert.That(one.Speed, Is.EqualTo(2.1f).Within(0.3f),
-                $"Stable 1x walk speed was {one.Speed:F3} m/s over {one.Samples} samples.");
-
-            context.Runtime.TryCancel();
+            var blockedSeconds = Time.realtimeSinceStartupAsDouble - blockedStart;
             yield return null;
-            context.Session.SetTimeScale(WorldTimeScale.Ten);
-            yield return null;
+            var unscaledDelta = Time.unscaledDeltaTime;
+            var sessionDelta = context.Session.LastSimulationDeltaSeconds;
+            var consumedDelta = context.Coordinator.LastConsumedSimulationDeltaSeconds;
+            var displacement = HorizontalDistance(before, context.Runtime.CurrentPosition);
+            var animatorSpeed = context.Animator.GetFloat(Animator.StringToHash("Speed"));
+            var playback = context.AnimationDriver.PlaybackScale;
+            Debug.Log($"[NpcTimingTest] LongFrame10x realBlocked={blockedSeconds:F4}s engineUnscaledDelta={unscaledDelta:F4}s " +
+                      $"sessionDelta={sessionDelta:F4}s consumed={consumedDelta:F4}s displacement={displacement:F3}m " +
+                      $"speedParam={animatorSpeed:F3} playback={playback:F3} state={context.Runtime.State} failure={context.Runtime.Failure} " +
+                      $"frameAdvanced={context.Session.SimulationFrameIndex > frameBefore}.");
 
-            var ten = new StableSpeedSamples();
-            Assert.That(context.Runtime.TryMoveTo(target), Is.True, context.Runtime.Failure.ToString());
-            yield return WaitUntil(() => context.Runtime.State == NpcNavigationState.Moving, 5f);
+            Assert.That(context.Session.SimulationFrameIndex, Is.GreaterThan(frameBefore));
             Assert.That(context.Runtime.State, Is.EqualTo(NpcNavigationState.Moving));
-
-            var tenRealStart = Time.realtimeSinceStartup;
-            var tenGameStart = context.Session.CurrentSnapshot.TotalGameSeconds;
-            var tenLastFrame = context.Session.SimulationFrameIndex;
-            while (Time.realtimeSinceStartup - tenRealStart < 0.8f && context.Runtime.State == NpcNavigationState.Moving)
-            {
-                var beforePosition = context.Runtime.CurrentPosition;
-                var beforeYaw = context.Runtime.transform.eulerAngles.y;
-                var beforeCorner = context.Runtime.CornerIndex;
-                yield return null;
-                if (context.Runtime.State != NpcNavigationState.Moving)
-                {
-                    break;
-                }
-
-                var frameIndex = context.Session.SimulationFrameIndex;
-                var simulationDelta = frameIndex != tenLastFrame ? context.Session.LastSimulationDeltaSeconds : 0d;
-                tenLastFrame = frameIndex;
-                ten.Observe(
-                    HorizontalDistance(beforePosition, context.Runtime.CurrentPosition),
-                    simulationDelta,
-                    Mathf.Abs(Mathf.DeltaAngle(beforeYaw, context.Runtime.transform.eulerAngles.y)),
-                    beforeCorner != context.Runtime.CornerIndex);
-            }
-
-            var tenRealSeconds = Time.realtimeSinceStartup - tenRealStart;
-            var tenSimulationSeconds = (context.Session.CurrentSnapshot.TotalGameSeconds - tenGameStart) /
-                                       context.Session.Config.GameSecondsPerRealSecond;
-            Assert.That(tenSimulationSeconds / tenRealSeconds, Is.InRange(6d, 14d),
-                "10x must advance simulation at approximately ten times real time.");
-            Assert.That(ten.Samples, Is.GreaterThanOrEqualTo(5), "Need stable 10x movement samples.");
-            Assert.That(ten.Speed, Is.EqualTo(2.1f).Within(0.3f),
-                $"Stable 10x walk speed was {ten.Speed:F3} m/s over {ten.Samples} samples.");
-            Assert.That(Mathf.Abs(one.Speed - ten.Speed), Is.LessThan(0.25f),
-                $"Stable walk speed diverged between 1x ({one.Speed:F3}) and 10x ({ten.Speed:F3}).");
+            Assert.That(context.Runtime.Failure, Is.EqualTo(NpcNavigationFailure.None));
+            Assert.That(sessionDelta, Is.InRange(3.5d, 5.0d), "10x 0.41 s frame must become 4-5 simulation seconds.");
+            Assert.That(consumedDelta, Is.EqualTo(sessionDelta).Within(0.000001d));
+            Assert.That(displacement, Is.GreaterThan(4f), "Long frame must advance through substeps rather than stall or move one frame only.");
+            Assert.That(displacement, Is.LessThanOrEqualTo((float)consumedDelta * context.Runtime.Config.WalkSpeed + 0.05f));
+            Assert.That(playback, Is.InRange(8f, 12f), "Animator playback must reflect consumed simulation time over unscaled frame time.");
+            Assert.That(animatorSpeed, Is.EqualTo(2.1f).Within(0.35f));
             Assert.That(Time.timeScale, Is.EqualTo(1f));
         }
 
@@ -939,6 +1000,16 @@ namespace Hearthvale.Tests.PlayMode
             {
                 yield return null;
             }
+        }
+
+        private static IEnumerator ReloadVillageForMeasurement()
+        {
+            yield return UnloadVillageIfLoaded();
+            var operation = SceneManager.LoadSceneAsync(VillageScenePath, LoadSceneMode.Single);
+            Assert.That(operation, Is.Not.Null);
+            yield return operation;
+            yield return null;
+            yield return null;
         }
 
         private static IEnumerator UnloadVillageIfLoaded()

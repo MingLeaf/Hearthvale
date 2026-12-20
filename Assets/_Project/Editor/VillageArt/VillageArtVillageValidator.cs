@@ -4,13 +4,19 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Hearthvale.Agents;
 using Hearthvale.Presentation;
 using Hearthvale.Presentation.CameraSystem;
+using Hearthvale.Presentation.Navigation;
+using Hearthvale.Presentation.Npc;
 using Hearthvale.Presentation.Player;
+using Hearthvale.Editor.Navigation;
 using Hearthvale.Editor.VillageReplacement;
+using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
@@ -331,6 +337,8 @@ namespace Hearthvale.Editor.VillageArt
                 ValidateReplacementRenderersAndMaterials(root, metrics, errors));
             RunCheck(checks, "Replacement light ownership and fixed camera", errors =>
                 ValidateReplacementLightingAndCamera(root, errors));
+            RunCheck(checks, "NPC runtime, approved anchors and local navigation contract", errors =>
+                ValidateReplacementNpcNavigation(root, errors));
             RunCheck(checks, "Deferred runtime gameplay components", errors =>
                 ValidateReplacementDeferredComponents(root, errors));
             CompleteMetrics(root, metrics);
@@ -550,6 +558,211 @@ namespace Hearthvale.Editor.VillageArt
                 if (!IsApprovedPlayerController(controller.transform) && !IsApprovedNpcController(controller.transform))
                 {
                     errors.Add($"Deferred CharacterController is not allowed: {GetPath(controller.transform)}");
+                }
+            }
+        }
+
+        private static void ValidateReplacementNpcNavigation(Transform root, ICollection<string> errors)
+        {
+            var coordinator = ValidateSingleReplacementComponent<NpcSimulationCoordinator>(
+                root, "Village/Npcs", errors);
+            ValidateSingleReplacementComponent<NpcRuntimeAgent>(
+                root, "Village/Npcs/FarmerMira", errors);
+            var registry = ValidateSingleReplacementComponent<LocationRegistryScene>(
+                root, "Village/Navigation", errors);
+            var surface = ValidateSingleReplacementComponent<NavMeshSurface>(
+                root, "Village/Navigation", errors);
+            var loader = ValidateSingleReplacementComponent<VillageNavMeshLoader>(
+                root, "Village/Navigation", errors);
+            var debugView = ValidateSingleReplacementComponent<NpcNavigationDebugView>(
+                root, "Village/DebugCanvas/NpcNavigationPanel", errors);
+
+            foreach (var link in root.GetComponentsInChildren<NavMeshLink>(true))
+            {
+                errors.Add($"NavMeshLink is not allowed in the formal outdoor navigation scene: {GetPath(link.transform)}");
+            }
+
+            foreach (var modifier in root.GetComponentsInChildren<NavMeshModifier>(true))
+            {
+                errors.Add($"Runtime NavMeshModifier is not allowed: {GetPath(modifier.transform)}");
+            }
+
+            foreach (var modifier in root.GetComponentsInChildren<NavMeshModifierVolume>(true))
+            {
+                errors.Add($"Runtime NavMeshModifierVolume is not allowed: {GetPath(modifier.transform)}");
+            }
+
+            if (surface != null)
+            {
+                if (surface.agentTypeID != NpcSimulationPolicy.AgentTypeId)
+                {
+                    errors.Add($"NavMeshSurface.agentTypeID at {GetPath(surface.transform)} must be " +
+                               $"{NpcSimulationPolicy.AgentTypeId}, actual={surface.agentTypeID}.");
+                }
+
+                if (surface.navMeshData != null)
+                {
+                    var dataPath = AssetDatabase.GetAssetPath(surface.navMeshData);
+                    errors.Add($"NavMeshSurface.navMeshData at {GetPath(surface.transform)} must stay null " +
+                               $"in the formal scene; actual={dataPath}.");
+                }
+            }
+
+            if (loader != null)
+            {
+                var loaderObject = new SerializedObject(loader);
+                var surfaceReference = loaderObject.FindProperty("surface");
+                if (surfaceReference == null || surfaceReference.objectReferenceValue == null)
+                {
+                    errors.Add($"VillageNavMeshLoader.surface reference is missing at {GetPath(loader.transform)}.");
+                }
+                else if (surface != null && surfaceReference.objectReferenceValue != surface)
+                {
+                    errors.Add($"VillageNavMeshLoader.surface must reference the unique NavMeshSurface at " +
+                               $"{GetPath(surface.transform)}.");
+                }
+            }
+
+            ValidateReplacementAnchors(root, errors);
+            ValidateReplacementBuildingColliders(root, errors);
+
+            if (debugView != null)
+            {
+                var panelObject = new SerializedObject(debugView);
+                foreach (var fieldName in new[]
+                         {
+                             "coordinator", "locationRegistry", "statusText", "targetText", "previousAnchorButton",
+                             "nextAnchorButton", "moveButton", "cancelButton", "testRouteButton", "resetTestRouteButton"
+                         })
+                {
+                    var property = panelObject.FindProperty(fieldName);
+                    if (property == null || property.objectReferenceValue == null)
+                    {
+                        errors.Add($"NpcNavigationPanel.{fieldName} reference is missing at {GetPath(debugView.transform)}.");
+                    }
+                }
+
+                var panelCoordinator = panelObject.FindProperty("coordinator")?.objectReferenceValue as NpcSimulationCoordinator;
+                if (panelCoordinator != null && coordinator != null && panelCoordinator != coordinator)
+                {
+                    errors.Add($"NpcNavigationPanel.coordinator must reference the unique coordinator at {GetPath(coordinator.transform)}.");
+                }
+
+                var panelRegistry = panelObject.FindProperty("locationRegistry")?.objectReferenceValue as LocationRegistryScene;
+                if (panelRegistry != null && registry != null && panelRegistry != registry)
+                {
+                    errors.Add($"NpcNavigationPanel.locationRegistry must reference the unique registry at {GetPath(registry.transform)}.");
+                }
+            }
+        }
+
+        private static T ValidateSingleReplacementComponent<T>(Transform root, string expectedPath,
+            ICollection<string> errors) where T : Component
+        {
+            var components = root.GetComponentsInChildren<T>(true);
+            if (components.Length != 1)
+            {
+                errors.Add($"{typeof(T).Name} must be unique; expected=1 at {expectedPath}, actual={components.Length}.");
+                return components.Length == 0 ? null : components[0];
+            }
+
+            var actualPath = GetPath(components[0].transform);
+            if (!string.Equals(actualPath, expectedPath, StringComparison.Ordinal))
+            {
+                errors.Add($"{typeof(T).Name} is at '{actualPath}' but must be at '{expectedPath}'.");
+            }
+
+            return components[0];
+        }
+
+        private static void ValidateReplacementAnchors(Transform root, ICollection<string> errors)
+        {
+            var approvedPaths = new HashSet<string>(StringComparer.Ordinal);
+            var approvedContainers = new HashSet<string>(StringComparer.Ordinal);
+            var originalCount = 0;
+            foreach (var spec in VillageNpcInstaller.AnchorSpecs)
+            {
+                approvedPaths.Add(spec.Path);
+                var separator = spec.Path.LastIndexOf('/');
+                if (separator > 0)
+                {
+                    approvedContainers.Add(spec.Path.Substring(0, separator));
+                }
+
+                if (!string.Equals(spec.Id, "anchor.farm.field_work", StringComparison.Ordinal) &&
+                    !string.Equals(spec.Id, "anchor.woodland.edge_work", StringComparison.Ordinal))
+                {
+                    originalCount++;
+                }
+
+                var anchor = VillageArtVillageBuilder.FindTransform(root, spec.Path);
+                if (anchor == null)
+                {
+                    errors.Add($"Approved spatial anchor is missing: {spec.Path} ({spec.Id}).");
+                    continue;
+                }
+
+                var components = anchor.GetComponents<Component>();
+                if (components.Length != 1 || components[0] is not Transform)
+                {
+                    errors.Add($"Spatial anchor must be Transform-only: {spec.Path}.");
+                }
+            }
+
+            if (originalCount != 17)
+            {
+                errors.Add($"Approved original anchor inventory must contain 17 entries; actual={originalCount}.");
+            }
+
+            var anchors = root.GetComponentsInChildren<Transform>(true)
+                .Where(transform => transform.parent != null &&
+                                    approvedContainers.Contains(GetPath(transform.parent)))
+                .ToArray();
+            if (anchors.Length != 19)
+            {
+                errors.Add($"Spatial anchor inventory must contain 19 anchors (17 original + 2 approved additions); actual={anchors.Length}.");
+            }
+
+            foreach (var anchor in anchors)
+            {
+                var path = GetPath(anchor);
+                if (!approvedPaths.Contains(path))
+                {
+                    errors.Add($"Unexpected spatial anchor is not part of the approved 19-anchor inventory: {path}.");
+                }
+            }
+        }
+
+        private static void ValidateReplacementBuildingColliders(Transform root, ICollection<string> errors)
+        {
+            foreach (var area in new[] { "Market", "Farm", "Smithy", "Tavern", "Residences" })
+            {
+                var path = $"Village/Landmarks/{area}/Collision/Buildings";
+                var buildings = VillageArtVillageBuilder.FindTransform(root, path);
+                if (buildings == null)
+                {
+                    errors.Add($"Required building Collider root is missing: {path}.");
+                    continue;
+                }
+
+                var colliders = buildings.GetComponentsInChildren<Collider>(true);
+                if (colliders.Length == 0)
+                {
+                    errors.Add($"Required building Colliders are missing under: {path}.");
+                    continue;
+                }
+
+                foreach (var collider in colliders)
+                {
+                    if (!collider.enabled)
+                    {
+                        errors.Add($"Building Collider must stay enabled: {GetPath(collider.transform)}.");
+                    }
+
+                    if (collider.isTrigger)
+                    {
+                        errors.Add($"Building Collider must remain a non-trigger blocker: {GetPath(collider.transform)}.");
+                    }
                 }
             }
         }

@@ -168,6 +168,7 @@ namespace Hearthvale.Presentation.Navigation
 
             _boundSession = worldRuntime.Session;
             _lastConsumedSimulationFrameIndex = _boundSession.SimulationFrameIndex;
+            LastConsumedSimulationDeltaSeconds = 0d;
             _isBound = true;
             _initializationError = null;
             _failureReported = false;
@@ -246,6 +247,7 @@ namespace Hearthvale.Presentation.Navigation
 
         private void ConsumeSimulationFrame(double simulationDeltaSeconds, double unscaledFrameSeconds, bool isPaused)
         {
+            LastConsumedSimulationDeltaSeconds = simulationDeltaSeconds;
             if (isPaused)
             {
                 for (var index = 0; index < npcAgents.Length; index++)
@@ -288,6 +290,7 @@ namespace Hearthvale.Presentation.Navigation
 
             _boundSession = null;
             _lastConsumedSimulationFrameIndex = long.MinValue;
+            LastConsumedSimulationDeltaSeconds = 0d;
             _isBound = false;
         }
 

@@ -3,14 +3,22 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using Hearthvale.Agents;
+using Hearthvale.Editor.Navigation;
 using Hearthvale.Editor.VillageArt;
 using Hearthvale.Presentation;
+using Hearthvale.Presentation.Navigation;
+using Hearthvale.Presentation.Npc;
 using Hearthvale.World;
 using NUnit.Framework;
+using TMPro;
+using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace Hearthvale.Tests.EditMode
 {
@@ -357,6 +365,129 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
+        public void ReplacementValidatorRejectsDuplicateNpcCoordinatorRegistrySurfaceAndLoader()
+        {
+            AssertReplacementMutationRejected((root, _) =>
+            {
+                var duplicateNavigation = new GameObject("DuplicateNavigation");
+                duplicateNavigation.transform.SetParent(root, false);
+                duplicateNavigation.AddComponent<LocationRegistryScene>();
+                duplicateNavigation.AddComponent<VillageNavMeshLoader>();
+                duplicateNavigation.AddComponent<NavMeshSurface>();
+
+                var duplicateCoordinator = new GameObject("DuplicateCoordinator");
+                duplicateCoordinator.transform.SetParent(VillageArtVillageBuilder.FindTransform(root, "Village/Npcs"), false);
+                duplicateCoordinator.AddComponent<NpcSimulationCoordinator>();
+
+                var npcPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Npcs/Npc_Farmer_Mira.prefab");
+                Assert.That(npcPrefab, Is.Not.Null);
+                var duplicateNpc = UnityEngine.Object.Instantiate(npcPrefab, root);
+                duplicateNpc.name = "DuplicateFarmerMira";
+            },
+                "NpcSimulationCoordinator must be unique",
+                "NpcRuntimeAgent must be unique",
+                "LocationRegistryScene must be unique",
+                "NavMeshSurface must be unique",
+                "VillageNavMeshLoader must be unique");
+        }
+
+        [Test]
+        public void ReplacementValidatorRejectsNpcRuntimeAtWrongPath()
+        {
+            AssertReplacementMutationRejected((root, _) =>
+            {
+                var npcs = VillageArtVillageBuilder.FindTransform(root, "Village/Npcs");
+                Assert.That(npcs, Is.Not.Null);
+                npcs.name = "NpcsRenamed";
+            },
+                "NpcSimulationCoordinator is at 'Village/NpcsRenamed' but must be at 'Village/Npcs'.",
+                "NpcRuntimeAgent is at 'Village/NpcsRenamed/FarmerMira' but must be at 'Village/Npcs/FarmerMira'.");
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReplacementValidatorRejectsDisabledOrDeletedBuildingCollider(bool deleteCollider)
+        {
+            var colliderPath = string.Empty;
+            AssertReplacementMutationRejected((root, _) =>
+            {
+                var buildings = VillageArtVillageBuilder.FindTransform(root, "Village/Landmarks/Farm/Collision/Buildings");
+                Assert.That(buildings, Is.Not.Null);
+                var collider = buildings.GetComponentsInChildren<Collider>(true).FirstOrDefault();
+                Assert.That(collider, Is.Not.Null);
+                colliderPath = VillageArtVillageBuilder.GetTransformPath(collider.transform);
+                if (deleteCollider)
+                {
+                    UnityEngine.Object.DestroyImmediate(collider);
+                }
+                else
+                {
+                    collider.enabled = false;
+                }
+            },
+                deleteCollider ? "Building proxy set differs" : "Building Collider must stay enabled");
+            Assert.That(colliderPath, Is.Not.Empty);
+        }
+
+        [Test]
+        public void ReplacementValidatorRejectsExtraNavMeshLink()
+        {
+            AssertReplacementMutationRejected((root, _) =>
+            {
+                var navigation = VillageArtVillageBuilder.FindTransform(root, "Village/Navigation");
+                Assert.That(navigation, Is.Not.Null);
+                navigation.gameObject.AddComponent<NavMeshLink>();
+            },
+                "NavMeshLink is not allowed",
+                "Village/Navigation");
+        }
+
+        [TestCase("Village/Landmarks/Farm/Anchors/FarmHouseEntrance")]
+        [TestCase("Village/Landmarks/Farm/Anchors/FarmFieldWork")]
+        public void ReplacementValidatorRejectsMissingApprovedAnchor(string anchorPath)
+        {
+            AssertReplacementMutationRejected((root, _) =>
+            {
+                var anchor = VillageArtVillageBuilder.FindTransform(root, anchorPath);
+                Assert.That(anchor, Is.Not.Null);
+                UnityEngine.Object.DestroyImmediate(anchor.gameObject);
+            },
+                "Approved spatial anchor is missing: " + anchorPath,
+                "Spatial anchor inventory must contain 19 anchors");
+        }
+
+        [Test]
+        public void ReplacementValidatorRejectsSerializedLocalNavMeshDataReference()
+        {
+            AssertReplacementMutationRejected((root, _) =>
+            {
+                var surface = VillageArtVillageBuilder.FindTransform(root, "Village/Navigation")?.GetComponent<NavMeshSurface>();
+                Assert.That(surface, Is.Not.Null);
+                surface.navMeshData = AssetDatabase.LoadAssetAtPath<NavMeshData>(VillageNavMeshBaker.GeneratedAssetPath);
+                Assert.That(surface.navMeshData, Is.Not.Null);
+            },
+                "NavMeshSurface.navMeshData at Village/Navigation must stay null",
+                VillageNavMeshBaker.GeneratedAssetPath);
+        }
+
+        [Test]
+        public void ReplacementValidatorRejectsBrokenDebugPanelReference()
+        {
+            AssertReplacementMutationRejected((root, _) =>
+            {
+                var view = VillageArtVillageBuilder.FindTransform(root, "Village/DebugCanvas/NpcNavigationPanel")?
+                    .GetComponent<NpcNavigationDebugView>();
+                Assert.That(view, Is.Not.Null);
+                var serialized = new SerializedObject(view);
+                var status = serialized.FindProperty("statusText");
+                Assert.That(status, Is.Not.Null);
+                status.objectReferenceValue = null;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            },
+                "NpcNavigationPanel.statusText reference is missing at Village/DebugCanvas/NpcNavigationPanel");
+        }
+
+        [Test]
         public void SceneIsolationGuardReportsDirtyUntitledSceneWithoutMutatingActiveScene()
         {
             var activeBefore = SceneManager.GetActiveScene();
@@ -449,6 +580,34 @@ namespace Hearthvale.Tests.EditMode
                 SafetyBoundaryColliderCount = root.GetComponentsInChildren<Collider>(true)
                     .Count(collider => VillageArtSafetyBoundary.IsSafetyBoundaryTransform(collider.transform))
             };
+        }
+
+        private static void AssertReplacementMutationRejected(Action<Transform, Scene> mutate,
+            params string[] expectedFragments)
+        {
+            var previousActive = SceneManager.GetActiveScene();
+            var tempPath = CreateTemporarySceneCopy();
+            var scene = OpenSceneIfNeeded(tempPath, out var openedByTest);
+            try
+            {
+                var root = VillageArtVillageBuilder.FindVillageRoot(scene);
+                Assert.That(root, Is.Not.Null);
+                mutate(root, scene);
+                Assert.That(EditorSceneManager.SaveScene(scene, tempPath), Is.True);
+
+                var result = VillageArtVillageValidator.ValidateScene(scene, tempPath, true);
+                var errors = string.Join("\n", result.Errors);
+                Assert.That(result.Passed, Is.False, "Validator accepted a deliberately invalid replacement scene.");
+                foreach (var expected in expectedFragments)
+                {
+                    Assert.That(errors, Does.Contain(expected), "Missing diagnostic fragment: " + expected + "\n" + errors);
+                }
+            }
+            finally
+            {
+                CloseSceneIfOpenedByTest(scene, openedByTest, previousActive);
+                DeleteTemporaryScene(tempPath);
+            }
         }
 
         private static int CountColliders(Transform root)

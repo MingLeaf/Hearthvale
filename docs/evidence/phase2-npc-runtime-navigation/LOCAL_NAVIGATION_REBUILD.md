@@ -30,3 +30,10 @@
 - 生成物为本地数据，`Assets/_Project/Navigation/` 与 `Assets/_Project/Navigation.meta` 在 `.gitignore` 中；不要把其提交到 Git。
 - 若修改了 Walkable/Blocker 碰撞代理、建筑/水/河床、Agent Type 0 设置或 `VillageNavMeshBaker.Agent* / VoxelSize / TileSize / MinRegionArea / BuildHeightMesh`，需重新烘焙；Validator 与构建前检查会通过指纹检测过期数据。
 - 自 2026-12-18 起，烘焙固定启用 `BuildHeightMesh = true`（manifest `"buildHeightMesh": true`）；生成物包含 HeightMesh 精确高度数据，场景 `NavMeshSurface.m_BuildHeightMesh = 1` 与 `VillageNpcInstaller` 设置保持一致。不要删除该设置；旧 manifest（缺少该字段或为 false）会被 `TryValidateLocalForBuild` 拒绝并要求重烘焙。
+
+## 2026-12-20 重建演练与校验口径
+
+- 实际将 `Assets/_Project/Navigation/Generated/` 移出后，`CommandLineBuild.BuildWindowsDevelopment` 在构建前以 `BuildFailedException` 失败，诊断同时给出菜单 `Tools/Hearthvale/Phase 2/Rebake Local Village NavMesh` 与命令 `executeMethod Hearthvale.Editor.Navigation.VillageNavMeshBaker.BakeFromCommandLine`。
+- 重新执行烘焙后，`TryValidateLocalForBuild` 通过；批处理 PlayMode 正常加载并绑定新数据。
+- `geometryFingerprint` 采用顺序无关的规范几何（量化顶点去重排序、三角形三元组规范排序去重）。`NavMeshBuilder` 的原始顶点/三角形顺序及 Unity 序列化资产字节可能变化，因此不要用 `.asset` 文件 SHA-256 判断几何是否过期；以 manifest 的 `sourceFingerprint` / `geometryFingerprint` 为准。
+- 两次连续烘焙的 manifest 文本一致；当前规范 `geometryFingerprint=b0fd6830239e1521a5a8914cee89fea57ce0ebb39e976e59ce302cf4f9c886b8`，manifest SHA-256 `6D432A5A4C565F21618383B9CE0BEC5C1B183DEDBC2846ABD7E1F3D63FDC21C9`。完整记录见 `REMAINING_TASKS_VERIFICATION.md`。

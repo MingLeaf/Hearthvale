@@ -228,7 +228,13 @@ namespace Hearthvale.Editor.Navigation
             var walk = CreateOrReplaceLoopedClip(sourceWalk, WalkClipPath, "Farmer_Walk");
             var run = sourceRun == null ? null : CreateOrReplaceLoopedClip(sourceRun, RunClipPath, "Farmer_Run");
 
-            if (AssetDatabase.LoadAssetAtPath<AnimatorController>(AnimatorControllerPath) != null)
+            var existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(AnimatorControllerPath);
+            if (IsApprovedAnimatorController(existing, idle, walk, run))
+            {
+                return existing;
+            }
+
+            if (existing != null)
             {
                 AssetDatabase.DeleteAsset(AnimatorControllerPath);
             }
@@ -256,6 +262,50 @@ namespace Hearthvale.Editor.Navigation
             stateMachine.defaultState = state;
             EditorUtility.SetDirty(controller);
             return controller;
+        }
+
+        private static bool IsApprovedAnimatorController(AnimatorController controller, AnimationClip idle,
+            AnimationClip walk, AnimationClip run)
+        {
+            if (controller == null || controller.parameters == null || controller.parameters.Length != 1 ||
+                controller.layers == null || controller.layers.Length != 1)
+            {
+                return false;
+            }
+
+            var parameter = controller.parameters[0];
+            if (!string.Equals(parameter.name, "Speed", StringComparison.Ordinal) ||
+                parameter.type != AnimatorControllerParameterType.Float)
+            {
+                return false;
+            }
+
+            var stateMachine = controller.layers[0].stateMachine;
+            if (stateMachine == null || stateMachine.states == null || stateMachine.states.Length != 1)
+            {
+                return false;
+            }
+
+            var state = stateMachine.states[0].state;
+            if (state == null || stateMachine.defaultState != state ||
+                !string.Equals(state.name, "Locomotion", StringComparison.Ordinal) || state.motion is not BlendTree blendTree)
+            {
+                return false;
+            }
+
+            var children = blendTree.children;
+            var expectedChildCount = run == null ? 2 : 3;
+            if (!string.Equals(blendTree.blendParameter, "Speed", StringComparison.Ordinal) ||
+                blendTree.blendType != BlendTreeType.Simple1D || blendTree.useAutomaticThresholds ||
+                children == null || children.Length != expectedChildCount ||
+                children[0].motion != idle || Mathf.Abs(children[0].threshold) > 0.0001f ||
+                children[1].motion != walk || Mathf.Abs(children[1].threshold - NpcSimulationPolicy.WalkSpeedMetersPerSecond) > 0.0001f)
+            {
+                return false;
+            }
+
+            return run == null ||
+                   (children[2].motion == run && Mathf.Abs(children[2].threshold - 4.8f) <= 0.0001f);
         }
 
         private static NpcNavigationConfig CreateOrUpdateNavigationConfig()

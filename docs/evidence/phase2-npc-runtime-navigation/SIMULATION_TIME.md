@@ -60,8 +60,19 @@
 - PlayMode（`NpcNavigationPlayModeTests`，全量套件通过）：
   - `PauseFreezesPositionRotationAnimationAndResumesWithoutJump`：暂停时位置/朝向不变、Animator playback = 0；恢复后继续移动无跳变。
   - `PauseIsNotAnErrorAndLongOrInvalidFrameFailsBeforeAnyMovement`：Pause 不产生失败；超限（以及非法）delta 在第一个子步前失败且无位移。
-  - `ScaleChangesEntitySimulationAndSameSimTimeHasComparableMovementRate`：相同真实时间跨 1x/2x/4x/10x 的模拟推进量符合倍率；相同模拟时间在无阻挡、未提前到达的可比较条件下移动结果一致。
+  - `ScaleChangesEntitySimulationAndSameRealTimeAdvancesProportionallyAcrossOneTwoFourTen` 与 `SyntheticSubstepsProduceComparableDisplacementForEqualSimulationTimeAcrossScales`：相同真实时间跨 1x/2x/4x/10x 的模拟推进量符合倍率；相同模拟时间在无阻挡、未提前到达的可比较条件下移动结果一致。
   - `DisableReenableAndSessionRebuildRebindWithoutConsumingStaleState`、`NavMeshUnavailableStopsConsumptionAndValidLocalDataRebinds`：禁用/重启用、session 重建/NavMesh 失效与恢复的重新绑定。
   - `CameraModeSwitchDoesNotResetNpcNavigationOrClock`：相机模式切换不重置 NPC 导航/时钟。
 - 实际采集证据（`screenshots/NPC_CAPTURE_MANIFEST.tsv`）：`03-paused.png`（`world_paused=true`, `animator_playback=0.0000`, `state=Moving`）；`04-ten-x-moving.png`（`time_scale=Ten`, `state=Moving`, `speed=2.1000`, `animator_playback=10.0000`）；`05-arrived-idle.png`（`state=Arrived`, `speed=0.0000`）。
 - 未验证/局限：未做专门的 GC/帧耗时 profiler 采样；5.0 秒 super-long-frame 仅在测试中以受控 delta 注入验证（真实设备上极长帧会由 Unity/WorldClock 行为影响，本 Change 不修改 WorldClock）。
+
+## 6. 2026-12-20 剩余口径补齐实测（Task 7.5）
+
+批处理 PlayMode 最终结果：`61 total / 60 passed / 0 failed / 1 Explicit skipped`，130.3560592 s（`.ai-tools/test-results/playmode-results.xml`，SHA-256 `1C486DCC8026AE58CD3B7F4325A83BAB931CD155724EFEEEC748896317CB035F`）。`NpcSimulationCoordinator.LastConsumedSimulationDeltaSeconds` 现在与真实消费帧同步写入，用于与权威 session delta 对照。
+
+- 同真实时间 0.5 s：1x → 0.5005 模拟秒（1.001x，0.888 m）；2x → 1.0011（2.001x，1.940 m）；4x → 2.0032（4.001x，4.046 m）；10x → 5.0054（10.006x，9.917 m）。四档稳定速度均 2.100 m/s，`Time.timeScale=1`。
+- 同模拟时间：每档重新加载后注入 10×0.05 s＝0.5000 模拟秒；1x/2x/4x/10x 位移均 **0.9450 m**，Animator Speed 参数 2.073、Playback 1.000、状态 Moving。
+- Pause 连续 5 帧：模拟计时增量 0、位置增量 0、Animator normalizedTime 增量 0、`Animator.speed=0`、Playback=0；恢复不补偿。
+- 10x 真实长帧：主线程阻塞 0.4100 s → Unity unscaled delta 0.4119 s → session 产出与 Coordinator 实际消费均为 **4.1192 模拟秒**；同一帧按子步推进 **7.282 m**，Animator Speed 1.966、Playback 10.000、Moving/None。
+- `>5.0` 模拟秒 fail-fast 与 NaN 负向仍通过：首子步前失败，位置与动画无部分提交。
+- 口径边界：以上是模拟消费与动画参数的自动化数值证据，不是屏幕帧可见性或主观手感测量。

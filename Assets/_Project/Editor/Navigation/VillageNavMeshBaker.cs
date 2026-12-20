@@ -104,22 +104,34 @@ namespace Hearthvale.Editor.Navigation
             }
 
             var asset = AssetDatabase.LoadAssetAtPath<NavMeshData>(GeneratedAssetPath);
+            return TryValidateLocalForBuildData(sceneRoot, asset, ManifestPath, out error);
+        }
+
+        public static bool TryValidateLocalForBuildData(Transform sceneRoot, NavMeshData asset,
+            string manifestPath, out string error)
+        {
+            if (sceneRoot == null)
+            {
+                error = "Village scene root is missing while validating local NavMesh. " + GetRecoveryCommand();
+                return false;
+            }
+
             if (asset == null)
             {
                 error = $"Local NavMeshData is missing at {GeneratedAssetPath}. {GetRecoveryCommand()}";
                 return false;
             }
 
-            if (!File.Exists(ManifestPath))
+            if (string.IsNullOrWhiteSpace(manifestPath) || !File.Exists(manifestPath))
             {
-                error = $"Local NavMesh manifest is missing at {ManifestPath}. {GetRecoveryCommand()}";
+                error = $"Local NavMesh manifest is missing at {manifestPath}. {GetRecoveryCommand()}";
                 return false;
             }
 
             BakeManifest manifest;
             try
             {
-                manifest = JsonUtility.FromJson<BakeManifest>(File.ReadAllText(ManifestPath, Encoding.UTF8));
+                manifest = JsonUtility.FromJson<BakeManifest>(File.ReadAllText(manifestPath, Encoding.UTF8));
             }
             catch (Exception exception)
             {
@@ -129,7 +141,7 @@ namespace Hearthvale.Editor.Navigation
 
             if (manifest == null || manifest.schemaVersion != 1)
             {
-                error = $"Local NavMesh manifest has an unsupported schema. {GetRecoveryCommand()}";
+                error = $"Local NavMesh manifest field 'schemaVersion' must be 1. {GetRecoveryCommand()}";
                 return false;
             }
 
@@ -142,20 +154,20 @@ namespace Hearthvale.Editor.Navigation
             var expectedSourceFingerprint = ComputeSourceFingerprint(sceneRoot);
             if (!string.Equals(manifest.sourceFingerprint, expectedSourceFingerprint, StringComparison.Ordinal))
             {
-                error = $"Local NavMeshData is stale; source fingerprint changed. {GetRecoveryCommand()}";
+                error = $"Local NavMeshData is stale; manifest field 'sourceFingerprint' does not match the current scene sources. {GetRecoveryCommand()}";
                 return false;
             }
 
             var actualGeometryFingerprint = CalculateGeometryFingerprint(asset, out var geometryError);
             if (string.IsNullOrEmpty(actualGeometryFingerprint))
             {
-                error = $"Local NavMeshData is invalid: {geometryError}. {GetRecoveryCommand()}";
+                error = $"Local NavMeshData is invalid; field 'geometryFingerprint' cannot be computed: {geometryError}. {GetRecoveryCommand()}";
                 return false;
             }
 
             if (!string.Equals(manifest.geometryFingerprint, actualGeometryFingerprint, StringComparison.Ordinal))
             {
-                error = $"Local NavMeshData geometry does not match its manifest. {GetRecoveryCommand()}";
+                error = $"Local NavMeshData geometry does not match manifest field 'geometryFingerprint'. {GetRecoveryCommand()}";
                 return false;
             }
 
@@ -554,18 +566,78 @@ namespace Hearthvale.Editor.Navigation
                     return null;
                 }
 
-                var builder = new StringBuilder(vertexCount * 24 + triangleCount * 12);
-                for (var index = 0; index < triangulation.vertices.Length; index++)
+                if (triangulation.indices.Length % 3 != 0)
                 {
-                    var vertex = triangulation.vertices[index];
-                    builder.Append(Round(vertex.x)).Append(',')
-                        .Append(Round(vertex.y)).Append(',')
-                        .Append(Round(vertex.z)).Append(';');
+                    error = "triangle index count is not divisible by three";
+                    return null;
                 }
 
+                // NavMeshBuilder may return the same polygons in a different vertex/triangle order between runs.
+                // Hash a canonical, order-independent representation so the manifest tracks geometry changes,
+                // not native serialization or job completion order.
+                var uniqueVertices = new SortedDictionary<string, int>(StringComparer.Ordinal);
+                var vertexKeys = new string[triangulation.vertices.Length];
+                for (var index = 0; index < triangulation.vertices.Length; index++)
+                {
+                    var key = CanonicalVertexKey(triangulation.vertices[index]);
+                    vertexKeys[index] = key;
+                    if (!uniqueVertices.ContainsKey(key))
+                    {
+                        uniqueVertices.Add(key, 0);
+                    }
+                }
+
+                var orderedVertexKeys = uniqueVertices.Keys.ToArray();
+                for (var index = 0; index < orderedVertexKeys.Length; index++)
+                {
+                    uniqueVertices[orderedVertexKeys[index]] = index;
+                }
+
+                var canonicalIndices = new int[triangulation.indices.Length];
                 for (var index = 0; index < triangulation.indices.Length; index++)
                 {
-                    builder.Append(triangulation.indices[index]).Append(index + 1 == triangulation.indices.Length ? ';' : ',');
+                    var sourceIndex = triangulation.indices[index];
+                    if (sourceIndex < 0 || sourceIndex >= vertexKeys.Length)
+                    {
+                        error = $"triangle index {index} references missing vertex {sourceIndex}";
+                        return null;
+                    }
+
+                    canonicalIndices[index] = uniqueVertices[vertexKeys[sourceIndex]];
+                }
+
+                var canonicalTriangles = new HashSet<string>(StringComparer.Ordinal);
+                for (var index = 0; index < canonicalIndices.Length; index += 3)
+                {
+                    var a = canonicalIndices[index];
+                    var b = canonicalIndices[index + 1];
+                    var c = canonicalIndices[index + 2];
+                    var candidates = new[]
+                    {
+                        a + "," + b + "," + c,
+                        a + "," + c + "," + b,
+                        b + "," + a + "," + c,
+                        b + "," + c + "," + a,
+                        c + "," + a + "," + b,
+                        c + "," + b + "," + a
+                    };
+                    Array.Sort(candidates, StringComparer.Ordinal);
+                    canonicalTriangles.Add(candidates[0]);
+                }
+
+                var orderedTriangles = canonicalTriangles.ToArray();
+                Array.Sort(orderedTriangles, StringComparer.Ordinal);
+                var builder = new StringBuilder(orderedVertexKeys.Length * 24 + orderedTriangles.Length * 12);
+                builder.Append("VERTICES;");
+                foreach (var key in orderedVertexKeys)
+                {
+                    builder.Append(key).Append(';');
+                }
+
+                builder.Append("TRIANGLES;");
+                foreach (var triangle in orderedTriangles)
+                {
+                    builder.Append(triangle).Append(';');
                 }
 
                 error = null;
@@ -585,20 +657,77 @@ namespace Hearthvale.Editor.Navigation
             }
         }
 
+        private static string CanonicalVertexKey(Vector3 vertex)
+        {
+            return CanonicalCoordinate(vertex.x) + "," + CanonicalCoordinate(vertex.y) + "," + CanonicalCoordinate(vertex.z);
+        }
+
+        private static string CanonicalCoordinate(float value)
+        {
+            var rounded = Math.Round((double)value, 5, MidpointRounding.AwayFromZero);
+            var scaled = (long)Math.Round(rounded * 100000d, MidpointRounding.AwayFromZero);
+            return scaled.ToString(CultureInfo.InvariantCulture);
+        }
+
         private static bool SettingsMatch(BakeManifest manifest, out string error)
         {
-            if (manifest.agentTypeId != NpcSimulationPolicy.AgentTypeId ||
-                manifest.walkableAreaMask != NpcSimulationPolicy.WalkableAreaMask ||
-                Math.Abs(manifest.agentRadius - AgentRadius) > 0.0001f ||
-                Math.Abs(manifest.agentHeight - AgentHeight) > 0.0001f ||
-                Math.Abs(manifest.agentSlope - AgentSlope) > 0.0001f ||
-                Math.Abs(manifest.agentClimb - AgentClimb) > 0.0001f ||
-                Math.Abs(manifest.voxelSize - VoxelSize) > 0.0001f ||
-                manifest.tileSize != TileSize ||
-                Math.Abs(manifest.minRegionArea - MinRegionArea) > 0.0001f ||
-                manifest.buildHeightMesh != BuildHeightMesh)
+            if (manifest.agentTypeId != NpcSimulationPolicy.AgentTypeId)
             {
-                error = "Local NavMesh manifest settings do not match the approved bake recipe.";
+                error = $"Local NavMesh manifest field 'agentTypeId' must be {NpcSimulationPolicy.AgentTypeId}, actual={manifest.agentTypeId}.";
+                return false;
+            }
+
+            if (manifest.walkableAreaMask != NpcSimulationPolicy.WalkableAreaMask)
+            {
+                error = $"Local NavMesh manifest field 'walkableAreaMask' must be {NpcSimulationPolicy.WalkableAreaMask}, actual={manifest.walkableAreaMask}.";
+                return false;
+            }
+
+            if (Math.Abs(manifest.agentRadius - AgentRadius) > 0.0001f)
+            {
+                error = $"Local NavMesh manifest field 'agentRadius' must be {AgentRadius}, actual={manifest.agentRadius}.";
+                return false;
+            }
+
+            if (Math.Abs(manifest.agentHeight - AgentHeight) > 0.0001f)
+            {
+                error = $"Local NavMesh manifest field 'agentHeight' must be {AgentHeight}, actual={manifest.agentHeight}.";
+                return false;
+            }
+
+            if (Math.Abs(manifest.agentSlope - AgentSlope) > 0.0001f)
+            {
+                error = $"Local NavMesh manifest field 'agentSlope' must be {AgentSlope}, actual={manifest.agentSlope}.";
+                return false;
+            }
+
+            if (Math.Abs(manifest.agentClimb - AgentClimb) > 0.0001f)
+            {
+                error = $"Local NavMesh manifest field 'agentClimb' must be {AgentClimb}, actual={manifest.agentClimb}.";
+                return false;
+            }
+
+            if (Math.Abs(manifest.voxelSize - VoxelSize) > 0.0001f)
+            {
+                error = $"Local NavMesh manifest field 'voxelSize' must be {VoxelSize}, actual={manifest.voxelSize}.";
+                return false;
+            }
+
+            if (manifest.tileSize != TileSize)
+            {
+                error = $"Local NavMesh manifest field 'tileSize' must be {TileSize}, actual={manifest.tileSize}.";
+                return false;
+            }
+
+            if (Math.Abs(manifest.minRegionArea - MinRegionArea) > 0.0001f)
+            {
+                error = $"Local NavMesh manifest field 'minRegionArea' must be {MinRegionArea}, actual={manifest.minRegionArea}.";
+                return false;
+            }
+
+            if (manifest.buildHeightMesh != BuildHeightMesh)
+            {
+                error = $"Local NavMesh manifest field 'buildHeightMesh' must be {BuildHeightMesh}, actual={manifest.buildHeightMesh}.";
                 return false;
             }
 
@@ -782,7 +911,8 @@ namespace Hearthvale.Editor.Navigation
 
         private static string GetRecoveryCommand()
         {
-            return "Run: Unity.exe -batchmode -nographics -quit -projectPath <repo> -executeMethod Hearthvale.Editor.Navigation.VillageNavMeshBaker.BakeFromCommandLine";
+            return "Rebake with Editor menu 'Tools/Hearthvale/Phase 2/Rebake Local Village NavMesh' or command: " +
+                   "Unity.exe -batchmode -nographics -quit -projectPath <repo> -executeMethod Hearthvale.Editor.Navigation.VillageNavMeshBaker.BakeFromCommandLine";
         }
     }
 }

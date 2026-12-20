@@ -51,13 +51,34 @@ namespace Hearthvale.Presentation.Navigation
             }
 
             var data = Resources.Load<NavMeshData>(ResourcePath);
-            if (data == null)
+            return TryLoadData(data, out error);
+        }
+
+        internal bool TryLoadData(NavMeshData data, out string error)
+        {
+            if (surface == null)
+            {
+                surface = GetComponent<NavMeshSurface>();
+            }
+
+            if (surface == null)
+            {
+                return Fail("VillageNavMeshLoader requires a NavMeshSurface on the same object.", out error);
+            }
+
+            if (surface.agentTypeID != NpcSimulationPolicy.AgentTypeId)
             {
                 return Fail(
-                    $"Local NavMeshData is missing at Resources path '{ResourcePath}'. Run the approved Village navmesh bake command and rebuild the local Navigation/Generated folder.",
+                    $"NavMeshSurface agentTypeID must be {NpcSimulationPolicy.AgentTypeId}, actual={surface.agentTypeID}.",
                     out error);
             }
 
+            if (data == null)
+            {
+                return Fail(
+                    $"Local NavMeshData is missing at Resources path '{ResourcePath}'. Run Editor menu 'Tools/Hearthvale/Phase 2/Rebake Local Village NavMesh' or VillageNavMeshBaker.BakeFromCommandLine.",
+                    out error);
+            }
 
             surface.RemoveData();
             surface.navMeshData = data;

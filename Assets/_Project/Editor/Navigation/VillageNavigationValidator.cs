@@ -98,7 +98,7 @@ namespace Hearthvale.Editor.Navigation
 
                         ValidateAnchorsAndReachability(root, config, triangulation, failures, report);
                         ValidateBridges(root, config, failures, report);
-                        ValidateForbiddenAreas(root, triangulation, failures);
+                        ValidateForbiddenAreas(root, triangulation.vertices, failures);
                         ValidateAuthorCollidersStayDisabled(root, failures);
                     }
                 }
@@ -114,6 +114,49 @@ namespace Hearthvale.Editor.Navigation
             {
                 report.Insert(0, $"Village Navigation Validator: errors={failures.Count}; anchors={VillageNpcInstaller.AnchorSpecs.Length}; bridges=2{Environment.NewLine}");
                 summary = report.ToString();
+            }
+
+            errors = failures;
+            return failures.Count == 0;
+        }
+
+        public static bool TryValidateForbiddenNavMeshAreas(Transform root, Vector3[] navVertices,
+            out IReadOnlyList<string> errors)
+        {
+            var failures = new List<string>();
+            if (root == null)
+            {
+                failures.Add("Village root is missing while validating forbidden NavMesh areas.");
+            }
+            else if (navVertices == null)
+            {
+                failures.Add("NavMesh vertex field is missing while validating forbidden areas.");
+            }
+            else
+            {
+                ValidateForbiddenAreas(root, navVertices, failures);
+            }
+
+            errors = failures;
+            return failures.Count == 0;
+        }
+
+        public static bool TryValidateBridgeRoutes(Transform root, NpcNavigationConfig config,
+            out IReadOnlyList<string> errors)
+        {
+            var failures = new List<string>();
+            var report = new StringBuilder();
+            if (root == null)
+            {
+                failures.Add("Village root is missing while validating bridge routes.");
+            }
+            else if (config == null)
+            {
+                failures.Add("NpcNavigationConfig is missing while validating bridge routes.");
+            }
+            else
+            {
+                ValidateBridges(root, config, failures, report);
             }
 
             errors = failures;
@@ -223,9 +266,18 @@ namespace Hearthvale.Editor.Navigation
                 Math.Abs(settings.agentRadius - VillageNavMeshBaker.AgentRadius) > 0.0001f ||
                 Math.Abs(settings.agentHeight - VillageNavMeshBaker.AgentHeight) > 0.0001f ||
                 Math.Abs(settings.agentSlope - VillageNavMeshBaker.AgentSlope) > 0.0001f ||
-                Math.Abs(settings.agentClimb - VillageNavMeshBaker.AgentClimb) > 0.0001f)
+                Math.Abs(settings.agentClimb - VillageNavMeshBaker.AgentClimb) > 0.0001f ||
+                Math.Abs(settings.minRegionArea - VillageNavMeshBaker.MinRegionArea) > 0.0001f ||
+                !settings.overrideVoxelSize ||
+                Math.Abs(settings.voxelSize - VillageNavMeshBaker.VoxelSize) > 0.0001f ||
+                !settings.overrideTileSize ||
+                settings.tileSize != VillageNavMeshBaker.TileSize)
             {
-                failures.Add($"Project Agent 0 settings do not match approved recipe: r={settings.agentRadius}, h={settings.agentHeight}, slope={settings.agentSlope}, climb={settings.agentClimb}.");
+                failures.Add("Project Agent 0 settings do not match approved recipe: " +
+                            $"agentRadius={settings.agentRadius}, agentHeight={settings.agentHeight}, " +
+                            $"agentSlope={settings.agentSlope}, agentClimb={settings.agentClimb}, " +
+                            $"minRegionArea={settings.minRegionArea}, overrideVoxelSize={settings.overrideVoxelSize}, " +
+                            $"voxelSize={settings.voxelSize}, overrideTileSize={settings.overrideTileSize}, tileSize={settings.tileSize}.");
             }
         }
 
@@ -478,7 +530,7 @@ namespace Hearthvale.Editor.Navigation
             return false;
         }
 
-        private static void ValidateForbiddenAreas(Transform root, NavMeshTriangulation triangulation,
+        private static void ValidateForbiddenAreas(Transform root, Vector3[] navVertices,
             List<string> failures)
         {
             foreach (var collider in GetBuildingColliders(root))
@@ -488,10 +540,10 @@ namespace Hearthvale.Editor.Navigation
                     continue;
                 }
 
-                var count = CountNavVerticesInLocalBounds(collider.transform, triangulation.vertices, localBounds, 0.02f);
+                var count = CountNavVerticesInLocalBounds(collider.transform, navVertices, localBounds, 0.02f);
                 if (count > 0)
                 {
-                    failures.Add($"NavMesh contains {count} vertex/vertices inside building/roof bounds of {NpcNavigationSpaceValidator.GetPath(collider.transform)}.");
+                    failures.Add($"NavMesh field contains {count} vertex/vertices inside forbidden building/roof bounds of {NpcNavigationSpaceValidator.GetPath(collider.transform)}.");
                 }
             }
 
@@ -508,10 +560,10 @@ namespace Hearthvale.Editor.Navigation
                     continue;
                 }
 
-                var count = CountNavVerticesInBounds(triangulation.vertices, collider.bounds, 0f, 0.3f);
+                var count = CountNavVerticesInBounds(navVertices, collider.bounds, 0f, 0.3f);
                 if (count > 0)
                 {
-                    failures.Add($"NavMesh contains {count} vertex/vertices inside forbidden water/bed bounds: {path}.");
+                    failures.Add($"NavMesh field contains {count} vertex/vertices inside forbidden water/bed bounds: {path}.");
                 }
             }
 
@@ -535,12 +587,12 @@ namespace Hearthvale.Editor.Navigation
                         union.Encapsulate(collider.bounds);
                     }
 
-                    var outside = triangulation.vertices.Count(vertex =>
+                    var outside = navVertices.Count(vertex =>
                         vertex.x < union.min.x - 0.1f || vertex.x > union.max.x + 0.1f ||
                         vertex.z < union.min.z - 0.1f || vertex.z > union.max.z + 0.1f);
                     if (outside > 0)
                     {
-                        failures.Add($"NavMesh contains {outside} vertex/vertices outside the SafetyBoundary union.");
+                        failures.Add($"NavMesh field contains {outside} vertex/vertices outside the SafetyBoundary union.");
                     }
                 }
             }

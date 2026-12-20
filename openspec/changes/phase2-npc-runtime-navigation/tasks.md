@@ -6,7 +6,7 @@
 - [x] 1.2 记录 Apply 基线：HEAD `20fbcecc3c734e213464c07a6675a31a5c99e86e`、Git status、既有脏文件 `docs/evidence/phase1-village-art-integration/VILLAGE_VALIDATION_REPORT.md`、Phase 1 EditMode/PlayMode/Validator 基线、Village 路径/GUID/SHA-256、Build Settings、Packages/ProjectSettings 及回滚边界。验证：基线记录与实际仓库状态一致，既有脏文件未被触碰或暂存。
 - [x] 1.3 在本地安装 `com.unity.ai.navigation` `1.1.7` 并让 UPM 解析 `Packages/manifest.json`/`packages-lock.json`；确认依赖仅需既有 `com.unity.modules.ai 1.0.0`、许可可追溯、Unity 编译/Console 无阻断错误。验证：manifest/lock diff 与批准范围一致并保存版本/回滚证据。
 - [x] 1.4 通过 Unity/Navigation 设置将 Agent Type 0（Humanoid）调整为批准起点：radius `0.40`、height `1.80`、slope `45°`、climb `0.30`、cell `0.125`、tile `128`、min region `2`，保留其他 Area/Agent 定义。验证：EditMode 配置测试读取值一致，`ProjectSettings/NavMeshAreas.asset` diff 最小。
-- [ ] 1.5 记录 AI Navigation/ProjectSettings 回滚与重装步骤，并验证包缺失、版本错误、Agent 0 参数缺失或配置非法时能返回明确诊断。验证：回滚/失败记录可执行；不修改第三方源或正式 Specs。
+- [x] 1.5 记录 AI Navigation/ProjectSettings 回滚与重装步骤，并验证包缺失、版本错误、Agent 0 参数缺失或配置非法时能返回明确诊断。验证：回滚/失败记录可执行；不修改第三方源或正式 Specs。
 
 ## 2. Pure Agents Domain and Location Registry Model
 
@@ -32,7 +32,7 @@
 - [x] 4.2 通过 Unity Editor 在 Farm/Woodland 既有合法室外区域添加 `FarmFieldWork` 与 `WoodlandEdgeWork` 两个仅含普通 Transform 的校正锚点，记录实际坐标/朝向/承载面。验证：总数 19，原 17 名称/语义不变；新点不在建筑/屋顶/树体/水/悬崖/地图外。
 - [x] 4.3 对 19 个锚点执行**静态**位置、1 m 站立半径、2 m 障碍净空、建筑/水域/屋顶/边界排除和朝向检查；不在此任务声称 NavMesh/真实可达，若发现明显不合理点只按批准范围局部调整室外 Transform 并记录前后值。验证：静态审计表每项 PASS/FAIL 和原因。
 - [x] 4.4 实现 `LocationRegistryScene` 运行时捕获、重载重建、禁用释放、重复/缺失诊断和不可变查询；失效/禁用 Registry 暴露 `IsValid=false`，Coordinator 不得消费。验证：EditMode 覆盖无效绑定；PlayMode 覆盖 unload/reload 与禁用后旧对象不可用。
-- [ ] 4.5 扩展 idempotent 场景安装/验证入口，只管理本 Change 自有 NPC/Navigation/两个新锚点，不复制对象、不覆盖作者美术/原 17 锚点人工值。验证：连续执行两次安装/验证，对象数量/Transform/GUID/锚点集合与 diff 稳定。
+- [x] 4.5 扩展 idempotent 场景安装/验证入口，只管理本 Change 自有 NPC/Navigation/两个新锚点，不复制对象、不覆盖作者美术/原 17 锚点人工值。验证：连续执行两次安装/验证，对象数量/Transform/GUID/锚点集合与 diff 稳定。
 - [x] 4.6 核查本 Change 不实现未来抽象室内状态：不包含回家/睡眠、隐藏表现、关闭 NPC 碰撞、室内场景、门或入口传送；三个住宅入口仍仅为室外安全握手点。验证：场景/组件/状态合同负向测试通过，Debug/文档不声称已实现室内。
 - [x] 4.7 将 19 个锚点静态映射/坐标/朝向/语义/静态结果保存到 `docs/evidence/phase2-npc-runtime-navigation/ANCHOR_STATIC_AUDIT.tsv` 与说明，并明确后续 NavMesh 可达性审计将在第 5 组完成。验证：与场景实读值一致，不把静态检查写成真实导航通过。
 
@@ -43,9 +43,9 @@
 - [x] 5.3 实现 `VillageNavMeshLoader`：场景 `NavMeshSurface.navMeshData` 在序列化文件中保持 null，初始化从稳定 Resources 路径加载本地数据并赋给 Surface；缺失/过期/损坏时安全失败并暴露恢复原因，Unload/Disable 正确解除数据。验证：无场景 Missing Reference；EditMode/PlayMode 正负测试覆盖本地存在/缺失/过期与重复加载/卸载。
 - [x] 5.4 运行正式地图本地烘焙并验证 19 个锚点的合法采样（查询半径 0.30 m、水平偏差 <=0.15 m、高度 <=0.20 m、真实承载面）、1 m 站立/2 m 净空与 Complete 路径；验证两座桥**各自**相邻两岸正反方向 Complete 且路径实际穿过本桥走廊，不用另一桥绕行替代；验证建筑内部/屋顶、水域/河床、悬崖、地图外、作者禁用 Collider 不可走。验证：报告逐项记录实际结果/失败区，静态 NavMesh 结论不冒充 PlayMode。
 - [x] 5.5 执行两次相同输入的烘焙可复现性检查：比较来源/配置指纹和规范几何哈希（顶点/三角形/区域/连通），并解释 Unity 序列化差异。验证：两次实际烘焙成功且规范哈希一致。
-- [ ] 5.6 修改 `CommandLineBuild`/Validator 增加构建前本地 NavMesh 检查：文件存在/非空、Agent Type 0/Walkable Mask/配置匹配、manifest 来源指纹未过期；缺失/过期时失败并输出明确 Editor 烘焙命令。补充 `docs/LOCAL_NAVIGATION_REBUILD.md`（或批准文档位置）的本地重建/恢复说明，模拟删除本地数据后重建。验证：正/负向检查实际执行，重建后 Loader 正常绑定，文档步骤可复现。
+- [x] 5.6 修改 `CommandLineBuild`/Validator 增加构建前本地 NavMesh 检查：文件存在/非空、Agent Type 0/Walkable Mask/配置匹配、manifest 来源指纹未过期；缺失/过期时失败并输出明确 Editor 烘焙命令。补充 `docs/LOCAL_NAVIGATION_REBUILD.md`（或批准文档位置）的本地重建/恢复说明，模拟删除本地数据后重建。验证：正/负向检查实际执行，重建后 Loader 正常绑定，文档步骤可复现。
 - [x] 5.7 审计本地生成的 NavMeshData/manifest：来源只含项目自有代理/排除体，无第三方 GUID/源 FBX 路径/材质/纹理；确认 `Assets/_Project/Navigation/Generated/` 被精确 `.gitignore` 排除、未进入 tracked diff；执行授权审计但不把“无第三方 GUID”表述为公开分发许可。验证：扫描记录/忽略状态/批准策略一致。
-- [ ] 5.8 运行 NavMesh/Loader/双桥/锚点/排除区/可复现/过期检查定向 EditMode 与 Validator 测试，覆盖缺数据、空数据、错误 Agent/Mask/重复 Surface/Loader、禁止区可走、建筑/屋顶/河床、桥面误挖和非法来源。验证：正向通过、负向给出对象/字段原因，结果路径记录。
+- [x] 5.8 运行 NavMesh/Loader/双桥/锚点/排除区/可复现/过期检查定向 EditMode 与 Validator 测试，覆盖缺数据、空数据、错误 Agent/Mask/重复 Surface/Loader、禁止区可走、建筑/屋顶/河床、桥面误挖和非法来源。验证：正向通过、负向给出对象/字段原因，结果路径记录。
 
 ## 6. Navigation Execution, Local Safety and CharacterController Movement
 
@@ -64,7 +64,7 @@
 - [x] 7.2 接入完整动画口径：Normal/AlwaysAnimate、playback = 实际消费模拟秒/unscaled 帧时间（暂停/失效为 0），Moving 按实际位移，Idle/Arrived/Blocked/Cancelled Speed=0 正常 Idle，Pause 冻结姿态，恢复不补播，超限/失败/初始化失败不残留 Walk；不因缺 Run 阻断。验证：PlayMode 视觉/参数观测和定向测试通过，包括到达后不冻结 Walk。
 - [x] 7.3 实现 Coordinator/Registry/NavMesh/session 生命周期重绑定，不依赖只执行一次的 Start：OnEnable/OnDisable、禁用后再启用、WorldBootstrap session 失效/重建均重新检查绑定并清理旧路径/旧 frame 标记；失效 Registry/NavMesh/session 不得被消费；重新启用停当前合法位置 Idle，重建后消费新 session。验证：PlayMode 禁用/启用/session 失效/重建/场景卸载重载测试实际通过。
 - [x] 7.4 验证离屏与 Camera/Input 独立：NPC 不引用 Gameplay Input、PlayerController、CameraSystem；NPC 离屏、Resident/Observer 切换不重置身份/目标/状态/位置；Camera 切换不改变 WorldClock；Animator 始终逻辑一致。验证：PlayMode 对同一 NPC 前后状态比较和观察记录。
-- [ ] 7.5 验证倍率/暂停/长帧实测口径：相同真实时间在 1x/2x/4x/10x 产生相应模拟推进；相同模拟时间在无阻挡、未提前到达、条件一致时产生一致位移；Pause 冻结位置/朝向/Animator 姿态/计时；10x 下 0.4–0.5 s 真实长帧（4–5 模拟秒）按子步执行；>5 秒在首子步前失败。验证：PlayMode 记录实际位移/模拟秒/Animator 参数/耗时，区分“模拟口径通过”和“屏幕帧可见性”。
+- [x] 7.5 验证倍率/暂停/长帧实测口径：相同真实时间在 1x/2x/4x/10x 产生相应模拟推进；相同模拟时间在无阻挡、未提前到达、条件一致时产生一致位移；Pause 冻结位置/朝向/Animator 姿态/计时；10x 下 0.4–0.5 s 真实长帧（4–5 模拟秒）按子步执行；>5 秒在首子步前失败。验证：PlayMode 记录实际位移/模拟秒/Animator 参数/耗时，区分“模拟口径通过”和“屏幕帧可见性”。
 - [x] 7.6 将模拟时间、超限、动画、禁用/重建和离屏证据保存到 `docs/evidence/phase2-npc-runtime-navigation/SIMULATION_TIME.md`，同步批准事实到 TDD/DECISIONS/ROADMAP/AI 文档。验证：只记录实际执行结果/计数/路径/参数，不改正式 Specs。
 
 ## 8. Minimal Debug UI and Scene Policy
@@ -72,7 +72,7 @@
 - [x] 8.1 在 `Village/DebugCanvas` 下创建最小 `NpcNavigationPanel` 与 `NpcNavigationDebugView`，显示 NPC ID、职业、世界位置、目标 Location/Anchor、导航状态、失败/不可用原因、Revision 和 `[DEBUG TEST ROUTE]` 标记；文本有界更新。验证：EditMode UI 合同/状态更新测试与 PlayMode 实读一致，不显示场景层级或私人认知。
 - [x] 8.2 添加受限有效锚点选择、Move、Cancel、Reset Test Route 等实际 UGUI 控件，按钮通过 `Button.onClick` 调用同一导航命令边界；测试路线清晰标注为开发调试，不伪装 Needs/Utility/Behavior Tree/LLM。验证：PlayMode 通过实际 onClick 验证移动/取消/替换/失败/测试路线，UI 不直接写 Transform。
 - [x] 8.3 精确扩展 `RuntimeScenePolicy`：只允许批准新类型在 `Village/Npcs`、NPC 精确路径、`Village/Navigation`（LocationRegistryScene/NavMeshSurface/VillageNavMeshLoader）与 `Village/DebugCanvas/NpcNavigationPanel`；继续拒绝第二 NPC/Coordinator/NavMeshSurface/Loader、NavMeshLink、Rigidbody、Input/Camera 依赖及任意额外 MonoBehaviour。验证：正负向 EditMode 测试全部通过，错误含类型/路径。
-- [ ] 8.4 扩展 `VillageArtVillageValidator`：检查唯一 NPC/Coordinator/Registry/NavMeshSurface/Loader、19 锚点 Transform-only、原 17 保留、建筑 Collider 未删除/禁用、无室内/不合理 Link、Surface 序列化数据为空、面板引用与场景唯一对象；验证正式 Village Validator 0 errors，并新增负向用例覆盖重复/错误路径/缺碰撞/额外 Link/锚点缺失/错误本地数据引用。
+- [x] 8.4 扩展 `VillageArtVillageValidator`：检查唯一 NPC/Coordinator/Registry/NavMeshSurface/Loader、19 锚点 Transform-only、原 17 保留、建筑 Collider 未删除/禁用、无室内/不合理 Link、Surface 序列化数据为空、面板引用与场景唯一对象；验证正式 Village Validator 0 errors，并新增负向用例覆盖重复/错误路径/缺碰撞/额外 Link/锚点缺失/错误本地数据引用。
 - [x] 8.5 在 PlayMode 验证 Pause/倍率、Resident/Observer、失效 session/NavMesh 与 Debug UI 共存，按钮和旧 UI listener 在禁用/重载后失效并重新绑定；采集实际 Game View 调试面板与 NPC 状态截图。验证：交互/生命周期测试与截图均记录，UI 变更无无说明缺图。
 
 ## 9. Regression, Windows Build and Acceptance Evidence
@@ -112,3 +112,15 @@
 - 用户确认 NPC 运行与桥边 HeightMesh 修复人工 Play Mode 验收通过；Task 9.6 已勾选，本 Change 为 53/59 tasks。
 - 其余 6 项（1.5 / 4.5 / 5.6 / 5.8 / 7.5 / 8.4）仍为非人工验收的未单独验证项，保持未勾选。
 - 本次仅完成验收标记与本地提交；未 Archive、未同步正式 Specs/历史归档、未 push。
+
+## Remaining verification closure (2026-12-20)
+
+- 已补齐并实际验证 `1.5 / 4.5 / 5.6 / 5.8 / 7.5 / 8.4`，任务进度 **59/59**。
+- `1.5`：新增只读依赖诊断脚本 `scripts/ai/check-navigation-dependencies.ps1`；真实项目与隔离 fixture 的合法、包缺失、版本错误、Agent 0 缺失、非法参数五组均给出明确诊断。回滚/重装/失败记录见 `docs/evidence/phase2-npc-runtime-navigation/REMAINING_TASKS_VERIFICATION.md`。
+- `4.5`：修复安装器重复删除/重建 AnimatorController 的非幂等行为；连续执行两次后，30 个自有资产 SHA-256、场景 2188 Transform/6808 Component、GUID 与 19 个正式锚点快照及 git diff 完全稳定。
+- `5.6`：真实移走本地 `Navigation/Generated` 后，`CommandLineBuild.BuildWindowsDevelopment` 在构建前以 `BuildFailedException` 和明确 Editor 烘焙命令失败；通过 Editor 烘焙重建，二次烘焙规范 manifest 完全一致，构建前检查恢复通过，Loader 在批处理 PlayMode 中正常绑定。
+- `5.8`：新增缺数据、空数据、坏 manifest、错误 Agent/Mask/烘焙参数、来源/几何过期、重复 Surface/Loader/Registry/Coordinator/NPC、缺锚点、禁止区与边界、桥面连通缺失、Loader 非法状态等负向用例；正式 Village Navigation Validator `errors=0; anchors=19; bridges=2`，19 锚点 Complete，双桥四向均 Complete 且走本桥。
+- `7.5`：批处理 PlayMode 实测 1x/2x/4x/10x 同真实时间模拟推进率约 1.001/2.001/4.001/10.006；同 0.5 模拟秒四倍率位移均 0.9450 m；Pause 冻结计时/位置/朝向/Animator；10x 下 0.41 s 真实长帧消费 4.1192 模拟秒并推进 7.282 m；>5 s 在首子步前失败。
+- `8.4`：`VillageArtVillageValidator` 增加 NPC/导航装配检查并补齐重复、错路径、删除/禁用建筑 Collider、额外 Link、缺锚点、Surface 序列化本地数据引用、面板引用缺失等 temp-scene 负向用例；正式 Village Validator `errors=0`。
+- 最终批处理回归：EditMode `210 total / 184 passed / 0 failed / 26 ignored`；PlayMode `61 total / 60 passed / 0 failed / 1 Explicit skipped`；证据与哈希见 `REMAINING_TASKS_VERIFICATION.md`、`TEST_RESULTS.md`。
+- 本次仅补齐 Apply 收尾、勾选任务并本地提交；未 Archive、未同步正式 Specs 或历史归档、未 push。

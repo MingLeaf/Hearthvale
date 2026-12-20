@@ -71,3 +71,9 @@
 - Unity MCP 复核（重烘焙后）：`NavMeshData.hasHeightMeshData=true`；故障点 `SamplePosition` 返回 `(-2.4010, 0.0502, 0.0810)`（修订前 `y=0.2127`），与支撑面高度差约 `0.038m`，小于 0.20m 容差；`FarmFieldWork -> MarketStall01` 仍为 `PathComplete`、12 个路径角点，19 锚点/双桥 Validator 通过。
 - 回归测试：EditMode `VillageNavigationTests.PreciseHeightMeshKeepsBridge2EastLandingStandable` 通过；PlayMode 新增 `FarmFieldWorkToMarketStall01ArrivesAcrossBridge2Landing` 通过（实际移动并抵达，无 `InvalidStandingSurface`）。
 - 构建复核：`scripts/ai/unity.ps1 build-windows` 成功（`147002813 bytes, 00:00:09.0563568`）；构建前本地 NavMesh/Validator 检查通过，构建产物启动存活 12 秒且日志无异常（`build-smoke-heightmesh-player-2.log`）；未做新的视觉人工验收。
+
+## 5. 规范几何指纹修订（2026-12-20）
+
+- 复测发现 `NavMeshBuilder` 在相同输入下可能改变返回顶点/三角形顺序；旧 `a7dd2ce8…30e9` 是原始数组顺序哈希，会随顺序变化误报过期。顶点/三角形数量与规范几何未变。
+- `CalculateGeometryFingerprint` 已改为对量化顶点与无序三角形三元组去重排序后哈希；当前规范值 `b0fd6830239e1521a5a8914cee89fea57ce0ebb39e976e59ce302cf4f9c886b8`，两次连续烘焙 manifest 文本一致。资产原始序列化字节 SHA-256 仍可能变化，不作为几何身份。
+- 删除重建实测、构建前失败/恢复诊断与最终哈希见 `REMAINING_TASKS_VERIFICATION.md`。

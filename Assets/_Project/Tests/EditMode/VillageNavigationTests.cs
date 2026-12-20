@@ -1,10 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Hearthvale.Agents;
 using Hearthvale.Editor.Navigation;
 using Hearthvale.Presentation.Navigation;
+using Hearthvale.Presentation.Npc;
 using NUnit.Framework;
+using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -59,6 +63,291 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(AssetDatabase.LoadAssetAtPath<NavMeshData>(VillageNavMeshBaker.GeneratedAssetPath), Is.Not.Null);
             Assert.That(AssetDatabase.GetAssetPath(AssetDatabase.LoadAssetAtPath<NavMeshData>(VillageNavMeshBaker.GeneratedAssetPath)),
                 Is.EqualTo(VillageNavMeshBaker.GeneratedAssetPath));
+        }
+
+        [Test]
+        public void LocalNavMeshBuildPrecheckRejectsMissingAndEmptyDataWithRecoveryCommand()
+        {
+            var sceneRoot = SceneManager.GetActiveScene().GetRootGameObjects().Single().transform;
+            var data = AssetDatabase.LoadAssetAtPath<NavMeshData>(VillageNavMeshBaker.GeneratedAssetPath);
+            Assert.That(data, Is.Not.Null);
+
+            Assert.That(VillageNavMeshBaker.TryValidateLocalForBuildData(
+                sceneRoot, null, VillageNavMeshBaker.ManifestPath, out var missingError), Is.False);
+            Assert.That(missingError, Does.Contain("Local NavMeshData is missing")
+                .And.Contain("Rebake Local Village NavMesh")
+                .And.Contain("BakeFromCommandLine"));
+
+            var empty = new NavMeshData();
+            try
+            {
+                Assert.That(VillageNavMeshBaker.TryValidateLocalForBuildData(
+                    sceneRoot, empty, VillageNavMeshBaker.ManifestPath, out var emptyError), Is.False);
+                Assert.That(emptyError, Does.Contain("geometryFingerprint")
+                    .And.Contain("no vertices or triangles")
+                    .And.Contain("Rebake Local Village NavMesh")
+                    .And.Contain("BakeFromCommandLine"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(empty);
+            }
+
+            var missingManifest = Path.Combine(Path.GetTempPath(), "hearthvale-missing-" + Guid.NewGuid().ToString("N") + ".json");
+            Assert.That(VillageNavMeshBaker.TryValidateLocalForBuildData(
+                sceneRoot, data, missingManifest, out var manifestError), Is.False);
+            Assert.That(manifestError, Does.Contain("Local NavMesh manifest is missing")
+                .And.Contain("Rebake Local Village NavMesh")
+                .And.Contain("BakeFromCommandLine"));
+        }
+
+        [Test]
+        public void LocalNavMeshBuildPrecheckRejectsEachStaleManifestFieldWithFieldName()
+        {
+            var sceneRoot = SceneManager.GetActiveScene().GetRootGameObjects().Single().transform;
+            var data = AssetDatabase.LoadAssetAtPath<NavMeshData>(VillageNavMeshBaker.GeneratedAssetPath);
+            var manifest = File.ReadAllText(VillageNavMeshBaker.ManifestPath);
+            Assert.That(data, Is.Not.Null);
+            var sourceToken = System.Text.RegularExpressions.Regex.Match(manifest, "\"sourceFingerprint\": \"[^\"]+\"").Value;
+            var geometryToken = System.Text.RegularExpressions.Regex.Match(manifest, "\"geometryFingerprint\": \"[^\"]+\"").Value;
+            Assert.That(sourceToken, Is.Not.Empty);
+            Assert.That(geometryToken, Is.Not.Empty);
+            var mutations = new[]
+            {
+                (From: "\"agentTypeId\": 0", To: "\"agentTypeId\": 1", Field: "agentTypeId"),
+                (From: "\"walkableAreaMask\": 1", To: "\"walkableAreaMask\": 3", Field: "walkableAreaMask"),
+                (From: "\"agentRadius\": 0.4000000059604645", To: "\"agentRadius\": 0.5", Field: "agentRadius"),
+                (From: "\"agentHeight\": 1.7999999523162842", To: "\"agentHeight\": 2.0", Field: "agentHeight"),
+                (From: "\"agentSlope\": 45.0", To: "\"agentSlope\": 30.0", Field: "agentSlope"),
+                (From: "\"agentClimb\": 0.30000001192092898", To: "\"agentClimb\": 0.2", Field: "agentClimb"),
+                (From: "\"voxelSize\": 0.125", To: "\"voxelSize\": 0.25", Field: "voxelSize"),
+                (From: "\"tileSize\": 128", To: "\"tileSize\": 64", Field: "tileSize"),
+                (From: "\"minRegionArea\": 2.0", To: "\"minRegionArea\": 3.0", Field: "minRegionArea"),
+                (From: "\"buildHeightMesh\": true", To: "\"buildHeightMesh\": false", Field: "buildHeightMesh"),
+                (From: sourceToken,
+                    To: "\"sourceFingerprint\": \"" + new string('0', 64) + "\"", Field: "sourceFingerprint"),
+                (From: geometryToken,
+                    To: "\"geometryFingerprint\": \"" + new string('0', 64) + "\"", Field: "geometryFingerprint")
+            };
+
+            foreach (var mutation in mutations)
+            {
+                Assert.That(manifest, Does.Contain(mutation.From), "Manifest fixture mismatch for " + mutation.Field);
+                var tempPath = WriteTemporaryManifest(manifest.Replace(mutation.From, mutation.To));
+                try
+                {
+                    Assert.That(VillageNavMeshBaker.TryValidateLocalForBuildData(sceneRoot, data, tempPath, out var error), Is.False,
+                        "Precheck accepted stale field " + mutation.Field);
+                    Assert.That(error, Does.Contain("'" + mutation.Field + "'")
+                        .And.Contain("Rebake Local Village NavMesh")
+                        .And.Contain("BakeFromCommandLine"), mutation.Field + ": " + error);
+                }
+                finally
+                {
+                    File.Delete(tempPath);
+                }
+            }
+        }
+
+        [Test]
+        public void ExcludedRuntimeColliderDoesNotChangeNavMeshBuildSourceFingerprint()
+        {
+            var sceneRoot = SceneManager.GetActiveScene().GetRootGameObjects().Single().transform;
+            var data = AssetDatabase.LoadAssetAtPath<NavMeshData>(VillageNavMeshBaker.GeneratedAssetPath);
+            Assert.That(data, Is.Not.Null);
+
+            var excluded = new GameObject("IllegalRuntimeBakeSource");
+            excluded.transform.SetParent(sceneRoot.Find("Npcs"), false);
+            excluded.AddComponent<BoxCollider>().size = Vector3.one;
+            Physics.SyncTransforms();
+            try
+            {
+                Assert.That(VillageNavMeshBaker.TryValidateLocalForBuildData(
+                    sceneRoot, data, VillageNavMeshBaker.ManifestPath, out var after), Is.True,
+                    "Runtime/third-party-style sources outside approved collision roots must stay excluded: " + after);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(excluded);
+            }
+        }
+
+        [Test]
+        public void NavigationValidatorRejectsWrongAgentIdAndDuplicateRuntimeComponents()
+        {
+            var root = SceneManager.GetActiveScene().GetRootGameObjects().Single().transform;
+            var navigation = root.Find("Navigation");
+            var surface = navigation.GetComponent<NavMeshSurface>();
+            Assert.That(surface, Is.Not.Null);
+            surface.agentTypeID = 1;
+
+            Assert.That(VillageNavigationValidator.TryValidateLoadedVillage(out var agentErrors, out _), Is.False);
+            Assert.That(string.Join("\n", agentErrors), Does.Contain("NavMeshSurface agentTypeID").And.Contain("actual=1"));
+
+            surface.agentTypeID = NpcSimulationPolicy.AgentTypeId;
+            var duplicateNavigation = new GameObject("DuplicateNavigation");
+            duplicateNavigation.transform.SetParent(root, false);
+            duplicateNavigation.AddComponent<LocationRegistryScene>();
+            duplicateNavigation.AddComponent<VillageNavMeshLoader>();
+            duplicateNavigation.AddComponent<NavMeshSurface>();
+            var duplicateCoordinator = new GameObject("DuplicateCoordinator");
+            duplicateCoordinator.transform.SetParent(root, false);
+            duplicateCoordinator.AddComponent<NpcSimulationCoordinator>();
+            var npcPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(VillageNpcInstaller.NpcPrefabPath);
+            Assert.That(npcPrefab, Is.Not.Null);
+            var duplicateNpc = UnityEngine.Object.Instantiate(npcPrefab, root);
+            duplicateNpc.name = "DuplicateFarmerMira";
+
+            Assert.That(VillageNavigationValidator.TryValidateLoadedVillage(out var duplicateErrors, out _), Is.False);
+            var message = string.Join("\n", duplicateErrors);
+            Assert.That(message, Does.Contain("exactly one NavMeshSurface; actual=2"));
+            Assert.That(message, Does.Contain("exactly one VillageNavMeshLoader; actual=2"));
+            Assert.That(message, Does.Contain("exactly one LocationRegistryScene; actual=2"));
+            Assert.That(message, Does.Contain("exactly one NpcSimulationCoordinator; actual=2"));
+            Assert.That(message, Does.Contain("exactly one NpcRuntimeAgent; actual=2"));
+        }
+
+        [Test]
+        public void NavigationValidatorRejectsMissingApprovedAnchorWithPath()
+        {
+            var root = SceneManager.GetActiveScene().GetRootGameObjects().Single().transform;
+            const string missingPath = "Village/Landmarks/Market/Anchors/MarketBonfire";
+            var missing = Find(root, missingPath);
+            Assert.That(missing, Is.Not.Null);
+            UnityEngine.Object.DestroyImmediate(missing.gameObject);
+
+            Assert.That(VillageNavigationValidator.TryValidateLoadedVillage(out var errors, out _), Is.False);
+            Assert.That(string.Join("\n", errors), Does.Contain("Missing approved anchor: " + missingPath));
+        }
+
+        [Test]
+        public void ForbiddenAreaValidationNamesBuildingRoofWaterBedAndBoundaryViolations()
+        {
+            var root = SceneManager.GetActiveScene().GetRootGameObjects().Single().transform;
+            var data = AssetDatabase.LoadAssetAtPath<NavMeshData>(VillageNavMeshBaker.GeneratedAssetPath);
+            Assert.That(data, Is.Not.Null);
+            var instance = NavMesh.AddNavMeshData(data);
+            Vector3[] vertices;
+            try
+            {
+                var triangulation = NavMesh.CalculateTriangulation();
+                Assert.That(triangulation.vertices, Is.Not.Null.And.Length.GreaterThan(0));
+                vertices = triangulation.vertices.ToArray();
+            }
+            finally
+            {
+                if (instance.valid)
+                {
+                    instance.Remove();
+                }
+            }
+
+            var injected = new List<Vector3>(vertices);
+            const string buildingPath = "Village/Landmarks/Farm/Collision/Buildings/Plane.021";
+            var building = Find(root, buildingPath)?.GetComponent<Collider>();
+            Assert.That(building, Is.Not.Null);
+            injected.Add(new Vector3(building.bounds.center.x, building.bounds.min.y + 0.5f, building.bounds.center.z));
+            injected.Add(new Vector3(building.bounds.center.x, building.bounds.max.y - 0.25f, building.bounds.center.z));
+            var water = Find(root, "Village/Environment/Collision/Water/water")?.GetComponent<Collider>();
+            var bed = Find(root, "Village/Environment/Collision/LargeObstacles/water-bed")?.GetComponent<Collider>();
+            Assert.That(water, Is.Not.Null);
+            Assert.That(bed, Is.Not.Null);
+            injected.Add(water.bounds.center);
+            injected.Add(bed.bounds.center);
+            var boundary = Find(root, "Village/Environment/SafetyBoundary");
+            Assert.That(boundary, Is.Not.Null);
+            var boundaryColliders = boundary.GetComponentsInChildren<Collider>(true);
+            Assert.That(boundaryColliders, Has.Length.EqualTo(4));
+            var union = boundaryColliders[0].bounds;
+            foreach (var boundaryCollider in boundaryColliders)
+            {
+                union.Encapsulate(boundaryCollider.bounds);
+            }
+
+            injected.Add(new Vector3(union.min.x - 1f, union.min.y, union.center.z));
+            Assert.That(VillageNavigationValidator.TryValidateForbiddenNavMeshAreas(
+                root, injected.ToArray(), out var errors), Is.False);
+            var message = string.Join("\n", errors);
+            Assert.That(message, Does.Contain("building/roof bounds").And.Contain(buildingPath));
+            Assert.That(message, Does.Contain("water/bed bounds").And.Contain("Village/Environment/Collision/Water/water"));
+            Assert.That(message, Does.Contain("Village/Environment/Collision/LargeObstacles/water-bed"));
+            Assert.That(message, Does.Contain("outside the SafetyBoundary union"));
+        }
+
+        [Test]
+        public void BridgeRouteValidationFailsClosedWhenNoBridgeDeckConnectivityExists()
+        {
+            var root = SceneManager.GetActiveScene().GetRootGameObjects().Single().transform;
+            var config = AssetDatabase.LoadAssetAtPath<NpcNavigationConfig>(VillageNpcInstaller.NavigationConfigPath);
+            Assert.That(config, Is.Not.Null);
+            NavMesh.RemoveAllNavMeshData();
+
+            Assert.That(VillageNavigationValidator.TryValidateBridgeRoutes(root, config, out var errors), Is.False);
+            var message = string.Join("\n", errors);
+            Assert.That(message, Does.Contain("Bridge 'bridge'").And.Contain("Bridge 'bridge2'"));
+            Assert.That(message, Does.Contain("valid west/east adjacent outdoor endpoints"));
+        }
+
+        [Test]
+        public void LoaderReportsMissingSurfaceWrongAgentMissingDataAndEmptyData()
+        {
+            var withoutSurface = new GameObject("LoaderWithoutSurface");
+            try
+            {
+                var loader = withoutSurface.AddComponent<VillageNavMeshLoader>();
+                Assert.That(loader.TryLoad(out var surfaceError), Is.False);
+                Assert.That(surfaceError, Does.Contain("requires a NavMeshSurface"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(withoutSurface);
+            }
+
+            var wrongAgent = new GameObject("LoaderWrongAgent");
+            try
+            {
+                var surface = wrongAgent.AddComponent<NavMeshSurface>();
+                surface.agentTypeID = 1;
+                var loader = wrongAgent.AddComponent<VillageNavMeshLoader>();
+                Assert.That(loader.TryLoad(out var agentError), Is.False);
+                Assert.That(agentError, Does.Contain("NavMeshSurface agentTypeID").And.Contain("actual=1"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(wrongAgent);
+            }
+
+            var dataHost = new GameObject("LoaderDataValidation");
+            NavMeshData empty = null;
+            try
+            {
+                var surface = dataHost.AddComponent<NavMeshSurface>();
+                surface.agentTypeID = NpcSimulationPolicy.AgentTypeId;
+                var loader = dataHost.AddComponent<VillageNavMeshLoader>();
+                Assert.That(loader.TryLoadData(null, out var missingError), Is.False);
+                Assert.That(missingError, Does.Contain("Local NavMeshData is missing")
+                    .And.Contain("Resources path 'Navigation/VillageNavMesh'")
+                    .And.Contain("Rebake Local Village NavMesh")
+                    .And.Contain("BakeFromCommandLine"));
+                Assert.That(loader.IsLoaded, Is.False);
+                Assert.That(surface.navMeshData, Is.Null);
+
+                empty = new NavMeshData();
+                Assert.That(loader.TryLoadData(empty, out var emptyError), Is.False);
+                Assert.That(emptyError, Does.Contain("no navigation polygons"));
+                Assert.That(loader.IsLoaded, Is.False);
+                Assert.That(loader.LoadedData, Is.Null);
+                Assert.That(surface.navMeshData, Is.Null);
+            }
+            finally
+            {
+                if (empty != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(empty);
+                }
+
+                UnityEngine.Object.DestroyImmediate(dataHost);
+            }
         }
 
         [Test]
@@ -176,6 +465,13 @@ namespace Hearthvale.Tests.EditMode
             }
 
             return current;
+        }
+
+        private static string WriteTemporaryManifest(string content)
+        {
+            var path = Path.Combine(Path.GetTempPath(), "hearthvale-nav-" + Guid.NewGuid().ToString("N") + ".json");
+            File.WriteAllText(path, content, new UTF8Encoding(false));
+            return path;
         }
     }
 }

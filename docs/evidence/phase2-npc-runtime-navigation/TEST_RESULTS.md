@@ -123,3 +123,22 @@
 - 无真实 GPU profiling / 帧耗时统计；无逐帧视频录制的脚滑量化。
 - 5.0 模拟秒超限与非法 delta 由 PlayMode 受控注入测试（`ApplySimulationFrameForTests`）验证，真实挂起/极端长帧未在真实机器上人为制造（WorldClock 的既有行为未修改）。
 - 19 个锚点与全部 4 个桥梁方向为静态 Validator + PlayMode 全路线实走（`FullDebugTestRoute...`）+ 截图证据，但 PlayMode 全路线测试为开发调试路线（DEBUG COMMAND ONLY），不代表自主 AI/Utility/Behavior Tree 已实现（明确不在本 Change 范围）。
+
+## 7. 剩余任务补齐后的最终结果（2026-12-20）
+
+以下为最终代码的仓库统一批处理结果，取代前文历史回归计数：
+
+| Suite / 检查 | 命令 | Total | Passed | Failed | Skipped/Ignored | Duration | 结果文件 | SHA-256 |
+|---|---|---:|---:|---:|---:|---:|---|---|
+| EditMode | `scripts/ai/unity.ps1 test-editmode` | 210 | 184 | 0 | 26 Ignored | 15.3743386 s | `.ai-tools/test-results/editmode-results.xml` | `9FA8821D7B2083B2F44C70216C22790968328114D5374983942B943A3FDA1AAE` |
+| PlayMode | `scripts/ai/unity.ps1 test-playmode` | 61 | 60 | 0 | 1 Explicit skipped | 130.3560592 s | `.ai-tools/test-results/playmode-results.xml` | `1C486DCC8026AE58CD3B7F4325A83BAB931CD155724EFEEEC748896317CB035F` |
+| Windows Development Build | `scripts/ai/unity.ps1 build-windows` | — | 成功 | 0 | — | 9.6019652 s（Unity build time） | `.ai-tools/logs/build-windows.log` | 输出总计 147010365 bytes |
+
+- PlayMode 唯一 skipped 仍为 `PlayerRuntimeEvidenceCaptureTests.CaptureAutomatedWalkRunAndStopFrames`（需非 `-nographics`，与既有基线一致）。
+- 正式 `VillageNavigationValidator`：`errors=0; anchors=19; bridges=2`，19 Complete，bridge/bridge2 四向 Complete 且 crossesOwnBridge=True。
+- 正式 `VillageArtVillageValidator.ValidateFormalScene()`：`Passed=True; errors=0; anchors=19`。
+- 依赖诊断脚本：真实项目 PASS；missing-package / wrong-version / missing-agent-zero / invalid-agent-zero / valid-baseline 五组隔离自测 PASS。
+- 安装器幂等：两次运行后 30 个资产哈希、2188 Transform、6808 Component、GUID、19 锚点层级与 git diff 均稳定。
+- 构建前删除演练：缺失本地 NavMesh 时 `CommandLineBuild` 在任何 Player 构建前抛出含明确烘焙命令的 `BuildFailedException`；重建后检查通过，二次烘焙 manifest 文本一致。
+- 长帧数值：10x、0.4100 s 真实阻塞 → 0.4119 s unscaled delta → 4.1192 模拟秒消费 → 7.282 m 位移；详细表见 `SIMULATION_TIME.md` 第 6 节。
+- 说明：长期运行的 MCP Editor 会话曾令 2 个既有观察相机用例超时（58/61），关闭 Editor 后的标准批处理以最终源码取得 60 passed / 0 failed；最终证据采用批处理 XML。
