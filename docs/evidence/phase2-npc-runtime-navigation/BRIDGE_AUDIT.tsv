@@ -1,0 +1,5 @@
+bridge_id	direction	status	crosses_own_bridge	endpoints
+bridge	W->E	PathComplete	True	(-16.461,0.130,-43.260)->(-0.093,0.161,-43.260)
+bridge	E->W	PathComplete	True	(-0.093,0.161,-43.260)->(-16.461,0.130,-43.260)
+bridge2	W->E	PathComplete	True	(-16.499,0.001,-0.832)->(-0.131,0.092,-0.832)
+bridge2	E->W	PathComplete	True	(-0.131,0.092,-0.832)->(-16.499,0.001,-0.832)

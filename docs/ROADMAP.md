@@ -1,10 +1,10 @@
 # Hearthvale 开发路线与里程碑 V1.1
 
 - 文档状态：当前开发阶段、阶段顺序、完成状态、下一里程碑与阶段退出条件的唯一来源
-- 最后更新：2026-12-15
+- 最后更新：2026-12-20
 - 已完成：`phase1-project-foundation`（2026-12-05）、`phase1-village-art-integration`（2026-12-06）、`phase1-world-runtime`（2026-12-09，已归档，carryover 已由 2026-12-15 补充验收覆盖）、`phase1-engineering-regression-guards`（2026-12-09）、`phase1-village-scene-replacement`（2026-12-13，已归档，人工验收通过）、`phase1-player-controller`（2026-12-14，已归档，自动化与人工验收通过）、`phase1-camera-system`（2026-12-15，已归档，自动化、Windows 构建与人工验收通过）
-- 当前 Change：无；Phase 1 已于 2026-12-15 结项关闭，Phase 2 尚未开始
-- 下一里程碑：另行建立 Phase 2 Proposal；不得提前实施 NPC Runtime
+- 当前 Change：`phase2-npc-runtime-navigation`（人工验收通过，待 Archive）、`phase2-observer-camera-collision-fix`（人工验收通过，待 Archive）；Phase 1 已于 2026-12-15 结项关闭，Phase 2 进行中
+- 下一里程碑：完成当前两个 Change 的正式 Specs 同步与 Archive，再为后续 Phase 2 功能另行建立 Proposal；不得提前实施未批准功能
 - 目标：以可玩纵向闭环为主线推进，逐步扩展至完整 MVP。
 
 ## 1. 执行原则
@@ -236,3 +236,6 @@ VS-1 从 Phase 1-4 抽取闭环所需能力，并包含 Phase 7 的最小持久�
 **`phase1-player-controller`** 已于 2026-12-14 完成、人工验收并归档（任务 `59/59`）。**`phase1-camera-system`** 已于 2026-12-15 完成实现、自动化回归、真实 Windows 构建、用户人工验收和归档（任务 `45/45`），归档位置：`openspec/changes/archive/2026-12-15-phase1-camera-system/`。Phase 1 至此正式结束，未提前进入 Phase 2。
 
 `phase1-camera-system` 实现了 Resident/Observer 模式、互斥输入所有权、Player 初始化握手、观察 Pivot/边界、滚轮归一化与平滑阻尼、SphereCast 遮挡与透明恢复、LateUpdate unscaled 过渡及最小 Mode UI；`TemporaryPlayerFollowCamera` 已退役。结项自动化基线为 EditMode `166 / 140 passed / 0 failed / 26 ignored`、PlayMode `32 / 31 passed / 0 failed / 1 Explicit`、Village Validator `0 errors`、OpenSpec strict `9/9`。最新 Windows Development Build 已生成并成功启动，Player log 确认 Resident Camera 初始化。Camera 最终实现已纳入独立本地提交，未执行 push。
+
+**`phase2-npc-runtime-navigation`**（Phase 2 首个 Change）截至 2026-12-20 **Apply、自动化验证与用户人工 Play Mode 验收均完成**（Task 9.6 已勾选，53/59 tasks；已纳入本地提交，未 Archive、未 push）。本轮仅实现 NPC 实体、地点注册、室外导航与模拟时间接入，不包含 Needs、Utility AI、Behavior Tree、LLM、对话、回家/睡眠/抽象室内状态、经济、记忆或持久化。已落地的结果：首名 NPC `npc.farmer.mira`（米拉 / Farmer / 初始锚点 `anchor.farm.field_work`）；原 17 锚点保留 + `FarmFieldWork`、`WoodlandEdgeWork` 共 19 个 Transform-only 室外锚点（`SmithyAnvilWork` 局部修正约 0.784 m 成为合法站立点）；新增纯 C# `Hearthvale.Agents`；`NavMesh.CalculatePath + CharacterController` 逐角点/子步导航、承载面与台阶校验、玩家阻挡有界失败；`NpcSimulationCoordinator` 按 `(session, SimulationFrameIndex)` 消费权威模拟时间（0.05 s 子步、2.1 m/s、5.0 模拟秒/帧 fail-fast，Pause/1x/2x/4x/10x）；`com.unity.ai.navigation` 1.1.7 本地生成 NavMesh（Git ignored，Editor 烘焙命令 + Validator + 构建前检查 + 重建文档）；最小 Debug UI 与 11 张 PlayMode 证据截图 + 1 张 Windows 构建启动截图（`docs/evidence/phase2-npc-runtime-navigation/`）。自动验收：EditMode `185 total / 159 passed / 0 failed / 26 ignored`、PlayMode `45 total / 44 passed / 0 failed / 1 Explicit skipped`、Validator `errors=0; anchors=19; bridges=2`（19 锚点 Complete；`bridge`/`bridge2` 各自 W→E/E→W Complete 且通过本桥）、OpenSpec strict `10 passed / 0 failed`、Windows Development Build 构建并实际启动成功。正式 Specs 同步、Archive 本 Change 与 push 仍需另行批准后执行。
+**`phase2-observer-camera-collision-fix`**（2026-12-20，用户人工 Play Mode 复验通过，已纳入本地提交，未 Archive、未 push）：观察模式保留不进入地面/建筑的安全约束，新增切向滑墙与配置上限内临时自动抬升（`observerCollisionLiftMaxHeight=24m`、`observerCollisionLiftSmoothTime=0.14s`），抬升不写回用户观察位姿，障碍解除/退出模式后回落清零；Resident 碰撞与模式过渡契约不变。实测 EditMode `193 total / 167 passed / 0 failed / 26 ignored`、PlayMode `59 total / 58 passed / 0 failed / 1 Explicit skipped`、OpenSpec strict `11 passed / 0 failed`、Windows Development Build 成功及 40 帧证据采集。正式 Specs 同步、Archive 与 push 待另行批准。

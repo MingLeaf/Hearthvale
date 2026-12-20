@@ -210,16 +210,27 @@
 - 输入清理：失焦、文本焦点、pointer-over UI、模式切换和组件禁用均清理移动、Sprint、旋转、滚轮与 V 锁存；V 仅在重新释放后可再次触发。窗口失去焦点不保留移动或旋转状态。
 - 居民镜头：CameraRigController 在 LateUpdate 消费 `Time.unscaledDeltaTime`；居民跟随保持固定 yaw/pitch。SphereCastNonAlloc/OverlapSphereNonAlloc 仅接受批准环境代理，排除 Player、Trigger、水域和无关 Collider；遍历有效命中取最近距离，查询饱和时保守回退。
 - 观察镜头：WASD 按当前 yaw 的平面基移动，Shift 加速；右键 Mouse Delta 旋转，滚轮指数缩放。Pivot、俯仰和距离均 clamp，地面探针与最终 Camera 运动路径防止进入地形或建筑；最远距离基于正式地图而非旧 `80 × 80 m` 约束。
+- 观察碰撞响应（2026-12-20，`phase2-observer-camera-collision-fix`）：用户选择“保留不穿模，但撞墙不原地卡死”。`TickObserver` 不再复用 Resident 的弹簧臂视线收缩；按“直接安全候选 → 水平切向滑动 → 配置上限内自动抬升越过顶部 → 保留下安全位姿”解析。新增配置 `observerCollisionLiftMaxHeight=24m`（1..60）与 `observerCollisionLiftSmoothTime=0.14s`；抬升是独立临时偏移，不修改请求位姿，退出/重载清零。2026-12-20 实测 EditMode 193（167 passed/26 ignored）、PlayMode 58（57 passed/1 Explicit skipped），真实 Farm 建筑与合成夹具回归通过，Windows 构建/启动 smoke 通过。
 - 遮挡透明：建筑、树、道具、桥和大障碍代理可映射到可视 Renderer；运行时克隆材质调整透明与阴影，不改第三方源材质，并在遮挡解除、模式退出、组件禁用及卸载时恢复所有原始状态。
 - 时间：Camera 模式切换不得主动暂停、恢复、重置或修改 WorldClock。切换保留 paused 与 `1x/2x/4x/10x`；运行态权威日历继续推进，暂停态保持不变。Camera 操作与过渡只使用 unscaled client frame time，不修改全局 `Time.timeScale`。
 - 生命周期：正式 Village 路径与 GUID 不变，只允许一个实际 Camera、AudioListener、EventSystem、WorldBootstrap、Player 和 Mode UI。`TemporaryPlayerFollowCamera` 已退役，不得恢复为并行 Camera 驱动者。
 
+## D-027 NPC Runtime & Navigation：CalculatePath + CharacterController、地点/锚点分离与本地 NavMesh
+
+- 状态：2026-12-16 Apply 实现与自动化验收完成（EditMode `185 total / 159 passed / 0 failed / 26 ignored`；PlayMode `45 total / 44 passed / 0 failed / 1 Explicit skipped`；Village Navigation Validator `errors=0; anchors=19; bridges=2`；Windows Development Build 构建并实际启动成功）；**等待用户人工 Play Mode 验收**；未 Archive、未执行 Git add/commit/push。
+- 首个 NPC / 程序集：`npc.farmer.mira`（显示名“米拉”，`NpcOccupation.Farmer`，初始锚点 `anchor.farm.field_work`）；新增纯 C# `Hearthvale.Agents`（`noEngineReferences: true`，仅依赖 `Hearthvale.Core`）承载 `NpcId/LocationId/AnchorId`、`LocationRegistry`、导航状态/失败契约、`NpcSimulationPolicy`；MonoBehaviour/CharacterController/Animator/Debug UI 位于 `Hearthvale.Presentation`。
+- 导航与移动：`NavMesh.CalculatePath` + `CharacterController.Move` 单一位移权威；不使用 `NavMeshAgent`；不直接写 Transform 跑路径/传送/吸附；逐角点（0.05 m 切换容差；单子步 ≤0.05 s、最大 0.105 m 且不超过目标角点）；子步与线段有限采样（0.30 m 采样，水平 ≤0.15 m，高度 ≤0.20 m）+ `Ground/Paths/Bridges` 向下承载面探针（坡度 ≤45.5°，高差 ≤0.20 m；石桥板间台阶经 0.08 m 环向探针 + stepOffset 0.30 m 规则接受）；`CharacterController.Move` 后复核真实位置与沿路径有效进展（停滞窗 1.0 s，碰撞滑动不计进展）；异常立即停止，当前位置合法时最多自动重算一次，否则进入 `Failed` 并给出明确失败原因；不吸附/不传送/无限重试；不做自研 A*、ORCA/RVO、复杂 steering 或动态 NavMesh。
+- 地点/锚点：`LocationId`（业务地点：market/farm/smithy/tavern/residence east_a/east_b/east_c/woodland）与 `AnchorId`（实际室外导航目标 Transform）分离；保留原 17 锚点并新增 `FarmFieldWork`、`WoodlandEdgeWork`，共 19；全部 Transform-only 且室外可达；`SmithyAnvilWork` 局部修正约 0.784 m 至 `(6.875, 0.029, -9.724)`；建筑保留原碰撞且不可进入，不新增室内/门/场景传送/不合理 NavMeshLink。后续回家、睡眠使用抽象室内状态（先抵达入口，再隐藏表现并停止导航与实体碰撞，保留身份/运行时状态/模拟生命周期；离开从安全入口恢复）**不在本 Change 实现**。
+- 模拟时间：`NpcSimulationCoordinator`（ExecutionOrder 110，在 `WorldBootstrap` 之后）按 `(WorldRuntimeSession, SimulationFrameIndex)` 每实体每帧至多消费一次；最大子步 0.05 s、walkSpeed 2.1 m/s、单帧上限 5.0 模拟秒，超限/非法 delta fail-fast（首个子步前，不积压/不补偿/不传送）；Paused 冻结且非错误；1x/2x/4x/10x；组件禁用重启用、session 重建/失效、NavMesh 失效/恢复时停止消费旧状态并重新绑定；不改 `WorldClock`/`WorldRuntimeSession`/`PlayerController`/Camera 权威契约。
+- 动画：Worker_Female 采用 Generic Avatar（valid，非 Humanoid）+ 项目自有 7 个 URP Lit 材质与 Idle/Walk/Run clips + 1D Speed Blend Tree；Animator `updateMode=Normal`、`cullingMode=AlwaysAnimate`、`applyRootMotion=false`；Moving 的 Speed 由实际位移/模拟秒驱动；停止移动状态 Speed=0 且正常 Idle（不冻结在行走姿态）；Pause 冻结 playback 保持姿态、恢复不补播；超限/失败清移动动画；Debug UI 状态行使用 ASCII 标识（避免默认 TMP 字体缺 CJK 字形警告）。
+- NavMesh 与版本控制：`com.unity.ai.navigation` `1.1.7`（Unity Companion License，依赖 `com.unity.modules.ai 1.0.0`）；Agent Type 0：radius 0.40 / height 1.80 / slope 45 / climb 0.30 / cell 0.125 / tile 128 / minRegion 2，buildHeightMesh=true（HeightMesh 精确高度），Walkable mask=1；Walkable=Ground/Paths/Bridges 5 个碰撞代理，Blockers=794，ModifierBox=96（Buildings + water/water-bed → Not Walkable）；作者 1173 个禁用 Collider 保持禁用；本地生成 `VillageNavMesh.asset` + manifest 位于 `Assets/_Project/Navigation/`（Git ignored），场景 `NavMeshSurface.navMeshData = null`，运行时经 Resources 加载；Editor 烘焙命令 + 来源/几何指纹 + Validator（19 锚点 Complete、双桥各自双向、禁止区）+ 构建前缺失/过期检查；重建流程见 `docs/evidence/phase2-npc-runtime-navigation/LOCAL_NAVIGATION_REBUILD.md`；2026-12-18 为修复桥边高度近似导致的 `InvalidStandingSurface` 启用 HeightMesh（未放宽容差）。
+- 范围：本 Change 仅处理 NPC 实体、地点注册、室外导航及模拟时间接入；不实现 Needs、Utility AI、Behavior Tree、LLM、对话、经济、记忆、持久化、回家/睡眠/抽象室内状态。
 ## 待决问题
 
 以下问题尚未形成已决架构，需由后续 OpenSpec Change 经人工审核：
 
 1. SQLite 具体实现、线程模型、加密与完整性策略。
-2. AI Navigation 包版本、NavMesh 烘焙与存档方式。
+2. 多 NPC 规模的 NavMesh 数据版本、存档与迁移方式（单 NPC 的 AI Navigation 1.1.7、本地烘焙与运行时加载已由 D-027 决定；本 Change 未涉及存档）。
 3. DeepSeek/Ollama 端点、模型、Embedding 维度、Token 预算和重试策略。
 4. EventBus 的最小实现、事件作用域和取消订阅生命周期。
 5. Utility 评分、需求衰减、经济配方和委托模板的具体参数。

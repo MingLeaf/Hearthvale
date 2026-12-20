@@ -1,0 +1,179 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Hearthvale.Agents;
+using NUnit.Framework;
+
+namespace Hearthvale.Tests.EditMode
+{
+    public sealed class NpcAgentsDomainTests
+    {
+        [Test]
+        public void StableIdsValidateCharactersAndCaseSensitivity()
+        {
+            Assert.That(NpcId.TryCreate("npc.farmer.mira", out var lower, out var lowerError), Is.True, lowerError);
+            Assert.That(NpcId.TryCreate("NPC.FARMER.MIRA", out var upper, out var upperError), Is.True, upperError);
+            Assert.That(lower, Is.Not.EqualTo(upper));
+            Assert.That(NpcId.TryCreate(" ", out _, out _), Is.False);
+            Assert.That(NpcId.TryCreate("bad id", out _, out _), Is.False);
+            Assert.That(AnchorId.TryCreate("anchor.farm.field_work", out _, out _), Is.True);
+            Assert.That(LocationId.TryCreate(".bad", out _, out _), Is.False);
+        }
+
+        [Test]
+        public void NpcDefinitionSeparatesStaticIdentityFromRuntimeState()
+        {
+            var definition = new NpcDefinition("npc.farmer.mira", "米拉", NpcOccupation.Farmer, "anchor.farm.field_work");
+
+            Assert.That(definition.Id.Value, Is.EqualTo("npc.farmer.mira"));
+            Assert.That(definition.DisplayName, Is.EqualTo("米拉"));
+            Assert.That(definition.Occupation, Is.EqualTo(NpcOccupation.Farmer));
+            Assert.That(definition.InitialAnchorId.Value, Is.EqualTo("anchor.farm.field_work"));
+            var propertyNames = typeof(NpcDefinition).GetProperties().Select(property => property.Name).ToArray();
+            Assert.That(propertyNames, Does.Not.Contain("State"));
+            Assert.That(propertyNames, Does.Not.Contain("Target"));
+            Assert.That(propertyNames, Does.Not.Contain("Position"));
+        }
+
+        [Test]
+        public void LocationRegistryRequiresAllCategoriesAndUniqueIds()
+        {
+            var locations = BuildLocations();
+            var anchors = BuildAnchors();
+
+            Assert.That(LocationRegistry.TryCreate(locations, anchors, out var registry, out var errors, true), Is.True,
+                string.Join(" | ", errors));
+            Assert.That(registry.Locations, Has.Count.EqualTo(6));
+            Assert.That(registry.Anchors, Has.Count.EqualTo(6));
+            Assert.That(registry.TryGetAnchor(AnchorId.Create("anchor.farm.field_work"), out var anchor), Is.True);
+            Assert.That(anchor.LocationId.Value, Is.EqualTo("location.farm"));
+            Assert.That(anchor.Kind, Is.EqualTo(AnchorKind.WorkPoint));
+        }
+
+        [Test]
+        public void LocationRegistryRejectsDuplicatesUnknownLocationAndMissingAnchors()
+        {
+            var duplicateLocations = new List<LocationDeclaration>(BuildLocations())
+            {
+                new LocationDeclaration("location.farm", LocationCategory.Farm)
+            };
+            Assert.That(LocationRegistry.TryCreate(duplicateLocations, BuildAnchors(), out _, out var duplicateErrors, false), Is.False);
+            Assert.That(string.Join(" | ", duplicateErrors), Does.Contain("Duplicate LocationId 'location.farm'"));
+
+            var duplicateAnchors = new List<AnchorDeclaration>(BuildAnchors())
+            {
+                BuildAnchors()[0]
+            };
+            Assert.That(LocationRegistry.TryCreate(BuildLocations(), duplicateAnchors, out _, out var anchorErrors, false), Is.False);
+            Assert.That(string.Join(" | ", anchorErrors), Does.Contain("Duplicate AnchorId"));
+
+            var unknownAnchors = new List<AnchorDeclaration>
+            {
+                new AnchorDeclaration("anchor.unknown", "location.unknown", AnchorKind.Entrance, 0, 0, 0, 0)
+            };
+            Assert.That(LocationRegistry.TryCreate(BuildLocations(), unknownAnchors, out _, out var unknownErrors, false), Is.False);
+            Assert.That(string.Join(" | ", unknownErrors), Does.Contain("missing LocationId"));
+        }
+
+        [Test]
+        public void NavigationStateMachineHandlesCommandLifecycleAndRevision()
+        {
+            var machine = new NpcNavigationStateMachine(NpcId.Create("npc.farmer.mira"));
+            var farm = LocationId.Create("location.farm");
+            Assert.That(machine.TryBeginCommand(AnchorId.Create("anchor.farm.house_entrance"), farm, false), Is.True);
+            Assert.That(machine.State, Is.EqualTo(NpcNavigationState.PathPending));
+            Assert.That(machine.TryBeginMoving(), Is.True);
+            var movingRevision = machine.Revision;
+            Assert.That(machine.TryBeginCommand(AnchorId.Create("anchor.farm.stable_entrance"), farm, false), Is.True);
+            Assert.That(machine.Revision, Is.EqualTo(movingRevision + 1));
+            Assert.That(machine.State, Is.EqualTo(NpcNavigationState.PathPending));
+            Assert.That(machine.TryCancel(), Is.True);
+            Assert.That(machine.State, Is.EqualTo(NpcNavigationState.Cancelled));
+            Assert.That(machine.Revision, Is.EqualTo(movingRevision + 2));
+            Assert.That(machine.TryRetry(), Is.True);
+            Assert.That(machine.State, Is.EqualTo(NpcNavigationState.PathPending));
+            Assert.That(machine.TryBeginMoving(), Is.True);
+            Assert.That(machine.TryConsumeAutomaticReplan(), Is.True);
+            Assert.That(machine.State, Is.EqualTo(NpcNavigationState.PathPending));
+            Assert.That(machine.AutomaticReplansRemaining, Is.Zero);
+            Assert.That(machine.TryConsumeAutomaticReplan(), Is.False);
+            Assert.That(machine.TryMarkArrived(), Is.True);
+            Assert.That(machine.State, Is.EqualTo(NpcNavigationState.Arrived));
+        }
+
+        [Test]
+        public void NavigationStateMachineFailsWithoutInventingSuccess()
+        {
+            var machine = new NpcNavigationStateMachine(NpcId.Create("npc.farmer.mira"));
+            machine.TryBeginCommand(AnchorId.Create("anchor.market.well"), LocationId.Create("location.market"), false);
+            machine.TryFail(NpcNavigationFailure.PartialPath);
+            Assert.That(machine.State, Is.EqualTo(NpcNavigationState.Failed));
+            Assert.That(machine.Failure, Is.EqualTo(NpcNavigationFailure.PartialPath));
+            Assert.That(machine.TryBeginMoving(), Is.False);
+        }
+
+        [Test]
+        public void SimulationPolicyRejectsInvalidAndOversizedDeltas()
+        {
+            Assert.That(NpcSimulationPolicy.TryValidateSimulationDelta(0d, out var zeroFailure), Is.True);
+            Assert.That(zeroFailure, Is.EqualTo(NpcNavigationFailure.None));
+            Assert.That(NpcSimulationPolicy.TryValidateSimulationDelta(5d, out _), Is.True);
+            Assert.That(NpcSimulationPolicy.TryValidateSimulationDelta(5.0001d, out var oversized), Is.False);
+            Assert.That(oversized, Is.EqualTo(NpcNavigationFailure.SimulationDeltaExceeded));
+            Assert.That(NpcSimulationPolicy.TryValidateSimulationDelta(-0.01d, out var negative), Is.False);
+            Assert.That(negative, Is.EqualTo(NpcNavigationFailure.InvalidSimulationDelta));
+            Assert.That(NpcSimulationPolicy.TryValidateSimulationDelta(double.NaN, out var nan), Is.False);
+            Assert.That(nan, Is.EqualTo(NpcNavigationFailure.InvalidSimulationDelta));
+            Assert.That(NpcSimulationPolicy.TryValidateSimulationDelta(double.PositiveInfinity, out var infinite), Is.False);
+            Assert.That(infinite, Is.EqualTo(NpcNavigationFailure.InvalidSimulationDelta));
+        }
+
+        [Test]
+        public void StuckPolicyUsesMeaningfulPathProgressNotAnySliding()
+        {
+            Assert.That(NpcSimulationPolicy.HasMeaningfulPathProgress(0.05f, 0.105f), Is.True);
+            Assert.That(NpcSimulationPolicy.HasMeaningfulPathProgress(0.001f, 0.105f), Is.False);
+            var stuck = NpcSimulationPolicy.AdvanceStuckSeconds(0d, 0.05d, false);
+            Assert.That(stuck, Is.EqualTo(0.05d).Within(1e-9));
+            stuck = NpcSimulationPolicy.AdvanceStuckSeconds(stuck, 0.05d, true);
+            Assert.That(stuck, Is.Zero);
+        }
+
+        [Test]
+        public void HeadingMathUsesShortestArcAndTolerance()
+        {
+            Assert.That(NpcHeading.ShortestDeltaDegrees(350f, 10f), Is.EqualTo(20f).Within(0.001f));
+            Assert.That(NpcHeading.ShortestDeltaDegrees(10f, 350f), Is.EqualTo(-20f).Within(0.001f));
+            Assert.That(NpcHeading.MoveTowardsYaw(350f, 10f, 5f), Is.EqualTo(355f).Within(0.001f));
+            Assert.That(NpcHeading.IsWithinTolerance(355f, 359f, 5f), Is.True);
+            Assert.That(NpcHeading.IsWithinTolerance(180f, 0f, 8f), Is.False);
+        }
+
+        private static LocationDeclaration[] BuildLocations()
+        {
+            return new[]
+            {
+                new LocationDeclaration("location.market", LocationCategory.Market),
+                new LocationDeclaration("location.farm", LocationCategory.Farm),
+                new LocationDeclaration("location.smithy", LocationCategory.Smithy),
+                new LocationDeclaration("location.tavern", LocationCategory.Tavern),
+                new LocationDeclaration("location.residence.east_a", LocationCategory.Residences),
+                new LocationDeclaration("location.woodland", LocationCategory.Woodland)
+            };
+        }
+
+        private static AnchorDeclaration[] BuildAnchors()
+        {
+            return new[]
+            {
+                new AnchorDeclaration("anchor.market.well", "location.market", AnchorKind.InteractionPoint, 14, 0.091f, 10, 216.4f),
+                new AnchorDeclaration("anchor.farm.field_work", "location.farm", AnchorKind.WorkPoint, -45, 0, -29, 90),
+                new AnchorDeclaration("anchor.smithy.anvil_work", "location.smithy", AnchorKind.WorkPoint, 6.875f, 0.029f, -9.724f, 170.037f),
+                new AnchorDeclaration("anchor.tavern.entrance", "location.tavern", AnchorKind.Entrance, 3.352f, 0, 2.133f, 92.641f),
+                new AnchorDeclaration("anchor.residence.east_a.entrance", "location.residence.east_a", AnchorKind.Entrance, 36.667f, 0, -76.186f, 28.817f),
+                new AnchorDeclaration("anchor.woodland.edge_work", "location.woodland", AnchorKind.WorkPoint, -25, 0, -1, 90)
+            };
+        }
+    }
+}
+

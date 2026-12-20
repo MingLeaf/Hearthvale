@@ -58,6 +58,29 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(message, Does.Contain("finite"));
         }
 
+        [TestCase("observerCollisionLiftMaxHeight", 0f, "observerCollisionLiftMaxHeight")]
+        [TestCase("observerCollisionLiftMaxHeight", 60.01f, "observerCollisionLiftMaxHeight")]
+        [TestCase("observerCollisionLiftSmoothTime", 0f, "observerCollisionLiftSmoothTime")]
+        [TestCase("observerCollisionLiftSmoothTime", -0.1f, "observerCollisionLiftSmoothTime")]
+        public void InvalidObserverCollisionLiftConfigurationIsRejected(string propertyName, float value, string expectedField)
+        {
+            SetFloat(propertyName, value);
+
+            Assert.That(_config.TryValidate(out var fieldName, out var message), Is.False);
+            Assert.That(fieldName, Is.EqualTo(expectedField));
+            Assert.That(message, Is.Not.Empty);
+        }
+
+        [Test]
+        public void NonFiniteObserverCollisionLiftConfigurationIsRejected()
+        {
+            SetFloat("observerCollisionLiftMaxHeight", float.PositiveInfinity);
+
+            Assert.That(_config.TryValidate(out var fieldName, out var message), Is.False);
+            Assert.That(fieldName, Is.EqualTo("observerCollisionLiftMaxHeight"));
+            Assert.That(message, Is.Not.Empty);
+        }
+
         private void SetFloat(string propertyName, float value)
         {
             var serialized = new SerializedObject(_config);

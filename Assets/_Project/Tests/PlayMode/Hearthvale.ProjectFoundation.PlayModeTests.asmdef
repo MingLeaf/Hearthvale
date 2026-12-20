@@ -11,7 +11,10 @@
     "UnityEngine.UI",
     "Unity.TextMeshPro",
     "Unity.InputSystem",
-    "Unity.InputSystem.TestFramework"
+    "Unity.InputSystem.TestFramework",
+    "Hearthvale.Agents",
+    "UnityEngine.AIModule",
+    "Unity.AI.Navigation"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

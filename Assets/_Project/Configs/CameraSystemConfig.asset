@@ -43,6 +43,8 @@ MonoBehaviour:
   observerOverviewYaw: 320
   observerOverviewPitch: 50
   observerOverviewDistance: 220
+  observerCollisionLiftMaxHeight: 24
+  observerCollisionLiftSmoothTime: 0.14
   transitionDuration: 0.9
   arrivalTolerance: 0.12
   blockedHardLimit: 2.5

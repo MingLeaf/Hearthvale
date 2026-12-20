@@ -117,5 +117,33 @@ namespace Hearthvale.Tests.EditMode
                 Object.DestroyImmediate(config);
             }
         }
+
+        [Test]
+        public void SlideAlongWallRemovesWallNormalComponent()
+        {
+            var displacement = new Vector3(3f, 5f, 4f);
+            var normal = new Vector3(0f, 0f, -1f);
+            var slide = ObserverCameraMath.SlideAlongWall(displacement, normal);
+
+            Assert.That(slide.x, Is.EqualTo(3f).Within(0.0001f));
+            Assert.That(slide.y, Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(slide.z, Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(slide.magnitude, Is.LessThanOrEqualTo(new Vector2(displacement.x, displacement.z).magnitude + 0.0001f));
+        }
+
+        [Test]
+        public void SlideAlongWallFailsClosedForDegenerateOrNonFiniteInputs()
+        {
+            Assert.That(ObserverCameraMath.SlideAlongWall(new Vector3(0f, 0f, 3f), new Vector3(0f, 0f, -1f)),
+                Is.EqualTo(Vector3.zero));
+            Assert.That(ObserverCameraMath.SlideAlongWall(new Vector3(float.NaN, 0f, 1f), Vector3.right),
+                Is.EqualTo(Vector3.zero));
+            Assert.That(ObserverCameraMath.SlideAlongWall(Vector3.forward, new Vector3(float.PositiveInfinity, 0f, 0f)),
+                Is.EqualTo(Vector3.zero));
+            Assert.That(ObserverCameraMath.SlideAlongWall(Vector3.right, Vector3.up),
+                Is.EqualTo(Vector3.zero), "A ceiling/floor normal has no horizontal wall tangent.");
+            Assert.That(ObserverCameraMath.SlideAlongWall(Vector3.forward, Vector3.zero),
+                Is.EqualTo(Vector3.zero));
+        }
     }
 }

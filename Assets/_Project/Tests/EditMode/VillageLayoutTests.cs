@@ -32,6 +32,7 @@ namespace Hearthvale.Tests.EditMode
         {
             "Village/Landmarks/Farm/Anchors/FarmHouseEntrance",
             "Village/Landmarks/Farm/Anchors/FarmStableEntrance",
+            "Village/Landmarks/Farm/Anchors/FarmFieldWork",
             "Village/Landmarks/Market/Anchors/MarketBonfire",
             "Village/Landmarks/Market/Anchors/MarketStall01",
             "Village/Landmarks/Market/Anchors/MarketStall02",
@@ -46,7 +47,8 @@ namespace Hearthvale.Tests.EditMode
             "Village/Landmarks/Smithy/Anchors/SmithyWorkbenchWork",
             "Village/Landmarks/Tavern/Anchors/TavernEntrance",
             "Village/Landmarks/Tavern/Anchors/TavernTable01",
-            "Village/Landmarks/Tavern/Anchors/TavernTable02"
+            "Village/Landmarks/Tavern/Anchors/TavernTable02",
+            "Village/Environment/Woodland/Anchors/WoodlandEdgeWork"
         };
 
         private Scene scene;
@@ -166,7 +168,7 @@ namespace Hearthvale.Tests.EditMode
             AssertOnlyTransform(woodland.gameObject, VillageReplacementSpatialInstaller.WoodlandPath);
             Assert.That(
                 DirectChildNames(woodland),
-                Is.EquivalentTo(new[] { "Collision" }),
+                Is.EquivalentTo(new[] { "Anchors", "Collision" }),
                 woodland.name + " children. actual=[" + string.Join(", ", DirectChildNames(woodland)) + "]");
             var woodlandCollision = RequiredTransform(
                 root,
@@ -188,7 +190,7 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
-        public void ExactlySeventeenApprovedAnchorsUseStablePaths()
+        public void ExactlyNineteenApprovedAnchorsUseStablePaths()
         {
             var root = GetVillageRoot();
             var actualPaths = LandmarkAreas
@@ -197,11 +199,14 @@ namespace Hearthvale.Tests.EditMode
                     VillageReplacementSpatialInstaller.LandmarksPath + "/" + area + "/Anchors"))
                 .SelectMany(container => container.Cast<Transform>())
                 .Select(anchor => GetPath(anchor, root))
+                .Concat(RequiredTransform(root, VillageReplacementSpatialInstaller.WoodlandPath + "/Anchors")
+                    .Cast<Transform>()
+                    .Select(anchor => GetPath(anchor, root)))
                 .OrderBy(path => path, StringComparer.Ordinal)
                 .ToArray();
             var expectedPaths = ApprovedAnchorPaths.OrderBy(path => path, StringComparer.Ordinal).ToArray();
 
-            Assert.That(actualPaths.Length, Is.EqualTo(17),
+            Assert.That(actualPaths.Length, Is.EqualTo(19),
                 "Anchor count. actual=[" + string.Join(", ", actualPaths) + "]");
             Assert.That(
                 actualPaths,
@@ -225,7 +230,7 @@ namespace Hearthvale.Tests.EditMode
                 Assert.That(anchor.GetComponent<Rigidbody>(), Is.Null, anchorPath);
                 Assert.That(anchor.GetComponents<MonoBehaviour>(), Is.Empty, anchorPath);
 
-                var area = anchorPath.Split('/')[2];
+                var area = anchorPath.Contains("/Woodland/", StringComparison.Ordinal) ? "Woodland" : anchorPath.Split('/')[2];
                 var bounds = VillageReplacementSpatialInstaller.GetRegionBounds(area);
                 var boundedPosition = new Vector3(anchor.position.x, bounds.center.y, anchor.position.z);
                 Assert.That(
@@ -804,3 +809,5 @@ namespace Hearthvale.Tests.EditMode
         }
     }
 }
+
+

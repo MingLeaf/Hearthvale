@@ -1,5 +1,8 @@
 using Hearthvale.Presentation;
 using Hearthvale.Presentation.CameraSystem;
+using Hearthvale.Presentation.Navigation;
+using Hearthvale.Presentation.Npc;
+using Unity.AI.Navigation;
 using Hearthvale.Presentation.Player;
 using Hearthvale.World;
 using NUnit.Framework;
@@ -44,6 +47,35 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(RuntimeScenePolicy.TryValidate(root, out var errors), Is.True, string.Join("\n", errors));
         }
 
+        [Test]
+        public void ApprovedNpcAndNavigationHierarchyPasses()
+        {
+            var root = CreateApprovedRuntimeHierarchy();
+            CreateApprovedNpcAndNavigation(root.transform);
+
+            Assert.That(RuntimeScenePolicy.TryValidate(root, out var errors), Is.True, string.Join("\n", errors));
+        }
+
+        [Test]
+        public void NpcAndNavigationTypesAtWrongPathsFail()
+        {
+            var root = CreateApprovedRuntimeHierarchy();
+            var misplaced = new GameObject("MisplacedNpc");
+            misplaced.transform.SetParent(root.transform, false);
+            misplaced.AddComponent<NpcSimulationCoordinator>();
+            var misplacedNavigation = new GameObject("MisplacedNavigation");
+            misplacedNavigation.transform.SetParent(root.transform, false);
+            misplacedNavigation.AddComponent<LocationRegistryScene>();
+            misplacedNavigation.AddComponent<VillageNavMeshLoader>();
+            misplacedNavigation.AddComponent<NavMeshSurface>();
+
+            Assert.That(RuntimeScenePolicy.TryValidate(root, out var errors), Is.False);
+            var message = string.Join("\n", errors);
+            Assert.That(message, Does.Contain("NpcSimulationCoordinator"));
+            Assert.That(message, Does.Contain("Village/Npcs"));
+            Assert.That(message, Does.Contain("LocationRegistryScene"));
+            Assert.That(message, Does.Contain("NavMeshSurface"));
+        }
         [Test]
         public void MisplacedPlayerComponentFails()
         {
@@ -108,6 +140,28 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(string.Join("\n", errors), Does.Contain(nameof(TemporaryBehaviour)));
         }
 
+        private static void CreateApprovedNpcAndNavigation(Transform root)
+        {
+            var navigation = new GameObject("Navigation");
+            navigation.transform.SetParent(root, false);
+            navigation.AddComponent<LocationRegistryScene>();
+            navigation.AddComponent<VillageNavMeshLoader>();
+            navigation.AddComponent<NavMeshSurface>();
+
+            var npcs = new GameObject("Npcs");
+            npcs.transform.SetParent(root, false);
+            npcs.AddComponent<NpcSimulationCoordinator>();
+            var npc = new GameObject("FarmerMira", typeof(CharacterController));
+            npc.transform.SetParent(npcs.transform, false);
+            npc.AddComponent<NpcMotor>();
+            npc.AddComponent<NpcAnimationDriver>();
+            npc.AddComponent<NpcNavigationRuntime>();
+            npc.AddComponent<NpcRuntimeAgent>();
+
+            var panel = new GameObject("NpcNavigationPanel", typeof(RectTransform));
+            panel.transform.SetParent(root.Find("DebugCanvas"), false);
+            panel.AddComponent<NpcNavigationDebugView>();
+        }
         private static PlayerController CreateApprovedPlayer(Transform root)
         {
             var player = new GameObject("Player");
@@ -171,3 +225,4 @@ namespace Hearthvale.Tests.EditMode
         }
     }
 }
+

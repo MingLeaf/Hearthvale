@@ -318,7 +318,7 @@ namespace Hearthvale.Editor.VillageArt
             ValidateReplacementZones(checks, root);
             RunCheck(checks, "Missing component, mesh and material references", errors =>
                 ValidateMissingReferences(root, errors));
-            RunCheck(checks, "Replacement collision, safety boundary, Spawn and 17 anchors", errors =>
+            RunCheck(checks, "Replacement collision, safety boundary, Spawn and 19 anchors", errors =>
             {
                 if (!VillageReplacementSpatialInstaller.TryValidateInstalledCollision(root, out var collisionFailure))
                 {
@@ -334,7 +334,7 @@ namespace Hearthvale.Editor.VillageArt
             RunCheck(checks, "Deferred runtime gameplay components", errors =>
                 ValidateReplacementDeferredComponents(root, errors));
             CompleteMetrics(root, metrics);
-            metrics.AnchorCount = 17;
+            metrics.AnchorCount = 19;
             return BuildResult(
                 scenePath,
                 checks.ToArray(),
@@ -539,7 +539,7 @@ namespace Hearthvale.Editor.VillageArt
 
             foreach (var animator in root.GetComponentsInChildren<Animator>(true))
             {
-                if (!IsApprovedPlayerAnimator(animator.transform))
+                if (!IsApprovedPlayerAnimator(animator.transform) && !IsApprovedNpcAnimator(animator.transform))
                 {
                     errors.Add($"Deferred runtime Animator is not allowed: {GetPath(animator.transform)}");
                 }
@@ -547,7 +547,7 @@ namespace Hearthvale.Editor.VillageArt
 
             foreach (var controller in root.GetComponentsInChildren<CharacterController>(true))
             {
-                if (!IsApprovedPlayerController(controller.transform))
+                if (!IsApprovedPlayerController(controller.transform) && !IsApprovedNpcController(controller.transform))
                 {
                     errors.Add($"Deferred CharacterController is not allowed: {GetPath(controller.transform)}");
                 }
@@ -911,7 +911,7 @@ namespace Hearthvale.Editor.VillageArt
             SceneMetrics metrics,
             ICollection<string> errors)
         {
-            const int expectedAnchorCount = 17;
+            const int expectedAnchorCount = 19;
             TryGetSingleEnabledBoxCollider(root, "Village/Environment/Ground", errors, out var groundBounds);
             var groundTop = groundBounds.max.y;
 
@@ -1312,7 +1312,7 @@ namespace Hearthvale.Editor.VillageArt
 
             foreach (var animator in root.GetComponentsInChildren<Animator>(true))
             {
-                if (!IsApprovedPlayerAnimator(animator.transform))
+                if (!IsApprovedPlayerAnimator(animator.transform) && !IsApprovedNpcAnimator(animator.transform))
                 {
                     errors.Add($"Deferred runtime Animator is not allowed: {GetPath(animator.transform)}");
                 }
@@ -1329,6 +1329,17 @@ namespace Hearthvale.Editor.VillageArt
             return string.Equals(GetPath(transform), "Village/Player", StringComparison.Ordinal);
         }
 
+        private static bool IsApprovedNpcController(Transform transform)
+        {
+            return string.Equals(GetPath(transform), "Village/Npcs/FarmerMira", StringComparison.Ordinal);
+        }
+
+        private static bool IsApprovedNpcAnimator(Transform transform)
+        {
+            var path = GetPath(transform);
+            return path == "Village/Npcs/FarmerMira/Visual/Worker_Female" ||
+                   path.StartsWith("Village/Npcs/FarmerMira/Visual/", StringComparison.Ordinal);
+        }
         private static bool IsApprovedPlayerAnimator(Transform transform)
         {
             var path = GetPath(transform);
@@ -1750,3 +1761,4 @@ namespace Hearthvale.Editor.VillageArt
         }
     }
 }
+

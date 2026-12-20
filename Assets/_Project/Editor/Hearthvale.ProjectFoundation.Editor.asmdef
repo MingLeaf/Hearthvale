@@ -1,24 +1,27 @@
 {
-    "name": "Hearthvale.ProjectFoundation.Editor",
-    "rootNamespace": "Hearthvale.Editor",
-    "references": [
-        "Unity.RenderPipelines.Universal.Runtime",
-        "Hearthvale.Core",
-        "Hearthvale.World",
-        "Hearthvale.Presentation",
-        "UnityEngine.UI",
-        "Unity.TextMeshPro",
-        "Unity.InputSystem"
-    ],
-    "includePlatforms": [
-        "Editor"
-    ],
-    "excludePlatforms": [],
-    "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
-    "autoReferenced": false,
-    "defineConstraints": [],
-    "versionDefines": [],
-    "noEngineReferences": false
+  "name": "Hearthvale.ProjectFoundation.Editor",
+  "rootNamespace": "Hearthvale.Editor",
+  "references": [
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Hearthvale.Core",
+    "Hearthvale.World",
+    "Hearthvale.Presentation",
+    "UnityEngine.UI",
+    "Unity.TextMeshPro",
+    "Unity.InputSystem",
+    "Hearthvale.Agents",
+    "UnityEngine.AIModule",
+    "Unity.AI.Navigation"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
 }

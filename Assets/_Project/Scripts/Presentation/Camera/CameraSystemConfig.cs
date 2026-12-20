@@ -39,6 +39,8 @@ namespace Hearthvale.Presentation.CameraSystem
         [SerializeField] private float observerOverviewYaw = 320f;
         [SerializeField, Range(0f, 89f)] private float observerOverviewPitch = 50f;
         [SerializeField, Min(0.1f)] private float observerOverviewDistance = 220f;
+        [SerializeField, Min(1f)] private float observerCollisionLiftMaxHeight = 24f;
+        [SerializeField, Min(0.01f)] private float observerCollisionLiftSmoothTime = 0.14f;
 
         [Header("Transition")]
         [SerializeField, Min(0.05f)] private float transitionDuration = 0.9f;
@@ -88,6 +90,8 @@ namespace Hearthvale.Presentation.CameraSystem
         public float ObserverOverviewYaw => observerOverviewYaw;
         public float ObserverOverviewPitch => observerOverviewPitch;
         public float ObserverOverviewDistance => observerOverviewDistance;
+        public float ObserverCollisionLiftMaxHeight => observerCollisionLiftMaxHeight;
+        public float ObserverCollisionLiftSmoothTime => observerCollisionLiftSmoothTime;
 
         public float TransitionDuration => transitionDuration;
         public float ArrivalTolerance => arrivalTolerance;
@@ -162,6 +166,8 @@ namespace Hearthvale.Presentation.CameraSystem
                 !ValidateRange(observerOverviewPitch, observerMinPitch, observerMaxPitch, nameof(observerOverviewPitch), out fieldName, out message) ||
                 !ValidateFinite(observerOverviewDistance, nameof(observerOverviewDistance), out fieldName, out message) ||
                 !ValidateRange(observerOverviewDistance, observerMinDistance, observerMaxDistance, nameof(observerOverviewDistance), out fieldName, out message) ||
+                !ValidateRange(observerCollisionLiftMaxHeight, 1f, 60f, nameof(observerCollisionLiftMaxHeight), out fieldName, out message) ||
+                !ValidateFinitePositive(observerCollisionLiftSmoothTime, nameof(observerCollisionLiftSmoothTime), out fieldName, out message) ||
                 !ValidateFinitePositive(transitionDuration, nameof(transitionDuration), out fieldName, out message) ||
                 !ValidateFiniteNonNegative(arrivalTolerance, nameof(arrivalTolerance), out fieldName, out message) ||
                 !ValidateFinitePositive(blockedHardLimit, nameof(blockedHardLimit), out fieldName, out message) ||

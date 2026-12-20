@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
 using Hearthvale.Presentation.CameraSystem;
+using Hearthvale.Presentation.Navigation;
+using Hearthvale.Presentation.Npc;
 using Hearthvale.Presentation.Player;
 using Hearthvale.World;
+using Unity.AI.Navigation;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
@@ -28,7 +31,16 @@ namespace Hearthvale.Presentation
                 { typeof(CameraInputReader), "Village/Camera" },
                 { typeof(CameraRigController), "Village/Camera/VillageCamera" },
                 { typeof(CameraOcclusionFade), "Village/Camera/VillageCamera" },
-                { typeof(RuntimeModeUI), "Village/DebugCanvas/ModePanel" }
+                { typeof(RuntimeModeUI), "Village/DebugCanvas/ModePanel" },
+                { typeof(NpcSimulationCoordinator), "Village/Npcs" },
+                { typeof(NpcRuntimeAgent), "Village/Npcs/FarmerMira" },
+                { typeof(NpcMotor), "Village/Npcs/FarmerMira" },
+                { typeof(NpcAnimationDriver), "Village/Npcs/FarmerMira" },
+                { typeof(NpcNavigationRuntime), "Village/Npcs/FarmerMira" },
+                { typeof(LocationRegistryScene), "Village/Navigation" },
+                { typeof(VillageNavMeshLoader), "Village/Navigation" },
+                { typeof(NavMeshSurface), "Village/Navigation" },
+                { typeof(NpcNavigationDebugView), "Village/DebugCanvas/NpcNavigationPanel" }
             };
 
         private static readonly HashSet<Type> StandardUiTypes =
@@ -153,3 +165,4 @@ namespace Hearthvale.Presentation
         }
     }
 }
+

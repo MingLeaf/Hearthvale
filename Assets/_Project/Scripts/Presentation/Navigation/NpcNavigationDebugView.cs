@@ -1,0 +1,404 @@
+using System;
+using System.Collections.Generic;
+using Hearthvale.Agents;
+using Hearthvale.Presentation.Npc;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Hearthvale.Presentation.Navigation
+{
+    [DefaultExecutionOrder(115)]
+    [DisallowMultipleComponent]
+    public sealed class NpcNavigationDebugView : MonoBehaviour
+    {
+        private static readonly string[] TestRouteAnchorIds =
+        {
+            "anchor.farm.field_work",
+            "anchor.farm.house_entrance",
+            "anchor.farm.stable_entrance",
+            "anchor.residence.east_a.entrance",
+            "anchor.residence.east_b.entrance",
+            "anchor.residence.east_c.entrance",
+            "anchor.market.stall_02",
+            "anchor.market.stall_04",
+            "anchor.market.stall_03",
+            "anchor.market.stall_01",
+            "anchor.market.bonfire",
+            "anchor.market.well",
+            "anchor.tavern.entrance",
+            "anchor.tavern.seating_02",
+            "anchor.tavern.seating_01",
+            "anchor.smithy.anvil_work",
+            "anchor.smithy.workbench_work",
+            "anchor.smithy.entrance",
+            "anchor.woodland.edge_work"
+        };
+
+        [Header("References")]
+        [SerializeField] private NpcSimulationCoordinator coordinator;
+        [SerializeField] private LocationRegistryScene locationRegistry;
+        [SerializeField] private TMP_Text statusText;
+        [SerializeField] private TMP_Text targetText;
+        [SerializeField] private Button previousAnchorButton;
+        [SerializeField] private Button nextAnchorButton;
+        [SerializeField] private Button moveButton;
+        [SerializeField] private Button cancelButton;
+        [SerializeField] private Button testRouteButton;
+        [SerializeField] private Button resetTestRouteButton;
+
+        private int _selectedAnchorIndex;
+        private bool _listenersAttached;
+        private bool _testRouteActive;
+        private bool _testRouteAwaitingMove;
+        private int _testRouteIndex;
+        private string _lastStatus;
+        private string _lastTargetStatus;
+
+        public bool IsTestRouteActive => _testRouteActive;
+        public int TestRouteIndex => _testRouteIndex;
+        public AnchorId? SelectedAnchorId
+        {
+            get
+            {
+                if (locationRegistry == null || !locationRegistry.IsInitialized ||
+                    _selectedAnchorIndex < 0 || _selectedAnchorIndex >= locationRegistry.Anchors.Count)
+                {
+                    return null;
+                }
+
+                return locationRegistry.Anchors[_selectedAnchorIndex].Id;
+            }
+        }
+
+        private void OnEnable()
+        {
+            AttachListeners();
+            _lastStatus = null;
+            _lastTargetStatus = null;
+        }
+
+        private void OnDisable()
+        {
+            DetachListeners();
+            _testRouteActive = false;
+            _testRouteAwaitingMove = false;
+        }
+
+        private void Update()
+        {
+            UpdateTestRoute();
+            RefreshView();
+        }
+
+        public void SelectAnchor(AnchorId anchorId)
+        {
+            if (locationRegistry == null || !locationRegistry.IsInitialized)
+            {
+                return;
+            }
+
+            var anchors = locationRegistry.Anchors;
+            for (var index = 0; index < anchors.Count; index++)
+            {
+                if (anchors[index].Id.Equals(anchorId))
+                {
+                    _selectedAnchorIndex = index;
+                    _lastTargetStatus = null;
+                    return;
+                }
+            }
+        }
+
+        public void StartDebugTestRoute()
+        {
+            if (!CanExecuteCommands())
+            {
+                return;
+            }
+
+            _initializationError = null;
+            foreach (var anchorIdText in TestRouteAnchorIds)
+            {
+                if (!AnchorId.TryCreate(anchorIdText, out var anchorId, out _) || !locationRegistry.TryGetAnchor(anchorId, out _))
+                {
+                    SetUnavailable($"Debug test route anchor '{anchorIdText}' is missing from registry.");
+                    return;
+                }
+            }
+
+            _testRouteActive = true;
+            _testRouteAwaitingMove = true;
+            _testRouteIndex = 0;
+            _lastTargetStatus = null;
+        }
+
+        public void StopDebugTestRoute()
+        {
+            _testRouteActive = false;
+            _testRouteAwaitingMove = false;
+            _testRouteIndex = 0;
+            _lastTargetStatus = null;
+        }
+
+        private void HandlePreviousAnchor()
+        {
+            if (locationRegistry == null || !locationRegistry.IsInitialized || locationRegistry.Anchors.Count == 0)
+            {
+                return;
+            }
+
+            StopDebugTestRoute();
+            _selectedAnchorIndex = (_selectedAnchorIndex - 1 + locationRegistry.Anchors.Count) % locationRegistry.Anchors.Count;
+            _lastTargetStatus = null;
+        }
+
+        private void HandleNextAnchor()
+        {
+            if (locationRegistry == null || !locationRegistry.IsInitialized || locationRegistry.Anchors.Count == 0)
+            {
+                return;
+            }
+
+            StopDebugTestRoute();
+            _selectedAnchorIndex = (_selectedAnchorIndex + 1) % locationRegistry.Anchors.Count;
+            _lastTargetStatus = null;
+        }
+
+        private void HandleMove()
+        {
+            if (!CanExecuteCommands() || !SelectedAnchorId.HasValue)
+            {
+                return;
+            }
+
+            StopDebugTestRoute();
+            coordinator.PrimaryNavigationRuntime.TryMoveTo(SelectedAnchorId.Value);
+        }
+
+        private void HandleCancel()
+        {
+            StopDebugTestRoute();
+            if (coordinator != null && coordinator.PrimaryNavigationRuntime != null)
+            {
+                coordinator.PrimaryNavigationRuntime.TryCancel();
+            }
+        }
+
+        private void HandleResetTestRoute()
+        {
+            StopDebugTestRoute();
+            if (coordinator != null && coordinator.PrimaryNavigationRuntime != null)
+            {
+                coordinator.PrimaryNavigationRuntime.TryCancel();
+            }
+        }
+
+        private void UpdateTestRoute()
+        {
+            if (!_testRouteActive || !CanExecuteCommands())
+            {
+                if (_testRouteActive)
+                {
+                    StopDebugTestRoute();
+                }
+
+                return;
+            }
+
+            var runtime = coordinator.PrimaryNavigationRuntime;
+            if (_testRouteAwaitingMove)
+            {
+                if (_testRouteIndex >= TestRouteAnchorIds.Length)
+                {
+                    StopDebugTestRoute();
+                    return;
+                }
+
+                if (!AnchorId.TryCreate(TestRouteAnchorIds[_testRouteIndex], out var anchorId, out _))
+                {
+                    StopDebugTestRoute();
+                    return;
+                }
+
+                _testRouteAwaitingMove = false;
+                if (!runtime.TryMoveTo(anchorId))
+                {
+                    StopDebugTestRoute();
+                }
+
+                return;
+            }
+
+            if (runtime.State == NpcNavigationState.Arrived &&
+                runtime.TargetAnchorId.HasValue &&
+                runtime.TargetAnchorId.Value.Value == TestRouteAnchorIds[_testRouteIndex])
+            {
+                _testRouteIndex++;
+                _testRouteAwaitingMove = true;
+                return;
+            }
+
+            if (runtime.State == NpcNavigationState.Failed || runtime.State == NpcNavigationState.Cancelled)
+            {
+                _testRouteActive = false;
+                _testRouteAwaitingMove = false;
+            }
+        }
+
+        private void RefreshView()
+        {
+            var runtime = coordinator != null ? coordinator.PrimaryNavigationRuntime : null;
+            var canUseCoordinator = coordinator != null && coordinator.IsBound && runtime != null && runtime.IsBound;
+            if (!canUseCoordinator || !string.IsNullOrEmpty(_initializationError))
+            {
+                var reason = !string.IsNullOrEmpty(_initializationError)
+                    ? _initializationError
+                    : coordinator != null && !string.IsNullOrEmpty(coordinator.InitializationError)
+                        ? coordinator.InitializationError
+                        : "NPC runtime is unavailable.";
+                SetTextIfChanged(statusText, "NPC NAV | UNAVAILABLE | " + reason, ref _lastStatus);
+                SetTextIfChanged(targetText, "DEBUG COMMAND | CONTROLS DISABLED", ref _lastTargetStatus);
+                SetInteractable(previousAnchorButton, false);
+                SetInteractable(nextAnchorButton, false);
+                SetInteractable(moveButton, false);
+                SetInteractable(cancelButton, false);
+                SetInteractable(testRouteButton, false);
+                SetInteractable(resetTestRouteButton, false);
+                return;
+            }
+
+            EnsureSelectedAnchorValid();
+            var agent = runtime.Agent;
+            var definition = agent != null ? agent.Definition : null;
+            var position = runtime.CurrentPosition;
+            var status = definition == null
+                ? $"NPC NAV | POS {position.x:F2},{position.y:F2},{position.z:F2}"
+                : $"NPC NAV | {definition.Id} | {definition.Occupation} | POS {position.x:F2},{position.y:F2},{position.z:F2}";
+            SetTextIfChanged(statusText, status, ref _lastStatus);
+
+            var targetAnchor = runtime.TargetAnchorId.HasValue ? runtime.TargetAnchorId.Value.Value : "<none>";
+            var targetLocation = runtime.TargetLocationId.HasValue ? runtime.TargetLocationId.Value.Value : "<none>";
+            var selected = SelectedAnchorId.HasValue ? SelectedAnchorId.Value.Value : "<none>";
+            var selectedLocation = SelectedAnchorId.HasValue
+                ? locationRegistry.Anchors[_selectedAnchorIndex].LocationId.Value
+                : "<none>";
+            var route = _testRouteActive
+                ? $"[DEBUG TEST ROUTE] {_testRouteIndex + 1}/{TestRouteAnchorIds.Length} | "
+                : "DEBUG COMMAND ONLY | ";
+            var targetStatus =
+                $"{route}STATE {runtime.State} | FAILURE {runtime.Failure} | REV {runtime.Revision} | " +
+                $"TARGET {targetLocation}/{targetAnchor} | SELECT {selectedLocation}/{selected}";
+            SetTextIfChanged(targetText, targetStatus, ref _lastTargetStatus);
+
+            var hasAnchors = locationRegistry != null && locationRegistry.IsInitialized && locationRegistry.Anchors.Count > 0;
+            var movementActive = runtime.State == NpcNavigationState.PathPending || runtime.State == NpcNavigationState.Moving;
+            SetInteractable(previousAnchorButton, hasAnchors);
+            SetInteractable(nextAnchorButton, hasAnchors);
+            SetInteractable(moveButton, hasAnchors);
+            SetInteractable(cancelButton, movementActive);
+            SetInteractable(testRouteButton, hasAnchors && !_testRouteActive);
+            SetInteractable(resetTestRouteButton, _testRouteActive || movementActive);
+        }
+
+        private bool CanExecuteCommands()
+        {
+            return coordinator != null && coordinator.IsBound &&
+                   coordinator.PrimaryNavigationRuntime != null && coordinator.PrimaryNavigationRuntime.IsBound &&
+                   locationRegistry != null && locationRegistry.IsInitialized;
+        }
+
+        private void EnsureSelectedAnchorValid()
+        {
+            if (locationRegistry == null || !locationRegistry.IsInitialized || locationRegistry.Anchors.Count == 0)
+            {
+                _selectedAnchorIndex = 0;
+                return;
+            }
+
+            if (_selectedAnchorIndex < 0 || _selectedAnchorIndex >= locationRegistry.Anchors.Count)
+            {
+                _selectedAnchorIndex = 0;
+            }
+        }
+
+        private void AttachListeners()
+        {
+            if (_listenersAttached)
+            {
+                return;
+            }
+
+            AddListener(previousAnchorButton, HandlePreviousAnchor);
+            AddListener(nextAnchorButton, HandleNextAnchor);
+            AddListener(moveButton, HandleMove);
+            AddListener(cancelButton, HandleCancel);
+            AddListener(testRouteButton, StartDebugTestRoute);
+            AddListener(resetTestRouteButton, HandleResetTestRoute);
+            _listenersAttached = true;
+        }
+
+        private void DetachListeners()
+        {
+            if (!_listenersAttached)
+            {
+                return;
+            }
+
+            RemoveListener(previousAnchorButton, HandlePreviousAnchor);
+            RemoveListener(nextAnchorButton, HandleNextAnchor);
+            RemoveListener(moveButton, HandleMove);
+            RemoveListener(cancelButton, HandleCancel);
+            RemoveListener(testRouteButton, StartDebugTestRoute);
+            RemoveListener(resetTestRouteButton, HandleResetTestRoute);
+            _listenersAttached = false;
+        }
+
+        private void SetUnavailable(string reason)
+        {
+            _initializationError = reason;
+            _testRouteActive = false;
+            _testRouteAwaitingMove = false;
+            _lastTargetStatus = null;
+        }
+
+        private string _initializationError;
+
+        private void SetTextIfChanged(TMP_Text text, string value, ref string previous)
+        {
+            if (text == null || string.Equals(previous, value, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            previous = value;
+            text.text = value;
+        }
+
+        private static void SetInteractable(Button button, bool interactable)
+        {
+            if (button != null && button.interactable != interactable)
+            {
+                button.interactable = interactable;
+            }
+        }
+
+        private static void AddListener(Button button, UnityEngine.Events.UnityAction action)
+        {
+            if (button != null)
+            {
+                button.onClick.AddListener(action);
+            }
+        }
+
+        private static void RemoveListener(Button button, UnityEngine.Events.UnityAction action)
+        {
+            if (button != null)
+            {
+                button.onClick.RemoveListener(action);
+            }
+        }
+    }
+}
+
+

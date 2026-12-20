@@ -80,8 +80,9 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(playerFiles, Is.EqualTo(new[]
             {
                 "Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/License.txt",
+                "Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/Worker_Female.fbx",
                 "Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/Worker_Male.fbx"
-            }), "Player character import scope must contain only Worker_Male and its license.");
+            }), "Character import scope must contain only approved Worker_Male, Worker_Female and the shared license.");
             Assert.That(
                 files.Any(path => path.IndexOf("Normals-UnrealEngine", StringComparison.OrdinalIgnoreCase) >= 0),
                 Is.False,
@@ -170,5 +171,7 @@ namespace Hearthvale.Tests.EditMode
         }
     }
 }
+
+
 
 

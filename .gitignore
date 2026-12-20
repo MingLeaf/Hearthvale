@@ -91,3 +91,11 @@ openspec/.cache/
 # Python runtime caches
 __pycache__/
 *.py[cod]
+
+# Locally generated NavMeshData; rebuild from the approved Editor bake command.
+/Assets/_Project/Navigation/
+/Assets/_Project/Navigation.meta
+
+# Local cross-window handoff notes; never committed.
+/Hearthvale-Handoff.md
+

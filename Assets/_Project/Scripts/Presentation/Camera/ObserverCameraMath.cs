@@ -141,6 +141,35 @@ namespace Hearthvale.Presentation.CameraSystem
                 ClampDistance(pose.Distance, config.ObserverMinDistance, config.ObserverMaxDistance));
         }
 
+        /// <summary>
+        /// Projects a horizontal displacement onto the plane perpendicular to a blocking wall normal.
+        /// Collision response uses this to slide along building walls without crossing them.
+        /// </summary>
+        public static Vector3 SlideAlongWall(Vector3 displacement, Vector3 wallNormal)
+        {
+            if (!IsFinite(displacement) || !IsFinite(wallNormal))
+            {
+                return Vector3.zero;
+            }
+
+            displacement.y = 0f;
+            var normal = new Vector3(wallNormal.x, 0f, wallNormal.z);
+            if (displacement.sqrMagnitude <= 0.000001f || normal.sqrMagnitude <= 0.000001f)
+            {
+                return Vector3.zero;
+            }
+
+            normal.Normalize();
+            var slide = displacement - normal * Vector3.Dot(displacement, normal);
+            slide.y = 0f;
+            var maximum = displacement.magnitude;
+            if (slide.sqrMagnitude > maximum * maximum)
+            {
+                slide = slide.normalized * maximum;
+            }
+
+            return slide;
+        }
         public static Quaternion CalculateRotation(float yaw, float pitch)
         {
             return Quaternion.Euler(pitch, yaw, 0f);

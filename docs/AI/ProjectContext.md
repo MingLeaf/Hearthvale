@@ -1,6 +1,6 @@
 # Hearthvale 项目上下文
 
-- 最后核实：2026-12-14
+- 最后核实：2026-12-20
 - 来源：实际文件系统、Unity Editor、MCP 会话和 Git 状态
 
 ## 1. 开发环境
@@ -45,8 +45,9 @@
 - com.unity.testtools.codecoverage 1.2.6
 - com.unity.nuget.newtonsoft-json 3.0.2（由 MCP 包传递依赖）
 - com.coplaydev.unity-mcp v10.3.0（Git 固定 Tag）
+- com.unity.ai.navigation 1.1.7（Unity Companion License，`phase2-npc-runtime-navigation`）
 
-未安装 AI Navigation、SQLite 或生产 LLM SDK。
+已安装 AI Navigation 1.1.7；尚未安装 SQLite 或生产 LLM SDK。本地生成的 `Assets/_Project/Navigation/`（VillageNavMesh.asset + manifest，烘焙固定启用 HeightMesh / `buildHeightMesh=true`）保持 Git ignored，重建流程见 `docs/evidence/phase2-npc-runtime-navigation/LOCAL_NAVIGATION_REBUILD.md`。
 
 ## 4. 代码结构
 
@@ -54,29 +55,30 @@
 
 - Assets/_Project/Scripts/Core：时间与事件基础。
 - Assets/_Project/Scripts/World：世界运行时与昼夜循环。
-- Assets/_Project/Scripts/Presentation：玩家控制、UI 和场景策略。
-- Assets/_Project/Editor：场景、资源、证据、构建和 AI 环境工具。
-- Assets/_Project/Tests/EditMode：145 个测试用例。
-- Assets/_Project/Tests/PlayMode：16 个测试用例，其中 1 个证据捕获测试显式跳过。
+- Assets/_Project/Scripts/Agents：纯 C# NPC 身份/StableId、LocationId-AnchorId 注册表、导航状态/失败契约与模拟策略（`Hearthvale.Agents`，`noEngineReferences`，只依赖 Core）。
+- Assets/_Project/Scripts/Presentation：玩家控制、Camera System（含 2026-12-20 观察模式切向滑动/临时自动抬升碰撞响应）、NPC 运行时（Npc/）、导航（Navigation/）、World Runtime Debug UI 和场景策略。
+- Assets/_Project/Editor：场景、资源、NavMesh 烘焙/Validator、NPC 安装、证据捕获、构建和 AI 环境工具。
+- Assets/_Project/Tests/EditMode：193 个测试用例（167 passed / 26 ignored，最后实际运行 2026-12-20）。
+- Assets/_Project/Tests/PlayMode：59 个测试用例（58 passed / 1 个证据捕获测试显式跳过，最后实际运行 2026-12-20）。
 
-当前没有完整 Agent Runtime、Cognition、LLM、Economy、Quests 或 Persistence 模块。
+`phase2-npc-runtime-navigation` Apply 已落地首名 NPC（`npc.farmer.mira`）的地点注册/室外导航/模拟时间接入与最小 Debug UI，并于 2026-12-20 获用户人工验收通过；`phase2-observer-camera-collision-fix`（2026-12-20）已修复观察相机低于屋顶撞墙卡死：保留不穿建筑，新增沿墙滑动/自动抬升与临时偏移回落，EditMode 193、PlayMode 59、真实 Farm 建筑与证据采集通过，并获用户人工复验通过。当前没有完整 Needs/Utility AI/Behavior Tree、Cognition、LLM、Economy、Quests 或 Persistence 模块。
 
 ## 5. 场景、Prefab 与 UI
 
 - Village 是唯一启用的 Build Settings 场景，GUID 为 48d50c9e36743b5478872439d8aacf31。
-- Village 根路径下包含 Lighting、Camera、WorldRuntime、DebugCanvas、EventSystem、AuthorLayout、Landmarks、Environment、Spawn 和 Player。
-- Player 使用 CharacterController、项目自有 Gameplay Input Actions 和 Generic Avatar 动画。
-- 运行时 UI 使用 uGUI + TextMeshPro；DebugCanvas 由 RuntimeDebugUI 拥有。
-- 项目自有 Prefab 位于 Assets/_Project/Prefabs/Player 和 Assets/_Project/Prefabs/Village。
+- Village 根路径下包含 Lighting、Camera、WorldRuntime、DebugCanvas、EventSystem、AuthorLayout、Landmarks、Environment、Spawn、Player、Navigation（LocationRegistryScene + NavMeshSurface + VillageNavMeshLoader）、Npcs（NpcSimulationCoordinator + FarmerMira）和 DebugCanvas/NpcNavigationPanel（NpcNavigationDebugView）。
+- Player 使用 CharacterController、项目自有 Gameplay Input Actions 和 Generic Avatar 动画；NPC `FarmerMira` 使用 Worker_Female Generic Avatar + 项目自有 URP Lit 材质/Idle-Walk-Run clips（7 个材质槽）+ CharacterController（NpcMotor 唯一移动写入者）。
+- 运行时 UI 使用 uGUI + TextMeshPro；DebugCanvas 由 RuntimeDebugUI 与 NpcNavigationDebugView（ASCII 状态行）拥有；默认字体不含 CJK 字形。
+- 项目自有 Prefab 位于 Assets/_Project/Prefabs/Player、Assets/_Project/Prefabs/Village 和 Assets/_Project/Prefabs/Npcs。
+- 19 个导航锚点为 Transform-only（原 17 + FarmFieldWork + WoodlandEdgeWork；SmithyAnvilWork 局部修正约 0.784 m）。
 - 第三方资源位于 Assets/ThirdParty：OccaSoftware 与 Quaternius 包。
 
 ## 6. Git 现状
 
-- 远程 main 最新已提交基线：dc6fd14，phase1 village scene replacement。
-- 工作区存在用户正在开发的 phase1-player-controller 修改、资源和证据。
-- 本轮 AI 环境建设会新增/修改工具链、文档、Skills、MCP 包清单和少量 Editor 自动化源码。
-- 未执行 Git add、commit、push 或 worktree 删除。
-- 不能把用户现有未提交的玩家控制器改动视为本轮改动。
+- 当前分支 `main`；截至 2026-12-16 的已提交基线 HEAD 为 `20fbcecc3c734e213464c07a6675a31a5c99e86e`（feat: complete phase1 camera system）。
+- 工作区于 2026-12-20 完成 `phase2-npc-runtime-navigation`（53/59 tasks，Task 9.6 人工验收通过）与 `phase2-observer-camera-collision-fix`（17/17 tasks，用户人工 Play Mode 复验通过）的验收标记与本地提交；均未 Archive、未同步正式 Specs、未 push。
+- 既有关联脏文件（`docs/evidence/phase1-camera-system/occlusion-fade/formal-tree-*.png`、`docs/evidence/phase1-village-art-integration/VILLAGE_VALIDATION_REPORT.md`、`docs/evidence/phase1-village-scene-replacement/VILLAGE_VALIDATION_REPORT.md`）在 Apply 基线时已存在，本 Change 不将其视为自身改动。
+- 生成物 `Assets/_Project/Navigation/`、`Builds/` 与 `.ai-tools/` 均保持 Git ignored。
 
 ## 7. 当前 AI 能力
 

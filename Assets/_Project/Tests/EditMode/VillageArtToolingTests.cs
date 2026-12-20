@@ -333,7 +333,7 @@ namespace Hearthvale.Tests.EditMode
                 Assert.That(result.Metrics.RendererCount, Is.GreaterThan(0), "RendererCount");
                 Assert.That(result.Metrics.MaterialCount, Is.GreaterThan(0), "MaterialCount");
                 Assert.That(result.Metrics.ColliderCount, Is.GreaterThan(0), "ColliderCount");
-                Assert.That(result.Metrics.AnchorCount, Is.EqualTo(17), "AnchorCount");
+                Assert.That(result.Metrics.AnchorCount, Is.EqualTo(19), "AnchorCount");
                 Assert.That(result.Metrics.SafetyBoundaryColliderCount, Is.EqualTo(4),
                     "Replacement safety boundary Collider count.");
 
@@ -798,3 +798,4 @@ namespace Hearthvale.Tests.EditMode
         }
     }
 }
+

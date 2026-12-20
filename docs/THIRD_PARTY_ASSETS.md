@@ -44,6 +44,28 @@
 - 材质：FBX 自动材质导入被禁用；六个槽 `Vest/Skin/Pants/Shirt/Hat/Face` 全部重映射到项目自有 URP Lit 材质，不使用第三方纹理。
 - 使用路径：`Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/Worker_Male.fbx`。
 - Git：CC0 资源内容可跟踪；不启用 LFS，不修改第三方源文件，不把 ZIP、临时调查工程或运行时证据纳入受限资源提交。
+### phase2-npc-runtime-navigation: Worker_Female（同包 CC0 角色补充）
+
+- 来源：Quaternius `Ultimate Animated Character Pack`（CC0 1.0 Universal）
+- Change：`phase2-npc-runtime-navigation`
+- 调查与最小导入日期：2026-12-16（Asia/Shanghai）
+- 正式导入范围：仅追加 `Models/Worker_Female.fbx`（2,350,748 bytes，SHA-256 `3C0F386DF2A4C487281F9406E7DC08E28F8AB90C9EF44A06C49D62EAF423073A`）及 `.meta`；同包 `License.txt`（CC0 1.0 Universal）沿用。
+- Avatar/Rig：Generic Avatar `Worker_FemaleAvatar`，`CreateFromThisModel`；`isValid=true`，`isHuman=false`。不假定与 Worker_Male Avatar/Humanoid 动画兼容。
+- 动画：源片段 17 个（含 Idle/Walk/Run）；本项目生成循环副本 `Farmer_Idle.anim`、`Farmer_Walk.anim`、`Farmer_Run.anim` 与 `FarmerLocomotion.controller`（1D Speed Blend Tree）。
+- 视觉适配：`Visual` 均匀缩放 `0.516371`、脚底偏移 `+0.078938 m`；原始 renderer bounds `(1.784779, 3.485863, 1.663525)`，成品约 1.80 m 高。
+- 材质：FBX 自动材质导入关闭（`materialImportMode: None`）；七个槽 `Vest/Skin/Pants/Shirt/Hat/Face/Hair` 全部重映射为项目自有 URP Lit 材质（`Assets/_Project/Materials/Npc/Farmer_*.mat`），不使用第三方纹理。
+- 使用路径：`Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/Worker_Female.fbx`。
+- Git：CC0 资源可跟踪；不启用 Git LFS；不修改第三方源文件；原始 ZIP 继续 Git ignored。
+
+## Current Change: Unity AI Navigation Package
+
+- Change：`phase2-npc-runtime-navigation`
+- 安装日期：2026-12-16（Asia/Shanghai）
+- 包：`com.unity.ai.navigation` `1.1.7`（registry `https://packages.unity.cn`；依赖 `com.unity.modules.ai` `1.0.0`）
+- 许可：Unity Companion License for Unity-dependent projects（包内 `LICENSE.md`，Copyright © 2016 Unity Technologies ApS）
+- 用途：仅使用官方 `NavMeshBuilder`（Editor 本地烘焙）、`NavMeshSurface`（运行时挂载数据）与 `UnityEngine.AI` 路径/采样 API；`VillageNavMeshBaker`、`VillageNavMeshLoader` 与 `NpcNavigationRuntime` 为项目自有代码。
+- 来源与版本控制：通过 `Packages/manifest.json` 与 `Packages/packages-lock.json` 解析，不拷贝或修改包源码；本地生成 `Assets/_Project/Navigation/`（VillageNavMesh.asset + manifest）继续 Git ignored，不随包或派生资源提交。
+- 授权说明：属于 Unity 生态依赖；无第三方 GUID 不代表可公开再分发生成数据，授权审计继续执行。
 ## Historical Change: Quaternius
 
 - 调查与导入日期：2026-12-05（Asia/Shanghai）

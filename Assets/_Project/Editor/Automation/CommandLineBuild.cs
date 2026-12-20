@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Hearthvale.Editor.Navigation;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -24,6 +25,16 @@ namespace Hearthvale.Editor.Automation
                 .Where(scene => scene.enabled)
                 .Select(scene => scene.path)
                 .ToArray();
+
+            if (!VillageNavMeshBaker.TryValidateLocalForBuild(out var navMeshError))
+            {
+                throw new BuildFailedException("Local NavMesh validation failed before Windows build: " + navMeshError);
+            }
+
+            if (!VillageNavigationValidator.TryValidate(out _, out var navigationSummary))
+            {
+                throw new BuildFailedException("Village navigation validation failed before Windows build: " + navigationSummary);
+            }
 
             if (scenes.Length == 0)
             {
@@ -70,3 +81,4 @@ namespace Hearthvale.Editor.Automation
         }
     }
 }
+

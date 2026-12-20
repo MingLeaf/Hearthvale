@@ -1,4 +1,6 @@
 using System.Collections;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -18,6 +20,8 @@ namespace Hearthvale.Tests.PlayMode
     public sealed class CameraSystemPlayModeTests
     {
         private const string VillageScenePath = "Assets/_Project/Scenes/Village.unity";
+
+        private const string ObserverCollisionEvidenceDirectory = "docs/evidence/phase2-observer-camera-collision-fix";
 
 
 
@@ -219,6 +223,134 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(Object.FindObjectsOfType<PlayerController>(true), Has.Length.EqualTo(1));
         }
 
+        [UnityTest]
+        public IEnumerator ObserverCameraClearsFormalBuildingWallWithoutStuckOrPenetration()
+        {
+            yield return LoadVillage();
+            var controller = FindCameraSystem();
+            yield return WaitFrames(10);
+            Assert.That(controller.IsInitialized, Is.True, controller.InitializationError);
+            Assert.That(controller.RequestToggle(), Is.True);
+            yield return WaitForPhase(controller, CameraTransitionPhase.StableObserver,
+                controller.Rig.Config.TransitionDuration + 1f);
+
+            var rig = controller.Rig;
+            var config = rig.Config;
+            var root = GameObject.Find("Village").transform;
+            var seedPose = CreateFormalBuildingObserverPose(root, out var building, out var wallPoint, out var inward);
+            Assert.That(building.bounds.max.y, Is.GreaterThan(10f));
+            Assert.That(seedPose.CameraPosition.y, Is.LessThan(building.bounds.max.y));
+            rig.SetStableObserver(seedPose);
+            rig.TargetCamera.transform.position = seedPose.CameraPosition;
+            rig.TargetCamera.transform.rotation = seedPose.Rotation;
+            Physics.SyncTransforms();
+            Assert.That(building.bounds.Contains(rig.TargetCamera.transform.position), Is.False);
+            Assert.That(rig.TargetCamera.transform.position.y, Is.LessThan(building.bounds.max.y));
+
+            var initialPitch = rig.CurrentObserverPose.Pitch;
+            var initialDistance = rig.CurrentObserverPose.Distance;
+            var input = new ObserverCameraInput(Vector2.up, false, Vector2.zero, 0f);
+            var peakLift = 0f;
+            var passedBuilding = false;
+            var deadline = Time.realtimeSinceStartup + 8f;
+            while (Time.realtimeSinceStartup < deadline && !passedBuilding)
+            {
+                yield return null;
+                var position = rig.TargetCamera.transform.position;
+                Assert.That(OverlapsCollider(building, position, config.CameraCollisionRadius - 0.02f), Is.False,
+                    $"Formal observer camera sphere penetrated building at {position:F3}.");
+                peakLift = Mathf.Max(peakLift, rig.CurrentObserverLift);
+                Assert.That(rig.CurrentObserverPose.Pitch, Is.EqualTo(initialPitch).Within(0.001f));
+                Assert.That(rig.CurrentObserverPose.Distance, Is.EqualTo(initialDistance).Within(0.001f));
+                passedBuilding = VertexProgress(position, wallPoint, inward) > 19f;
+                if (!passedBuilding)
+                {
+                    rig.SetObserverInput(input);
+                }
+            }
+
+            Assert.That(passedBuilding, Is.True,
+                $"Formal observer camera stayed blocked. pos={rig.TargetCamera.transform.position:F3}, lift={rig.CurrentObserverLift:F3}.");
+            Assert.That(peakLift, Is.GreaterThan(0.5f), "Formal observer camera should visibly lift over the roof.");
+            Assert.That(peakLift, Is.LessThanOrEqualTo(config.ObserverCollisionLiftMaxHeight + 0.001f));
+            Assert.That(controller.Phase, Is.EqualTo(CameraTransitionPhase.StableObserver));
+
+            var settleDeadline = Time.realtimeSinceStartup + 4f;
+            while (Time.realtimeSinceStartup < settleDeadline && rig.CurrentObserverLift > 0.05f)
+            {
+                yield return null;
+            }
+
+            Assert.That(rig.CurrentObserverLift, Is.LessThanOrEqualTo(0.05f),
+                "Formal observer collision lift should ease back after clearing the building.");
+        }
+
+        [UnityTest]
+        public IEnumerator CaptureObserverCameraBuildingResponseFrames()
+        {
+            yield return LoadVillage();
+            var controller = FindCameraSystem();
+            yield return WaitFrames(10);
+            Assert.That(controller.IsInitialized, Is.True, controller.InitializationError);
+            Assert.That(controller.RequestToggle(), Is.True);
+            yield return WaitForPhase(controller, CameraTransitionPhase.StableObserver,
+                controller.Rig.Config.TransitionDuration + 1f);
+
+            var rig = controller.Rig;
+            var config = rig.Config;
+            var root = GameObject.Find("Village").transform;
+            var seedPose = CreateFormalBuildingObserverPose(root, out var building, out var wallPoint, out var inward);
+            rig.SetStableObserver(seedPose);
+            rig.TargetCamera.transform.position = seedPose.CameraPosition;
+            rig.TargetCamera.transform.rotation = seedPose.Rotation;
+            Physics.SyncTransforms();
+
+            var directory = PrepareEvidenceFramesDirectory("building-lift");
+            var rows = new System.Collections.Generic.List<string>
+            {
+                "frame\tcamera_x\tcamera_y\tcamera_z\tlift\tpivot_x\tpivot_y\tpivot_z\tpitch\tdistance\tpenetrating"
+            };
+            var input = new ObserverCameraInput(Vector2.up, false, Vector2.zero, 0f);
+            var frame = 0;
+            var peakLift = 0f;
+            var passedBuilding = false;
+            var nextCaptureAt = Time.realtimeSinceStartup;
+            var deadline = Time.realtimeSinceStartup + 10f;
+            while (Time.realtimeSinceStartup < deadline && (!passedBuilding || rig.CurrentObserverLift > 0.05f))
+            {
+                yield return null;
+                var position = rig.TargetCamera.transform.position;
+                var penetrating = OverlapsCollider(building, position, config.CameraCollisionRadius - 0.02f);
+                Assert.That(penetrating, Is.False,
+                    $"Captured observer camera penetrated formal building at {position:F3}.");
+                peakLift = Mathf.Max(peakLift, rig.CurrentObserverLift);
+                if (!passedBuilding)
+                {
+                    passedBuilding = VertexProgress(position, wallPoint, inward) > 19f;
+                }
+
+                if (!passedBuilding)
+                {
+                    rig.SetObserverInput(input);
+                }
+
+                if (Time.realtimeSinceStartup >= nextCaptureAt && frame < 64)
+                {
+                    CaptureObserverFrame(rig.TargetCamera, Path.Combine(directory, $"frame-{frame + 1:00}.png"));
+                    rows.Add(FormatObserverCaptureRow(frame + 1, rig, penetrating));
+                    frame++;
+                    nextCaptureAt = Time.realtimeSinceStartup + 0.12f;
+                }
+            }
+
+            File.WriteAllLines(Path.Combine(directory, "manifest.tsv"), rows);
+            Assert.That(passedBuilding, Is.True,
+                $"Evidence capture did not clear the formal building. pos={rig.TargetCamera.transform.position:F3}, lift={rig.CurrentObserverLift:F3}.");
+            Assert.That(peakLift, Is.GreaterThan(0.5f), "Evidence capture did not show collision lift.");
+            Assert.That(frame, Is.GreaterThanOrEqualTo(4), "Evidence capture produced too few frames.");
+            Assert.That(rig.CurrentObserverLift, Is.LessThanOrEqualTo(0.05f), "Lift did not settle after clearing the building.");
+        }
+
         [UnityTearDown]
         public IEnumerator TearDownVillage()
         {
@@ -263,6 +395,123 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(controller.Phase, Is.EqualTo(phase));
         }
 
+        private static ObserverCameraPose CreateFormalBuildingObserverPose(
+            Transform root,
+            out Collider building,
+            out Vector3 wallPoint,
+            out Vector3 inward)
+        {
+            var buildingObject = root.Find("Landmarks/Farm/Collision/Buildings/Plane.022");
+            Assert.That(buildingObject, Is.Not.Null);
+            building = buildingObject.GetComponent<Collider>();
+            Assert.That(building, Is.Not.Null);
+            var rayOrigin = new Vector3(building.bounds.center.x, 7f, building.bounds.min.z - 6f);
+            Assert.That(Physics.Raycast(rayOrigin, Vector3.forward, out var wallHit, 60f, ~0, QueryTriggerInteraction.Ignore),
+                Is.True, "No real wall was found on the formal Farm building.");
+            Assert.That(wallHit.collider, Is.SameAs(building));
+            wallPoint = wallHit.point;
+            inward = -new Vector3(wallHit.normal.x, 0f, wallHit.normal.z).normalized;
+            var outward = -inward;
+            var cameraStart = new Vector3(wallHit.point.x, 7.5f, wallHit.point.z) + outward * 5f;
+            const float pitch = 30f;
+            const float distance = 12f;
+            var horizontal = distance * Mathf.Cos(pitch * Mathf.Deg2Rad);
+            var pivotXZ = cameraStart + inward * horizontal;
+            var yaw = Mathf.Atan2(inward.x, inward.z) * Mathf.Rad2Deg;
+            return new ObserverCameraPose(new Vector3(pivotXZ.x, 1.5f, pivotXZ.z), yaw, pitch, distance);
+        }
+
+        private static float VertexProgress(Vector3 cameraPosition, Vector3 wallPoint, Vector3 inward)
+        {
+            return Vector3.Dot(new Vector3(cameraPosition.x - wallPoint.x, 0f, cameraPosition.z - wallPoint.z), inward);
+        }
+        private static bool OverlapsCollider(Collider obstacle, Vector3 position, float radius)
+        {
+            var colliders = Physics.OverlapSphere(position, radius, ~0, QueryTriggerInteraction.Ignore);
+            for (var index = 0; index < colliders.Length; index++)
+            {
+                if (colliders[index] == obstacle)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        private static void CaptureObserverFrame(Camera camera, string path)
+        {
+            const int width = 960;
+            const int height = 540;
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var renderTexture = RenderTexture.GetTemporary(
+                width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var previousTarget = camera.targetTexture;
+            var previousActive = RenderTexture.active;
+            try
+            {
+                camera.targetTexture = renderTexture;
+                camera.Render();
+                RenderTexture.active = renderTexture;
+                var texture = new Texture2D(width, height, TextureFormat.RGB24, false, false);
+                try
+                {
+                    texture.ReadPixels(new Rect(0f, 0f, width, height), 0, 0);
+                    texture.Apply(false, false);
+                    File.WriteAllBytes(path, texture.EncodeToPNG());
+                }
+                finally
+                {
+                    Object.Destroy(texture);
+                }
+            }
+            finally
+            {
+                camera.targetTexture = previousTarget;
+                RenderTexture.active = previousActive;
+                RenderTexture.ReleaseTemporary(renderTexture);
+            }
+        }
+
+        private static string FormatObserverCaptureRow(int frame, CameraRigController rig, bool penetrating)
+        {
+            var cameraPosition = rig.TargetCamera.transform.position;
+            var pivot = rig.CurrentObserverPose.Pivot;
+            return string.Join("\t", new[]
+            {
+                frame.ToString(CultureInfo.InvariantCulture),
+                F(cameraPosition.x),
+                F(cameraPosition.y),
+                F(cameraPosition.z),
+                F(rig.CurrentObserverLift),
+                F(pivot.x),
+                F(pivot.y),
+                F(pivot.z),
+                F(rig.CurrentObserverPose.Pitch),
+                F(rig.CurrentObserverPose.Distance),
+                penetrating ? "1" : "0"
+            });
+        }
+
+        private static string F(float value)
+        {
+            return value.ToString("F3", CultureInfo.InvariantCulture);
+        }
+
+        private static string PrepareEvidenceFramesDirectory(string name)
+        {
+            var root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            var directory = Path.Combine(root, ObserverCollisionEvidenceDirectory, name);
+            if (Directory.Exists(directory))
+            {
+                foreach (var file in Directory.GetFiles(directory, "*.png"))
+                {
+                    File.Delete(file);
+                }
+            }
+
+            Directory.CreateDirectory(directory);
+            return directory;
+        }
         private static CameraSystemController FindCameraSystem()
         {
             return Object.FindObjectsOfType<CameraSystemController>(true).Single();

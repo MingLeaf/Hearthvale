@@ -20,7 +20,7 @@
 
 - Unity Editor 版本文件记录为 `2022.3.62f3c1`，修订号 `1623fc0bbb97`。
 - Packages 已解析 URP `14.0.12` 和 Input System `1.14.2`，并保留 UGUI `1.0.0`、TextMeshPro `3.0.7`、Test Framework `1.1.33`。
-- AI Navigation、Newtonsoft.Json 和 SQLite 尚未安装，等待后续对应 Change。
+- AI Navigation `1.1.7` 已由 `phase2-npc-runtime-navigation` 安装并验证；Newtonsoft.Json 和 SQLite 尚未安装，等待后续对应 Change。
 - Graphics 与全部 Quality Level 引用同一 URP Asset；使用单一 Forward Universal Renderer，无自定义 Renderer Feature。
 - Player Settings 使用 Input System only；玩家控制使用项目自有 `Gameplay` Action Map（Move/Sprint），没有旧 Input Manager API。
 - Force Text 和 Visible Meta Files 已启用；第三方模型、纹理、自研 Prefab、材质、渲染设置与测试资源的 `.meta` 审计完整。
@@ -31,7 +31,8 @@
 - 任务 3.2–3.6 已通过 Unity Editor API、文档检查和人工空间检查；第 4 组静态碰撞、Spawn 与 17 锚点验证已通过。固定光向、暖橙黄白天、深蓝午夜、编辑态无全屏雾、Runtime 低密度环境色雾、`1x/2x/4x/10x` 与 Shutdown 恢复均已由定向 EditMode/PlayMode 验证覆盖。此前完整 EditMode 的 `96 passed / 0 failed / 26 ignored` 仅作为历史结果，最终全量回归仍须复跑。
 - 正式区域的视觉依据、坐标范围、Spawn 与锚点静态测量见 `docs/evidence/phase1-village-scene-replacement/LAYOUT_MAPPING.md` 与 `COLLISION_ANCHOR_MEASUREMENTS.tsv`；静态 Collider 验收不覆盖实际角色移动、CharacterController 或 NPC 寻路。
 - Draw Call、FPS 与 GPU Frame Time 未测量。玩家 CharacterController 已通过自动化出生、输入、代表障碍、时间倍率联动与重载验证；两桥双向、全区域、17 锚点、水域/悬崖/边界和实际动画观感已由用户 Play Mode 人工验收 PASS。NavMesh 与 NPC 寻路尚未验证。
-- 后续 AI Navigation、具体输入映射、NPC、玩法系统和持久化由独立 Change 配置。
+- `phase2-npc-runtime-navigation` Apply（2026-12-16 实测）：正式 Village 增加唯一 `NpcSimulationCoordinator`（`Village/Npcs`）、唯一 `NpcRuntimeAgent`（`npc.farmer.mira`，农夫米拉，初始锚点 `anchor.farm.field_work`）、`LocationRegistryScene` + `VillageNavMeshLoader` + `NavMeshSurface`（`Village/Navigation`，场景 `navMeshData = null`）及 `NpcNavigationDebugView`（`Village/DebugCanvas/NpcNavigationPanel`）。原 17 锚点保留并新增 `FarmFieldWork`、`WoodlandEdgeWork`（共 19，全部 Transform-only）；`SmithyAnvilWork` 局部修正为 `(6.875, 0.029, -9.724)`（约 0.784 m）成为合法室外 NavMesh 站立点。本地生成的 `VillageNavMesh.asset` 与 manifest 位于 `Assets/_Project/Navigation/Generated/`（Git ignored，运行时由 `VillageNavMeshLoader` 从 Resources 加载）。Agent Type 0 为 `radius 0.40 / height 1.80 / slope 45 / climb 0.30 / cell 0.125 / tile 128 / minRegion 2 / buildHeightMesh true`，walkable mask = `1`；Validator 实测 `errors=0; anchors=19; bridges=2`，19 锚点全部 Complete，`bridge`/`bridge2` 各自 W→E/E→W `PathComplete` 且 `crossesOwnBridge=True`。PlayMode 实际通过 19 锚点全路线与两桥、桥边/河岸/建筑负向、Player 阻挡有界失败、Pause/倍率/超限、禁用重启用/session 重建/NavMesh 失效重绑定；EditMode 185（159 passed / 0 failed / 26 ignored）、PlayMode 45（44 passed / 0 failed / 1 Explicit skipped）、Windows Development Build 构建并实际启动成功，等待人工 Play Mode 验收。2026-12-18 桥边 HeightMesh 修订（`buildHeightMesh=true`）：故障点 `(-2.401, 0.058, 0.081)` 的 `SamplePosition.y` 由 0.2127 修正为 0.0502；新增桥边站立 EditMode 回归与 `FarmFieldWork -> MarketStall01` PlayMode 回归；最新回归 EditMode 186（160 passed / 0 failed / 26 ignored）、PlayMode 53（52 passed / 0 failed / 1 Explicit skipped），Windows Build 成功。NPC 运行时与导航的长期边界见 10.4。
+- 后续具体输入映射、玩法系统、Needs/Utility AI/Behavior Tree、对话、回家/睡眠抽象室内状态和持久化由独立 Change 配置；本 Change 不实现。
 
 ## 3. 设计原则
 
@@ -259,18 +260,28 @@
 - 正式 Village 只保留一个实际渲染 Camera、一个 AudioListener、一个 EventSystem、一个 WorldBootstrap 和一个 Player。`TemporaryPlayerFollowCamera` 已退役，不得恢复为第二 Camera 驱动者。
 - Resident 使用固定 yaw/pitch、平滑跟随和目标高度；玩家移动继续使用 Camera 水平基。球体投射优先选择最近批准障碍，安全距离优先于配置的最小跟随距离，缓冲饱和或初始重叠时回到最后安全位姿。
 - Observer 使用独立 Pivot，支持 WASD 平面移动、Shift 加速、右键鼠标旋转、滚轮缩放及正式地图边界/俯仰/距离限制。总览距离必须覆盖整个当前 Village。
+- Observer 碰撞响应（2026-12-20，`phase2-observer-camera-collision-fix`）：直接安全候选 → 障碍切向滑动 → 配置上限内临时自动抬升（默认 `observerCollisionLiftMaxHeight=24m`、`observerCollisionLiftSmoothTime=0.14s`） → 无安全解保持最后安全位姿。抬升不写回用户请求的 Pivot/Yaw/Pitch/Distance，障碍解除/退出模式后平滑回落或清零；全程复用批准 Collider 白名单、固定缓冲区和最终路径验证，Resident 弹簧臂行为不变。
 - 模式切换由单一 `RequestToggle()` 入口接收 V/UI 按钮请求，过渡中不排队重复请求。过渡逐帧做路径碰撞检查，受阻挡时在 hard limit 内安全中止，不允许无限卡住或为满足时长强制穿模。
 - 相机模式切换不得主动暂停、恢复、重置或修改 WorldClock。切换保留下暂停与倍率状态；运行中的权威日历继续推进，暂停时保持不变。Camera 操作和过渡只消费客户端 unscaled frame time，不修改全局 `Time.timeScale`。
 - 建筑、树木、道具、桥和大障碍的碰撞代理可映射到可视 Renderer 做运行时透明；所有 shared materials、RenderQueue、ShadowCastingMode、alpha/keywords 必须在遮挡解除、模式退出、组件禁用和场景卸载时恢复。第三方源材质不得修改。
 - RuntimeScenePolicy 只允许 CameraSystemController、CameraInputReader 位于 `Village/Camera`，CameraRigController、CameraOcclusionFade 位于 `Village/Camera/VillageCamera`，RuntimeModeUI 位于 `Village/DebugCanvas/ModePanel`；额外 Camera 驱动、临时跟随或任意 MonoBehaviour 不得整体豁免。
 
 - RuntimeScenePolicy 只按精确路径允许 World Runtime、Debug UI、Player 角色职责和临时相机适配；Player 子树、任意 Animator、额外玩家或相机输入/缩放/模式逻辑均不得整体豁免。
+### 10.4 NPC Runtime & Navigation 长期边界
+
+- 导航权威：`NpcNavigationRuntime` 使用 `NavMesh.CalculatePath` + `NpcMotor` 内的 `CharacterController.Move` 作为唯一位置/碰撞写入者；禁止直接用 Transform 跑路径、传送、Warp 或吸附到 NavMesh；不引入 `NavMeshAgent`，不做自研 A*、ORCA/RVO、复杂 steering 或动态 NavMesh。
+- 地点与锚点：`LocationId` 表示业务地点（family/tavern/smithy/market/residences/woodland），`AnchorId` 表示实际室外导航目标 Transform；19 锚点仅为 Transform-only，建筑内部/屋顶/水域/悬崖/地图外不得成为导航目标；建筑 Collider 保留，不新增 NavMeshLink/室内/门/场景传送。后续回家/睡眠采用抽象室内状态（先真实抵达住宅入口，再隐藏表现并停止导航/实体碰撞，保留身份/运行时状态/模拟生命周期；离开时从安全入口恢复）——该状态**不在本 Change 实现**。
+- 路径安全（本地校验 + 有界恢复）：`TryEvaluateStanding` 做 `NavMesh.SamplePosition`（0.30 m，Walkable Mask 1；水平 ≤0.15 m，高度 ≤0.20 m）+ 对 `Village/Environment/Collision/{Ground,Paths,Bridges}` 的真实向下承载探针（坡度 ≤45.5°，与 NavMesh 高差 ≤0.20 m）；石桥 3 cm 台阶等允许在 0.08 m 环向探针找到坡度合法且高差 ≤ stepOffset(0.30 m) 的承载面时按可攀爬台阶接受，否则失败。逐角点跟随：角点容差 0.05 m、单子步 ≤0.05 s（≤0.105 m）且不越过当前角点；整段用 0.20 m 间隔采样 + 水平 ≤0.15 m 防止切角；`CharacterController.Move` 后复核真实位置与“沿路径剩余距离有效减少”的进展（阈值 max(0.005 m, requested*0.1)，停滞窗 1.0 s，碰撞滑动不计进展）。异常即停止；当前位置仍合法时最多自动重算一次，否则 `Failed` 并给出 `OriginOffNavMesh/TargetOffNavMesh/InvalidStandingSurface/PathDeviation/NavMeshBlocked/BlockedByPlayer/BlockedByObstacle/Stuck` 等明确原因；不无限重试。
+- 模拟时间：`NpcSimulationCoordinator`（ExecutionOrder 110，位于 `WorldBootstrap` 之后）每实体每帧最多消费一次 `(WorldRuntimeSession, SimulationFrameIndex)`；`WorldBootstrap.Update` 以 `Time.unscaledDeltaTime` 驱动 `WorldRuntimeSession.Advance`，`LastSimulationDeltaSeconds = 日历增量 / 60`；NPC 单帧上限 5.0 模拟秒、最大子步 0.05 s、速度 2.1 m/s；超限/非法 delta 在第一个导航子步前 fail-fast（不积压/不补偿/不传送）；Paused 冻结且非错误；1x/2x/4x/10x 只按权威模拟时间推进；组件禁用重启用、session 重建/失效、NavMesh 失效/恢复时停止消费旧状态并重新绑定。不得改动 `WorldClock`/`WorldRuntimeSession`/`PlayerController`/Camera 核心契约。
+- 动画：Animator `updateMode=Normal`、`cullingMode=AlwaysAnimate`、`applyRootMotion=false`；Moving 的 `Speed` 来自实际水平位移/已消费模拟秒，playback 由 `consumedSimulationSeconds / unscaledFrameSeconds` 得出；Idle/Arrived/Blocked/Cancelled 等停止移动状态 Speed 归零并正常播放 Idle（不冻结行走姿态）；世界暂停冻结 playback 保持姿态、恢复不补播；超限/初始化失败清移动动画。
+- 本地 NavMesh：项目自有碰撞代理烘焙（Walkable: Ground/Paths/Bridges；Blockers: Trees/LargeObstacles/Cliffs/Water/SafetyBoundary/5 个 Landmark Collision；ModifierBox: Buildings + water/water-bed → Not Walkable）；生成数据在 `Assets/_Project/Navigation/`（Git ignored），场景不序列化 navMeshData，运行时经 Resources 加载；Editor 烘焙命令 + 来源/几何指纹 + Validator（19 锚点 Complete、双桥各自双向、禁止区/作者 Collider 状态）+ 构建前缺失/过期检查；重建流程见 `docs/evidence/phase2-npc-runtime-navigation/LOCAL_NAVIGATION_REBUILD.md`。
+- 明确非范围：Needs、Utility AI、Behavior Tree、LLM、动态避障、对话、经济、记忆、持久化、回家/睡眠/抽象室内状态、室内场景/美术/门/传送。
 ## 11. 依赖与程序集策略
 
 - 所有依赖必须兼容 Unity 2022.3。
 - `Packages/manifest.json` 和 `Packages/packages-lock.json` 纳入 Git。
 - 新增依赖前需要说明用途、版本、许可证、原生库、平台兼容性和回滚方案。
-- URP `14.0.12` 与 Input System `1.14.2` 已由 Phase 1 工程基础 Change 锁定并验证；AI Navigation、Newtonsoft.Json、SQLite 的具体版本仍待对应 Change 锁定。
+- URP `14.0.12` 与 Input System `1.14.2` 已由 Phase 1 工程基础 Change 锁定并验证；AI Navigation `1.1.7` 由 `phase2-npc-runtime-navigation` 锁定并验证（Unity Companion License，依赖 `com.unity.modules.ai 1.0.0`，registry 包）；Newtonsoft.Json、SQLite 的具体版本仍待对应 Change 锁定。
 - Assembly Definition 按真实模块边界逐步引入，避免循环依赖和空程序集。
 - 禁止修改 `Assets/ThirdParty/` 中第三方源码；需要补丁时优先隔离适配层并记录原因。
 
@@ -325,9 +336,9 @@
 ## 15. 待决技术问题
 
 - SQLite 在 Unity Windows/编辑器环境的兼容实现与线程模型；
-- AI Navigation 版本、烘焙策略和导航数据存档方式；
+- 多 NPC 规模下的 NavMesh 数据版本/重建流程、存档与迁移策略（本 Change 已确定单 NPC 本地烘焙与运行时 Resources 加载；未涉及存档）；
 - LLM/Embedding Provider 的实际端点、模型、维度和上下文预算；
 - 强类型 EventBus 的最小实现边界；
-- 模拟时间缩放下的行为树与导航一致性；
+- 模拟时间缩放下的行为树与多 NPC 调度一致性（单 NPC 导航模拟时间消费已由本 Change 验证）；
 - 存档 Schema、迁移和数据库加密/完整性需求；
 - 最低性能基准对应的地图规模、NPC 数量与测试硬件。

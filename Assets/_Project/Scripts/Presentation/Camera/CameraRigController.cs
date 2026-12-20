@@ -10,6 +10,7 @@ namespace Hearthvale.Presentation.CameraSystem
         private const int OverlapCapacity = 24;
         private const float GroundProbeTop = 120f;
         private const float GroundProbeDistance = 240f;
+        private const float ObserverLiftEpsilon = 0.001f;
 
         [SerializeField] private UnityEngine.Camera targetCamera;
         [SerializeField] private Transform followTarget;
@@ -24,6 +25,8 @@ namespace Hearthvale.Presentation.CameraSystem
         private ObserverCameraInput _observerInput;
         private float _observerZoomTargetDistance;
         private float _observerZoomVelocity;
+        private float _observerLift;
+        private float _observerLiftVelocity;
         private Vector3 _residentVelocity;
         private Vector3 _transitionStartPosition;
         private Quaternion _transitionStartRotation;
@@ -40,6 +43,7 @@ namespace Hearthvale.Presentation.CameraSystem
         public bool IsInitialized => _initialized;
         public CameraTransitionPhase Phase => _phase;
         public ObserverCameraPose CurrentObserverPose => _observerPose;
+        public float CurrentObserverLift => _observerLift;
         public CameraSystemConfig Config => config;
         public UnityEngine.Camera TargetCamera => targetCamera;
         public string InitializationError { get; private set; }
@@ -106,6 +110,7 @@ namespace Hearthvale.Presentation.CameraSystem
             }
 
             _phase = CameraTransitionPhase.StableResident;
+            ResetObserverLift();
             _residentVelocity = Vector3.zero;
             var followPoint = GetResidentFollowPoint();
             var desired = followPoint + config.ResidentWorldOffset;
@@ -126,6 +131,7 @@ namespace Hearthvale.Presentation.CameraSystem
             }
 
             _phase = CameraTransitionPhase.EnteringObserver;
+            ResetObserverLift();
             _observerPose = ObserverCameraMath.ClampPose(targetPose, config);
             _observerZoomTargetDistance = _observerPose.Distance;
             _observerZoomVelocity = 0f;
@@ -145,6 +151,7 @@ namespace Hearthvale.Presentation.CameraSystem
             }
 
             _phase = CameraTransitionPhase.ReturningResident;
+            ResetObserverLift();
             _transitionStartPosition = transform.position;
             _transitionStartRotation = transform.rotation;
             UpdateTransitionTargetForResident();
@@ -155,6 +162,7 @@ namespace Hearthvale.Presentation.CameraSystem
         public void AbortToResident()
         {
             _phase = CameraTransitionPhase.StableResident;
+            ResetObserverLift();
             _residentVelocity = Vector3.zero;
             _transitionFinishedReported = true;
         }
@@ -162,6 +170,7 @@ namespace Hearthvale.Presentation.CameraSystem
         public void AbortToObserver(ObserverCameraPose pose)
         {
             _phase = CameraTransitionPhase.StableObserver;
+            ResetObserverLift();
             _observerPose = ObserverCameraMath.ClampPose(pose, config);
             _observerZoomTargetDistance = _observerPose.Distance;
             _observerZoomVelocity = 0f;
@@ -171,6 +180,7 @@ namespace Hearthvale.Presentation.CameraSystem
         public void SetStableObserver(ObserverCameraPose pose)
         {
             _phase = CameraTransitionPhase.StableObserver;
+            ResetObserverLift();
             _observerPose = ObserverCameraMath.ClampPose(pose, config);
             _observerZoomTargetDistance = _observerPose.Distance;
             _observerZoomVelocity = 0f;
@@ -245,10 +255,11 @@ namespace Hearthvale.Presentation.CameraSystem
                 occlusionFade.ReleaseAll();
             }
 
+            var step = Mathf.Max(0f, deltaTime);
             var pose = _observerPose;
             var planarDirection = ObserverCameraMath.ResolvePlanarDirection(_observerInput.Move, pose.Yaw);
             var speed = config.ObserverPanSpeed * (_observerInput.Boost ? config.ObserverBoostMultiplier : 1f);
-            var pivot = pose.Pivot + planarDirection * speed * Mathf.Max(0f, deltaTime);
+            var planarDelta = planarDirection * speed * step;
 
             var yaw = ObserverCameraMath.WrapYaw(pose.Yaw + _observerInput.RotateDelta.x * config.ObserverRotateDegreesPerPixel);
             var pitch = ObserverCameraMath.ClampPitch(
@@ -270,33 +281,315 @@ namespace Hearthvale.Presentation.CameraSystem
                 ref _observerZoomVelocity,
                 config.ObserverZoomSmoothTime,
                 Mathf.Infinity,
-                Mathf.Max(0f, deltaTime));
+                step);
             if (Mathf.Abs(distance - _observerZoomTargetDistance) <= 0.001f)
             {
                 distance = _observerZoomTargetDistance;
                 _observerZoomVelocity = 0f;
             }
 
-            pivot = ObserverCameraMath.ClampPivot(
+            var requestedPivot = ResolveObserverPivot(pose.Pivot + planarDelta);
+            var requestedPose = new ObserverCameraPose(requestedPivot, yaw, pitch, distance);
+            var moved = false;
+
+            if (TryResolveObserverPose(requestedPose, _observerLift, out var candidatePosition, out var candidateRotation, out var blockingContact))
+            {
+                ApplyObserverPose(requestedPose, candidatePosition, candidateRotation, step);
+                moved = true;
+            }
+            else
+            {
+                var slideDelta = ObserverCameraMath.SlideAlongWall(planarDelta, blockingContact.Normal);
+                if (slideDelta.sqrMagnitude > 0.000001f)
+                {
+                    var slidPivot = ResolveObserverPivot(pose.Pivot + slideDelta);
+                    var slidPose = new ObserverCameraPose(slidPivot, yaw, pitch, distance);
+                    if (TryResolveObserverPose(slidPose, _observerLift, out var slidPosition, out var slidRotation, out _))
+                    {
+                        ApplyObserverPose(slidPose, slidPosition, slidRotation, step);
+                        moved = true;
+                    }
+                }
+
+                if (!moved && TryRaiseObserverLift(pose, requestedPose, blockingContact, step, out var liftedPosition, out var liftedRotation))
+                {
+                    SetCameraTransform(liftedPosition, liftedRotation);
+                }
+            }
+
+            _observerInput = default;
+        }
+
+        private Vector3 ResolveObserverPivot(Vector3 pivot)
+        {
+            var clamped = ObserverCameraMath.ClampPivot(
                 pivot,
                 config.ObserverPivotMinX,
                 config.ObserverPivotMaxX,
                 config.ObserverPivotMinZ,
                 config.ObserverPivotMaxZ,
                 config.ObserverMinHeight);
-            if (TryResolveGroundHeight(pivot, out var groundHeight))
+            if (TryResolveGroundHeight(clamped, out var groundHeight))
             {
-                pivot.y = Mathf.Max(config.ObserverMinHeight, groundHeight + config.ObserverGroundOffset);
+                clamped.y = Mathf.Max(config.ObserverMinHeight, groundHeight + config.ObserverGroundOffset);
             }
 
-            _observerPose = new ObserverCameraPose(pivot, yaw, pitch, distance);
-            var desired = _observerPose.CameraPosition;
-            var safeTarget = ResolveSafeCameraTarget(_observerPose.Pivot, desired);
-            var safe = ClampCameraMotion(transform.position, safeTarget);
-            SetCameraTransform(safe, _observerPose.Rotation);
-            _observerInput = default;
+            return clamped;
         }
 
+        private bool TryResolveObserverPose(
+            ObserverCameraPose pose,
+            float lift,
+            out Vector3 position,
+            out Quaternion rotation,
+            out CameraObstacleContact blocking)
+        {
+            var clampedLift = Mathf.Clamp(lift, 0f, config.ObserverCollisionLiftMaxHeight);
+            position = pose.CameraPosition + Vector3.up * clampedLift;
+            rotation = CalculateObserverRotation(pose, position, clampedLift);
+            blocking = default(CameraObstacleContact);
+            if (!ObserverCameraMath.IsFinite(position))
+            {
+                return false;
+            }
+
+            return TrySweepObserverCamera(transform.position, position, out blocking);
+        }
+
+        private static Quaternion CalculateObserverRotation(ObserverCameraPose pose, Vector3 position, float lift)
+        {
+            if (lift <= ObserverLiftEpsilon)
+            {
+                return pose.Rotation;
+            }
+
+            var look = pose.Pivot - position;
+            if (look.sqrMagnitude <= 0.000001f)
+            {
+                return pose.Rotation;
+            }
+
+            return Quaternion.LookRotation(look.normalized, Vector3.up);
+        }
+
+        private void ApplyObserverPose(ObserverCameraPose pose, Vector3 position, Quaternion rotation, float deltaTime)
+        {
+            _observerPose = pose;
+            SetCameraTransform(position, rotation);
+            RecoverObserverLift(pose, position, deltaTime);
+        }
+
+        private void RecoverObserverLift(ObserverCameraPose pose, Vector3 currentPosition, float deltaTime)
+        {
+            if (_observerLift <= ObserverLiftEpsilon)
+            {
+                _observerLift = 0f;
+                _observerLiftVelocity = 0f;
+                return;
+            }
+
+            if (_observerLiftVelocity > 0f)
+            {
+                _observerLiftVelocity = 0f;
+            }
+
+            var nextLift = Mathf.SmoothDamp(
+                _observerLift,
+                0f,
+                ref _observerLiftVelocity,
+                config.ObserverCollisionLiftSmoothTime,
+                Mathf.Infinity,
+                Mathf.Max(0f, deltaTime));
+            if (nextLift >= _observerLift - 0.0001f)
+            {
+                return;
+            }
+
+            var loweredPosition = pose.CameraPosition + Vector3.up * nextLift;
+            if (!ObserverCameraMath.IsFinite(loweredPosition) ||
+                !TrySweepObserverCamera(currentPosition, loweredPosition, out _))
+            {
+                _observerLiftVelocity = 0f;
+                return;
+            }
+
+            if (nextLift <= ObserverLiftEpsilon)
+            {
+                nextLift = 0f;
+            }
+
+            _observerLift = nextLift;
+            var loweredRotation = CalculateObserverRotation(pose, loweredPosition, _observerLift);
+            SetCameraTransform(loweredPosition, loweredRotation);
+        }
+
+        private bool TryRaiseObserverLift(
+            ObserverCameraPose pose,
+            ObserverCameraPose requestedPose,
+            CameraObstacleContact blocking,
+            float deltaTime,
+            out Vector3 position,
+            out Quaternion rotation)
+        {
+            position = transform.position;
+            rotation = transform.rotation;
+            if (blocking.Collider == null)
+            {
+                return false;
+            }
+
+            if (GetPath(blocking.Collider.transform).StartsWith("Village/Environment/Collision/Ground/", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            var requiredClearanceY = blocking.Collider.bounds.max.y + config.CameraCollisionRadius + config.CameraCollisionPadding;
+            var requiredLift = requiredClearanceY - requestedPose.CameraPosition.y;
+            if (requiredLift <= _observerLift + ObserverLiftEpsilon ||
+                requiredLift > config.ObserverCollisionLiftMaxHeight + ObserverLiftEpsilon)
+            {
+                return false;
+            }
+
+            if (_observerLiftVelocity < 0f)
+            {
+                _observerLiftVelocity = 0f;
+            }
+
+            var targetLift = Mathf.Min(config.ObserverCollisionLiftMaxHeight, requiredLift);
+            var nextLift = Mathf.SmoothDamp(
+                _observerLift,
+                targetLift,
+                ref _observerLiftVelocity,
+                config.ObserverCollisionLiftSmoothTime,
+                Mathf.Infinity,
+                Mathf.Max(0f, deltaTime));
+            if (nextLift <= _observerLift + 0.00001f)
+            {
+                return false;
+            }
+
+            var liftedPosition = pose.CameraPosition + Vector3.up * nextLift;
+            if (!ObserverCameraMath.IsFinite(liftedPosition) ||
+                !TrySweepObserverCamera(transform.position, liftedPosition, out _))
+            {
+                return false;
+            }
+
+            _observerLift = nextLift;
+            position = liftedPosition;
+            rotation = CalculateObserverRotation(pose, liftedPosition, _observerLift);
+            return true;
+        }
+
+        private bool TrySweepObserverCamera(Vector3 from, Vector3 to, out CameraObstacleContact blocking)
+        {
+            blocking = default(CameraObstacleContact);
+            if (!ObserverCameraMath.IsFinite(from) || !ObserverCameraMath.IsFinite(to) ||
+                !IsCameraPositionClear(from))
+            {
+                return false;
+            }
+
+            var offset = to - from;
+            var distance = offset.magnitude;
+            if (distance > 0.001f)
+            {
+                var direction = offset / distance;
+                var hitCount = Physics.SphereCastNonAlloc(
+                    from,
+                    config.CameraCollisionRadius,
+                    direction,
+                    _hitBuffer,
+                    distance,
+                    ~0,
+                    QueryTriggerInteraction.Ignore);
+                if (hitCount >= RaycastHitCapacity)
+                {
+                    return false;
+                }
+
+                var nearest = float.PositiveInfinity;
+                var nearestHit = default(RaycastHit);
+                for (var index = 0; index < hitCount; index++)
+                {
+                    var hit = _hitBuffer[index];
+                    if (hit.collider == null || !IsObstacleCollider(hit.collider) || hit.distance <= 0.001f)
+                    {
+                        continue;
+                    }
+
+                    if (hit.distance < nearest)
+                    {
+                        nearest = hit.distance;
+                        nearestHit = hit;
+                    }
+                }
+
+                if (!float.IsPositiveInfinity(nearest))
+                {
+                    blocking = new CameraObstacleContact(nearestHit.point, nearestHit.normal, nearest, nearestHit.collider);
+                    return false;
+                }
+            }
+
+            return !TryFindObserverOverlap(to, out blocking);
+        }
+
+        private bool TryFindObserverOverlap(Vector3 position, out CameraObstacleContact blocking)
+        {
+            blocking = default(CameraObstacleContact);
+            var count = Physics.OverlapSphereNonAlloc(
+                position,
+                config.CameraCollisionRadius,
+                _overlapBuffer,
+                ~0,
+                QueryTriggerInteraction.Ignore);
+            if (count >= OverlapCapacity)
+            {
+                return true;
+            }
+
+            var found = false;
+            var bestDistanceSq = float.PositiveInfinity;
+            var bestPoint = position;
+            var bestNormal = Vector3.up;
+            Collider bestCollider = null;
+            for (var index = 0; index < count; index++)
+            {
+                var collider = _overlapBuffer[index];
+                if (collider == null || !IsObstacleCollider(collider))
+                {
+                    continue;
+                }
+
+                var closest = collider.ClosestPoint(position);
+                var toCamera = position - closest;
+                var distanceSq = toCamera.sqrMagnitude;
+                if (!found || distanceSq < bestDistanceSq)
+                {
+                    found = true;
+                    bestDistanceSq = distanceSq;
+                    bestPoint = closest;
+                    bestCollider = collider;
+                    bestNormal = distanceSq > 0.000001f ? toCamera.normalized : Vector3.up;
+                }
+            }
+
+            if (!found)
+            {
+                return false;
+            }
+
+            blocking = new CameraObstacleContact(bestPoint, bestNormal, 0f, bestCollider);
+            return true;
+        }
+
+        private void ResetObserverLift()
+        {
+            _observerLift = 0f;
+            _observerLiftVelocity = 0f;
+        }
         private void TickTransition(float deltaTime)
         {
             if (occlusionFade != null)
@@ -573,6 +866,21 @@ namespace Hearthvale.Presentation.CameraSystem
             }
         }
 
+        private struct CameraObstacleContact
+        {
+            public CameraObstacleContact(Vector3 point, Vector3 normal, float distance, Collider collider)
+            {
+                Point = point;
+                Normal = normal;
+                Distance = distance;
+                Collider = collider;
+            }
+
+            public Vector3 Point { get; }
+            public Vector3 Normal { get; }
+            public float Distance { get; }
+            public Collider Collider { get; }
+        }
         private static string GetPath(Transform transform)
         {
             var path = transform.name;
@@ -595,6 +903,7 @@ namespace Hearthvale.Presentation.CameraSystem
 
         private void OnDisable()
         {
+            ResetObserverLift();
             if (occlusionFade != null)
             {
                 occlusionFade.ReleaseAll();

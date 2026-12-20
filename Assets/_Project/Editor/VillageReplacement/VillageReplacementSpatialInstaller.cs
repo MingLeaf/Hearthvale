@@ -999,7 +999,7 @@ namespace Hearthvale.Editor.VillageReplacement
                     AssertNoUnknownChildren(
                         existingRegion,
                         region.Name == "Woodland"
-                            ? new[] { "Collision" }
+                            ? new[] { "Anchors", "Collision" }
                             : new[] { "Anchors", "Collision", "Art" },
                         regionPath);
                 }
@@ -1114,7 +1114,7 @@ namespace Hearthvale.Editor.VillageReplacement
                 AssertNoUnknownChildren(
                     regionTransform,
                     region.Name == "Woodland"
-                        ? new[] { "Collision" }
+                        ? new[] { "Anchors", "Collision" }
                         : new[] { "Anchors", "Collision", "Art" },
                     regionPath);
 
@@ -1136,16 +1136,25 @@ namespace Hearthvale.Editor.VillageReplacement
 
             ValidateNightLandmarkVisuals(root);
 
-            var expectedPaths = Anchors.Select(GetAnchorPath).OrderBy(path => path, StringComparer.Ordinal).ToArray();
+            var phase2AnchorPaths = new[]
+            {
+                "Village/Landmarks/Farm/Anchors/FarmFieldWork",
+                "Village/Environment/Woodland/Anchors/WoodlandEdgeWork"
+            };
+            var expectedPaths = Anchors.Select(GetAnchorPath)
+                .Concat(phase2AnchorPaths)
+                .OrderBy(path => path, StringComparer.Ordinal)
+                .ToArray();
             var actualPaths = Regions
                 .Where(region => region.Name != "Woodland")
                 .Select(region => FindSingle(root, LandmarksPath + "/" + region.Name + "/Anchors"))
                 .SelectMany(container => container.Cast<Transform>())
                 .Select(anchor => GetPath(anchor, root))
+                .Concat(FindSingle(root, WoodlandPath + "/Anchors").Cast<Transform>().Select(anchor => GetPath(anchor, root)))
                 .OrderBy(path => path, StringComparer.Ordinal)
                 .ToArray();
             Assert(expectedPaths.SequenceEqual(actualPaths, StringComparer.Ordinal),
-                "Approved anchor inventory differs from the required 17 paths.\nExpected: " +
+                "Approved anchor inventory differs from the required 19 paths.\nExpected: " +
                 string.Join("|", expectedPaths) + "\nActual: " + string.Join("|", actualPaths));
 
             var spawn = FindSingle(root, PlayerSpawnPath);
@@ -1166,7 +1175,13 @@ namespace Hearthvale.Editor.VillageReplacement
                     clearance, RequiredStandRadius, RequiredObstacleClearance));
             }
 
-            Assert(measurements.Count == 17, $"Expected 17 anchor measurements, found {measurements.Count}.");
+            Assert(measurements.Count == 17, $"Expected 17 original anchor measurements, found {measurements.Count}.");
+            foreach (var extraAnchorPath in phase2AnchorPaths)
+            {
+                var extraAnchor = FindSingle(root, extraAnchorPath);
+                ValidateAnchorObject(extraAnchor, extraAnchorPath);
+                ValidateStandingPoint(extraAnchor.position, extraAnchorPath, out _, true);
+            }
             ValidateSurfaceConnectivity(root);
             ValidateSafetyBoundary(root, GetRendererBounds(FindSingle(root, FullScenePath + "/ground")));
             Debug.Log("VILLAGE_PLAYER_SPAWN_SUPPORT=" + spawnSupport + ";position=" + FormatVector(spawn.position));
@@ -1283,8 +1298,14 @@ namespace Hearthvale.Editor.VillageReplacement
 
         private static bool IsPlayerCollider(Collider blocker)
         {
-            return blocker != null &&
-                   string.Equals(GetPath(blocker.transform, null), "Village/Player", StringComparison.Ordinal);
+            if (blocker == null)
+            {
+                return false;
+            }
+
+            var path = GetPath(blocker.transform, null);
+            return string.Equals(path, "Village/Player", StringComparison.Ordinal) ||
+                   path.StartsWith("Village/Npcs/", StringComparison.Ordinal);
         }
         private static AnchorPlacement FindAnchorPlacement(
             AnchorDefinition anchor,
@@ -2648,3 +2669,6 @@ namespace Hearthvale.Editor.VillageReplacement
         }
     }
 }
+
+
+
