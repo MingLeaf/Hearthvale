@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Hearthvale.Agents;
 using Hearthvale.Presentation.Npc;
 using TMPro;
@@ -54,9 +55,30 @@ namespace Hearthvale.Presentation.Navigation
         private int _testRouteIndex;
         private string _lastStatus;
         private string _lastTargetStatus;
+        private bool _displayingUnavailable;
+        private string _lastUnavailableReason;
+        private bool _hasStatusCache;
+        private bool _hasTargetCache;
+        private bool _cachedHasDefinition;
+        private string _cachedNpcId;
+        private NpcOccupation _cachedOccupation;
+        private int _cachedPositionX;
+        private int _cachedPositionY;
+        private int _cachedPositionZ;
+        private NpcNavigationState _cachedState;
+        private NpcNavigationFailure _cachedFailure;
+        private long _cachedRevision;
+        private string _cachedTargetAnchor;
+        private string _cachedTargetLocation;
+        private string _cachedSelectedAnchor;
+        private string _cachedSelectedLocation;
+        private bool _cachedTestRouteActive;
+        private int _cachedTestRouteIndex;
 
         public bool IsTestRouteActive => _testRouteActive;
         public int TestRouteIndex => _testRouteIndex;
+        internal int StatusFormatCount { get; private set; }
+        internal int TargetFormatCount { get; private set; }
         public AnchorId? SelectedAnchorId
         {
             get
@@ -76,6 +98,7 @@ namespace Hearthvale.Presentation.Navigation
             AttachListeners();
             _lastStatus = null;
             _lastTargetStatus = null;
+            InvalidateTextSnapshots();
         }
 
         private void OnDisable()
@@ -83,6 +106,7 @@ namespace Hearthvale.Presentation.Navigation
             DetachListeners();
             _testRouteActive = false;
             _testRouteAwaitingMove = false;
+            InvalidateTextSnapshots();
         }
 
         private void Update()
@@ -105,6 +129,7 @@ namespace Hearthvale.Presentation.Navigation
                 {
                     _selectedAnchorIndex = index;
                     _lastTargetStatus = null;
+                    _hasTargetCache = false;
                     return;
                 }
             }
@@ -257,8 +282,18 @@ namespace Hearthvale.Presentation.Navigation
                     : coordinator != null && !string.IsNullOrEmpty(coordinator.InitializationError)
                         ? coordinator.InitializationError
                         : "NPC runtime is unavailable.";
-                SetTextIfChanged(statusText, "NPC NAV | UNAVAILABLE | " + reason, ref _lastStatus);
-                SetTextIfChanged(targetText, "DEBUG COMMAND | CONTROLS DISABLED", ref _lastTargetStatus);
+                if (!_displayingUnavailable || !string.Equals(_lastUnavailableReason, reason, StringComparison.Ordinal))
+                {
+                    _displayingUnavailable = true;
+                    _lastUnavailableReason = reason;
+                    _hasStatusCache = false;
+                    _hasTargetCache = false;
+                    StatusFormatCount++;
+                    SetTextIfChanged(statusText, "NPC NAV | UNAVAILABLE | " + reason, ref _lastStatus);
+                    TargetFormatCount++;
+                    SetTextIfChanged(targetText, "DEBUG COMMAND | CONTROLS DISABLED", ref _lastTargetStatus);
+                }
+
                 SetInteractable(previousAnchorButton, false);
                 SetInteractable(nextAnchorButton, false);
                 SetInteractable(moveButton, false);
@@ -268,14 +303,48 @@ namespace Hearthvale.Presentation.Navigation
                 return;
             }
 
+            if (_displayingUnavailable)
+            {
+                _displayingUnavailable = false;
+                _lastUnavailableReason = null;
+                _hasStatusCache = false;
+                _hasTargetCache = false;
+            }
+
             EnsureSelectedAnchorValid();
             var agent = runtime.Agent;
             var definition = agent != null ? agent.Definition : null;
             var position = runtime.CurrentPosition;
-            var status = definition == null
-                ? $"NPC NAV | POS {position.x:F2},{position.y:F2},{position.z:F2}"
-                : $"NPC NAV | {definition.Id} | {definition.Occupation} | POS {position.x:F2},{position.y:F2},{position.z:F2}";
-            SetTextIfChanged(statusText, status, ref _lastStatus);
+            var hasDefinition = definition != null;
+            var npcId = hasDefinition ? definition.Id.Value : null;
+            var occupation = hasDefinition ? definition.Occupation : default;
+            var positionX = ToDisplayHundredths(position.x);
+            var positionY = ToDisplayHundredths(position.y);
+            var positionZ = ToDisplayHundredths(position.z);
+            var statusChanged = !_hasStatusCache ||
+                                _cachedHasDefinition != hasDefinition ||
+                                !string.Equals(_cachedNpcId, npcId, StringComparison.Ordinal) ||
+                                _cachedOccupation != occupation ||
+                                _cachedPositionX != positionX ||
+                                _cachedPositionY != positionY ||
+                                _cachedPositionZ != positionZ;
+            if (statusChanged)
+            {
+                _hasStatusCache = true;
+                _cachedHasDefinition = hasDefinition;
+                _cachedNpcId = npcId;
+                _cachedOccupation = occupation;
+                _cachedPositionX = positionX;
+                _cachedPositionY = positionY;
+                _cachedPositionZ = positionZ;
+                var displayedPosition = FormatHundredths(positionX) + "," +
+                                       FormatHundredths(positionY) + "," + FormatHundredths(positionZ);
+                var status = hasDefinition
+                    ? $"NPC NAV | {npcId} | {occupation} | POS {displayedPosition}"
+                    : $"NPC NAV | POS {displayedPosition}";
+                StatusFormatCount++;
+                SetTextIfChanged(statusText, status, ref _lastStatus);
+            }
 
             var targetAnchor = runtime.TargetAnchorId.HasValue ? runtime.TargetAnchorId.Value.Value : "<none>";
             var targetLocation = runtime.TargetLocationId.HasValue ? runtime.TargetLocationId.Value.Value : "<none>";
@@ -283,13 +352,40 @@ namespace Hearthvale.Presentation.Navigation
             var selectedLocation = SelectedAnchorId.HasValue
                 ? locationRegistry.Anchors[_selectedAnchorIndex].LocationId.Value
                 : "<none>";
-            var route = _testRouteActive
-                ? $"[DEBUG TEST ROUTE] {_testRouteIndex + 1}/{TestRouteAnchorIds.Length} | "
-                : "DEBUG COMMAND ONLY | ";
-            var targetStatus =
-                $"{route}STATE {runtime.State} | FAILURE {runtime.Failure} | REV {runtime.Revision} | " +
-                $"TARGET {targetLocation}/{targetAnchor} | SELECT {selectedLocation}/{selected}";
-            SetTextIfChanged(targetText, targetStatus, ref _lastTargetStatus);
+            var state = runtime.State;
+            var failure = runtime.Failure;
+            var revision = runtime.Revision;
+            var targetChanged = !_hasTargetCache ||
+                                _cachedState != state ||
+                                _cachedFailure != failure ||
+                                _cachedRevision != revision ||
+                                !string.Equals(_cachedTargetLocation, targetLocation, StringComparison.Ordinal) ||
+                                !string.Equals(_cachedTargetAnchor, targetAnchor, StringComparison.Ordinal) ||
+                                !string.Equals(_cachedSelectedLocation, selectedLocation, StringComparison.Ordinal) ||
+                                !string.Equals(_cachedSelectedAnchor, selected, StringComparison.Ordinal) ||
+                                _cachedTestRouteActive != _testRouteActive ||
+                                _cachedTestRouteIndex != _testRouteIndex;
+            if (targetChanged)
+            {
+                _hasTargetCache = true;
+                _cachedState = state;
+                _cachedFailure = failure;
+                _cachedRevision = revision;
+                _cachedTargetLocation = targetLocation;
+                _cachedTargetAnchor = targetAnchor;
+                _cachedSelectedLocation = selectedLocation;
+                _cachedSelectedAnchor = selected;
+                _cachedTestRouteActive = _testRouteActive;
+                _cachedTestRouteIndex = _testRouteIndex;
+                var route = _testRouteActive
+                    ? $"[DEBUG TEST ROUTE] {_testRouteIndex + 1}/{TestRouteAnchorIds.Length} | "
+                    : "DEBUG COMMAND ONLY | ";
+                var targetStatus =
+                    $"{route}STATE {state} | FAILURE {failure} | REV {revision} | " +
+                    $"TARGET {targetLocation}/{targetAnchor} | SELECT {selectedLocation}/{selected}";
+                TargetFormatCount++;
+                SetTextIfChanged(targetText, targetStatus, ref _lastTargetStatus);
+            }
 
             var hasAnchors = locationRegistry != null && locationRegistry.IsInitialized && locationRegistry.Anchors.Count > 0;
             var movementActive = runtime.State == NpcNavigationState.PathPending || runtime.State == NpcNavigationState.Moving;
@@ -360,9 +456,28 @@ namespace Hearthvale.Presentation.Navigation
             _testRouteActive = false;
             _testRouteAwaitingMove = false;
             _lastTargetStatus = null;
+            InvalidateTextSnapshots();
         }
 
         private string _initializationError;
+
+        private void InvalidateTextSnapshots()
+        {
+            _displayingUnavailable = false;
+            _lastUnavailableReason = null;
+            _hasStatusCache = false;
+            _hasTargetCache = false;
+        }
+
+        private static int ToDisplayHundredths(float value)
+        {
+            return Mathf.RoundToInt(value * 100f);
+        }
+
+        private static string FormatHundredths(int value)
+        {
+            return (value / 100f).ToString("F2", CultureInfo.InvariantCulture);
+        }
 
         private void SetTextIfChanged(TMP_Text text, string value, ref string previous)
         {

@@ -166,6 +166,15 @@ namespace Hearthvale.Tests.PlayMode
             inputFieldObject.transform.SetParent(GameObject.Find("Village/DebugCanvas").transform, false);
             EventSystem.current.SetSelectedGameObject(inputFieldObject);
             yield return null;
+            var focusDeadline = Time.realtimeSinceStartup + 1f;
+            while (Time.realtimeSinceStartup < focusDeadline &&
+                   (!controller.InputReader.IsSuppressed || controller.InputReader.ObserverMapEnabled))
+            {
+                yield return null;
+            }
+
+            Assert.That(controller.InputReader.IsSuppressed, Is.True, "TMP text focus suppresses observer input");
+            Assert.That(controller.InputReader.ObserverMapEnabled, Is.False, "TMP text focus disables the observer input map");
             var distanceBeforeTextFocus = controller.Rig.CurrentObserverPose.Distance;
             Set(_mouse.scroll, new Vector2(0f, 120f));
             yield return null;

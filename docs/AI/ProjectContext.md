@@ -76,7 +76,7 @@
 ## 6. Git 现状
 
 - 当前分支 `main`；截至 2026-12-16 的已提交基线 HEAD 为 `20fbcecc3c734e213464c07a6675a31a5c99e86e`（feat: complete phase1 camera system）。
-- 工作区于 2026-12-20 完成 `phase2-npc-runtime-navigation`（Task 9.6 人工验收通过，剩余 `1.5 / 4.5 / 5.6 / 5.8 / 7.5 / 8.4` 已补齐并实测，**59/59 tasks**）与 `phase2-observer-camera-collision-fix`（17/17 tasks，用户人工 Play Mode 复验通过）的验收标记与本地提交；均由仓库统一命令复验，均未 Archive、未同步正式 Specs、未 push。最新证据见 `docs/evidence/phase2-npc-runtime-navigation/REMAINING_TASKS_VERIFICATION.md`。
+- 工作区于 2026-12-20 完成 `phase2-npc-runtime-navigation`（Task 9.6 人工验收通过，剩余 `1.5 / 4.5 / 5.6 / 5.8 / 7.5 / 8.4` 已补齐并实测，**59/59 tasks**）与 `phase2-observer-camera-collision-fix`（17/17 tasks，用户人工 Play Mode 复验通过）的验收标记与本地提交。`phase2-npc-runtime-navigation` 的正式 Specs 已同步，并补齐 NPC 调试面板稳定帧不再格式化字符串的 Scenario；最终批处理 PlayMode `62 total / 61 passed / 0 failed / 1 Explicit skipped`。两个 Change 均未 Archive、未 push；observer Change 的正式 Specs 尚未同步。最新证据见 `docs/evidence/phase2-npc-runtime-navigation/REMAINING_TASKS_VERIFICATION.md`。
 - 既有关联脏文件（`docs/evidence/phase1-camera-system/occlusion-fade/formal-tree-*.png`、`docs/evidence/phase1-village-art-integration/VILLAGE_VALIDATION_REPORT.md`、`docs/evidence/phase1-village-scene-replacement/VILLAGE_VALIDATION_REPORT.md`）在 Apply 基线时已存在，本 Change 不将其视为自身改动。
 - 生成物 `Assets/_Project/Navigation/`、`Builds/` 与 `.ai-tools/` 均保持 Git ignored。
 

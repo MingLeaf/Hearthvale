@@ -67,6 +67,95 @@ namespace Hearthvale.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator DebugViewSkipsStringFormattingWhileStableAndRefreshesOnChanges()
+        {
+            var context = InspectVillage();
+            var view = context.DebugView;
+            var status = context.Panel.Find("Status").GetComponent<TMP_Text>();
+            var target = context.Panel.Find("Target").GetComponent<TMP_Text>();
+            Assert.That(status, Is.Not.Null);
+            Assert.That(target, Is.Not.Null);
+            yield return null;
+            yield return null;
+
+            var initialStatusCount = view.StatusFormatCount;
+            var initialTargetCount = view.TargetFormatCount;
+            var initialStatus = status.text;
+            var initialTarget = target.text;
+            Assert.That(initialStatus, Does.Contain("npc.farmer.mira"));
+            Assert.That(initialTarget, Does.Contain("STATE Idle"));
+            for (var frame = 0; frame < 12; frame++)
+            {
+                yield return null;
+            }
+
+            Assert.That(view.StatusFormatCount, Is.EqualTo(initialStatusCount),
+                "Stable NPC position/state must not re-run status string formatting.");
+            Assert.That(view.TargetFormatCount, Is.EqualTo(initialTargetCount),
+                "Stable NPC target/state must not re-run target string formatting.");
+            Assert.That(status.text, Is.EqualTo(initialStatus));
+            Assert.That(target.text, Is.EqualTo(initialTarget));
+
+            var originalSelection = view.SelectedAnchorId;
+            Assert.That(originalSelection.HasValue, Is.True);
+            var alternate = originalSelection.Value.Equals(AnchorId.Create("anchor.market.bonfire"))
+                ? AnchorId.Create("anchor.market.well")
+                : AnchorId.Create("anchor.market.bonfire");
+            view.SelectAnchor(alternate);
+            yield return null;
+            Assert.That(view.TargetFormatCount, Is.GreaterThan(initialTargetCount),
+                "Changing the selected anchor must refresh the target text once.");
+            Assert.That(view.StatusFormatCount, Is.EqualTo(initialStatusCount),
+                "Selecting an anchor must not rebuild the unchanged status text.");
+            var selectedTargetCount = view.TargetFormatCount;
+            var selectedStatusCount = view.StatusFormatCount;
+            var selectedTargetText = target.text;
+            for (var frame = 0; frame < 8; frame++)
+            {
+                yield return null;
+            }
+
+            Assert.That(view.TargetFormatCount, Is.EqualTo(selectedTargetCount));
+            Assert.That(view.StatusFormatCount, Is.EqualTo(selectedStatusCount));
+            Assert.That(target.text, Is.EqualTo(selectedTargetText));
+
+            context.Coordinator.enabled = false;
+            yield return null;
+            yield return null;
+            Assert.That(view.StatusFormatCount, Is.GreaterThan(selectedStatusCount));
+            Assert.That(status.text, Does.Contain("UNAVAILABLE"));
+            Assert.That(target.text, Is.EqualTo("DEBUG COMMAND | CONTROLS DISABLED"));
+            Assert.That(context.Panel.Find("MoveButton").GetComponent<Button>().interactable, Is.False);
+            var unavailableStatusCount = view.StatusFormatCount;
+            var unavailableTargetCount = view.TargetFormatCount;
+            for (var frame = 0; frame < 8; frame++)
+            {
+                yield return null;
+            }
+
+            Assert.That(view.StatusFormatCount, Is.EqualTo(unavailableStatusCount),
+                "Repeated unavailable frames must reuse the already formatted reason.");
+            Assert.That(view.TargetFormatCount, Is.EqualTo(unavailableTargetCount));
+
+            context.Coordinator.enabled = true;
+            yield return null;
+            yield return null;
+            Assert.That(view.StatusFormatCount, Is.GreaterThan(unavailableStatusCount));
+            Assert.That(view.TargetFormatCount, Is.GreaterThan(unavailableTargetCount));
+            Assert.That(status.text, Does.Contain("npc.farmer.mira"));
+            Assert.That(target.text, Does.Contain("STATE Idle"));
+            var reboundStatusCount = view.StatusFormatCount;
+            var reboundTargetCount = view.TargetFormatCount;
+            for (var frame = 0; frame < 8; frame++)
+            {
+                yield return null;
+            }
+
+            Assert.That(view.StatusFormatCount, Is.EqualTo(reboundStatusCount));
+            Assert.That(view.TargetFormatCount, Is.EqualTo(reboundTargetCount));
+        }
+
+        [UnityTest]
         public IEnumerator MoveToAnchorMovesArrivesAndPlaysIdleNotWalk()
         {
             var context = InspectVillage();

@@ -124,3 +124,11 @@
 - `8.4`：`VillageArtVillageValidator` 增加 NPC/导航装配检查并补齐重复、错路径、删除/禁用建筑 Collider、额外 Link、缺锚点、Surface 序列化本地数据引用、面板引用缺失等 temp-scene 负向用例；正式 Village Validator `errors=0`。
 - 最终批处理回归：EditMode `210 total / 184 passed / 0 failed / 26 ignored`；PlayMode `61 total / 60 passed / 0 failed / 1 Explicit skipped`；证据与哈希见 `REMAINING_TASKS_VERIFICATION.md`、`TEST_RESULTS.md`。
 - 本次仅补齐 Apply 收尾、勾选任务并本地提交；未 Archive、未同步正式 Specs 或历史归档、未 push。
+
+## Formal specs sync and Scenario follow-up (2026-12-20)
+
+- 获人工授权后同步正式 Specs：新建 `openspec/specs/npc-runtime-navigation/spec.md`，向 `runtime-debug-ui` 追加 3 个 Requirements，合并 `village-greybox` 的 1 个 MODIFIED + 1 个 ADDED Requirement；`openspec validate --all --strict` 为 **12 passed / 0 failed**。
+- 同步后逐 Scenario 核对发现 `NpcNavigationDebugView` 仍会在稳定帧构造新字符串。已在 `RefreshView` 中缓存可用性/原因、身份、量化位置、导航状态/失败/Revision、目标/选择及调试路线快照，只在对应快照变化时格式化，并保留 `SetTextIfChanged` 有界写入。
+- 新增 PlayMode `DebugViewSkipsStringFormattingWhileStableAndRefreshesOnChanges`，稳定空闲帧 12 帧状态/目标格式化计数不增加；选择变化只刷新目标；不可用/恢复只各格式化一次。
+- 最终批处理回归：EditMode `210 total / 184 passed / 0 failed / 26 ignored`；PlayMode `62 total / 61 passed / 0 failed / 1 Explicit skipped`；Windows Development Build 成功。证据见 `docs/evidence/phase2-npc-runtime-navigation/REMAINING_TASKS_VERIFICATION.md` §7。
+- 正式 Specs 已同步但尚未 Archive；未修改历史归档、未 push。

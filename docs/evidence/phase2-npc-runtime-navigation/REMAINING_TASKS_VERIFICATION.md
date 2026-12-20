@@ -2,7 +2,7 @@
 
 - 日期：2026-12-20（Asia/Shanghai）
 - Change：`phase2-npc-runtime-navigation`
-- 范围：补齐 `1.5 / 4.5 / 5.6 / 5.8 / 7.5 / 8.4`，不 Archive、不修改正式 Specs、不 push。
+- 范围：补齐 `1.5 / 4.5 / 5.6 / 5.8 / 7.5 / 8.4`；后续获人工授权完成正式 Specs 同步，不 Archive、不 push。
 - 结论：6 项均已实现并实际验证，任务簿 **59/59**。
 
 ## 1. 依赖、回滚与重装（Task 1.5）
@@ -196,19 +196,30 @@ Apply 基线备份保存在 `.ai-tools/backups/phase2-npc-runtime-navigation/`�
 
 ## 7. 最终回归与证据
 
-最终代码（含测试名整理）由仓库统一批处理命令复验：
+正式 Specs 同步后，人工核对发现 `runtime-debug-ui` 的“NPC 状态连续帧不变时不逐帧分配状态字符串” Scenario 仍需实现；已按正式要求补齐并复验。
+
+### 7.1 调试面板稳定帧不再格式化字符串
+
+- `NpcNavigationDebugView.RefreshView` 先读取并比较稳定输入：可用性和原因、NPC 静态身份/职业、按 `F2` 显示精度量化的位置、导航状态/失败原因/Revision、目标与选中锚点、调试路线状态；只有对应快照变化时才调用字符串插值/格式化。
+- 显示文本仍经 `SetTextIfChanged` 有界写入；`UNAVAILABLE` 原因不变时同样复用已格式化文本。
+- 新增 PlayMode `DebugViewSkipsStringFormattingWhileStableAndRefreshesOnChanges`：空闲稳定 12 帧状态/目标格式化计数均不增加；选择另一锚点只增加目标格式化计数；Coordinator 禁用后不可用提示只格式化一次，恢复绑定后再刷新并稳定。内部单调计数仅用于确定性测试，不依赖不稳定的 GC 字节采样。
+- 全量回归中既有 `CameraSystemInputHandoffPlayModeTests` 的 TMP 焦点场景在批处理下出现一轮基线时序问题；测试现显式等待 `InputReader.IsSuppressed=true` 与 `ObserverMapEnabled=false` 后再采样，不改变相机生产代码或容差。
+
+### 7.2 最终结果
+
+最终代码由仓库统一批处理命令复验：
 
 | 检查 | 实际结果 | 证据 |
 |---|---|---|
-| `scripts/ai/unity.ps1 test-editmode` | **210 total / 184 passed / 0 failed / 26 ignored**，15.3743386 s | `.ai-tools/test-results/editmode-results.xml`，SHA-256 `9FA8821D7B2083B2F44C70216C22790968328114D5374983942B943A3FDA1AAE` |
-| `scripts/ai/unity.ps1 test-playmode` | **61 total / 60 passed / 0 failed / 1 Explicit skipped**，130.3560592 s | `.ai-tools/test-results/playmode-results.xml`，SHA-256 `1C486DCC8026AE58CD3B7F4325A83BAB931CD155724EFEEEC748896317CB035F` |
+| `scripts/ai/unity.ps1 test-editmode` | **210 total / 184 passed / 0 failed / 26 ignored**，15.3169981 s | `.ai-tools/test-results/editmode-results.xml`，SHA-256 `B791A805F7E0F115F40D70EDAAFD3CC884B8A0C376FDAC9B7C9EA90110A27BF7` |
+| `scripts/ai/unity.ps1 test-playmode` | **62 total / 61 passed / 0 failed / 1 Explicit skipped**，130.5332118 s | `.ai-tools/test-results/playmode-results.xml`，SHA-256 `6BEE4DF6684E5810818A440333BCB93E5FEE042B107939075CEB3BD421756A4C` |
 | 正式 Navigation Validator | `errors=0; anchors=19; bridges=2`；19 Complete；桥四向 Complete/本桥 True | `.ai-tools/test-results/navigation-validator-final.txt` |
 | 正式 VillageArt Validator | `Passed=True; errors=0; anchors=19` | `.ai-tools/test-results/village-art-validator-final-mcp.json` |
 | 依赖诊断 | 真实项目 PASS；5 组隔离 fixture 全 PASS | 本文 §1；`.ai-tools/tmp` 自测清理 |
 | 安装器两次幂等 | 30 文件哈希/层级/GUID/锚点/diff 全部 0 差异 | `.ai-tools/test-results/installer-idem-*` |
-| `scripts/ai/unity.ps1 build-windows` | 成功；日志报告 147010365 bytes、00:00:09.6019652s；`Hearthvale.Presentation.dll` SHA-256 `10E2392BCBF8F7C34ADEEBA91AD16FAD20601B4D9058AAC1CE53A8DC5143101D` | `.ai-tools/logs/build-windows.log` |
+| `scripts/ai/unity.ps1 build-windows` | 成功；日志报告 147013257 bytes、00:00:06.4384127s；`Hearthvale.Presentation.dll` SHA-256 `22C42E69552EC9226B1807EFD795B85C29EDFE29BEF70DB064B521DBC778CB41` | `.ai-tools/logs/build-windows.log` |
 | `openspec validate phase2-npc-runtime-navigation --type change --strict` | exit 0；`Change 'phase2-npc-runtime-navigation' is valid` | 终端原始输出（2026-12-20） |
 | `openspec validate --all --strict` | exit 0；`11 passed, 0 failed (11 items)` | 终端原始输出（2026-12-20） |
 | `scripts/ai/check-repository.ps1` | exit 0；每项 Assets 有对应 `.meta`；未发现 credential/database/local secret | 终端原始输出（2026-12-20） |
 
-说明：在长期运行的 MCP Editor 会话中曾出现 2 个既有观察相机超时失败（58/61），同一最终源码在关闭 Editor 后的仓库统一批处理 PlayMode 中稳定 60/61 通过、0 失败；该差异归因于 Editor/MCP 长会话状态，不涉及本轮 NPC/导航代码。
+说明：在长期运行的 MCP Editor 会话中曾出现既有观察相机超时失败；同一最终源码在关闭 Editor 后的仓库统一批处理 PlayMode 中为 **61 passed / 0 failed / 1 Explicit skipped**。该差异归因于 Editor/MCP 长会话状态，不涉及本轮 NPC/导航代码。

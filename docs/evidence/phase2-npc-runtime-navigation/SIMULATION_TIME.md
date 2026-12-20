@@ -68,7 +68,7 @@
 
 ## 6. 2026-12-20 剩余口径补齐实测（Task 7.5）
 
-批处理 PlayMode 最终结果：`61 total / 60 passed / 0 failed / 1 Explicit skipped`，130.3560592 s（`.ai-tools/test-results/playmode-results.xml`，SHA-256 `1C486DCC8026AE58CD3B7F4325A83BAB931CD155724EFEEEC748896317CB035F`）。`NpcSimulationCoordinator.LastConsumedSimulationDeltaSeconds` 现在与真实消费帧同步写入，用于与权威 session delta 对照。
+批处理 PlayMode 最终结果：`62 total / 61 passed / 0 failed / 1 Explicit skipped`，130.5332118 s（`.ai-tools/test-results/playmode-results.xml`，SHA-256 `6BEE4DF6684E5810818A440333BCB93E5FEE042B107939075CEB3BD421756A4C`）。`NpcSimulationCoordinator.LastConsumedSimulationDeltaSeconds` 现在与真实消费帧同步写入，用于与权威 session delta 对照。
 
 - 同真实时间 0.5 s：1x → 0.5005 模拟秒（1.001x，0.888 m）；2x → 1.0011（2.001x，1.940 m）；4x → 2.0032（4.001x，4.046 m）；10x → 5.0054（10.006x，9.917 m）。四档稳定速度均 2.100 m/s，`Time.timeScale=1`。
 - 同模拟时间：每档重新加载后注入 10×0.05 s＝0.5000 模拟秒；1x/2x/4x/10x 位移均 **0.9450 m**，Animator Speed 参数 2.073、Playback 1.000、状态 Moving。

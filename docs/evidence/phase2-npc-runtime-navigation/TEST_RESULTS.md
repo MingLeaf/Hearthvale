@@ -130,9 +130,9 @@
 
 | Suite / 检查 | 命令 | Total | Passed | Failed | Skipped/Ignored | Duration | 结果文件 | SHA-256 |
 |---|---|---:|---:|---:|---:|---:|---|---|
-| EditMode | `scripts/ai/unity.ps1 test-editmode` | 210 | 184 | 0 | 26 Ignored | 15.3743386 s | `.ai-tools/test-results/editmode-results.xml` | `9FA8821D7B2083B2F44C70216C22790968328114D5374983942B943A3FDA1AAE` |
-| PlayMode | `scripts/ai/unity.ps1 test-playmode` | 61 | 60 | 0 | 1 Explicit skipped | 130.3560592 s | `.ai-tools/test-results/playmode-results.xml` | `1C486DCC8026AE58CD3B7F4325A83BAB931CD155724EFEEEC748896317CB035F` |
-| Windows Development Build | `scripts/ai/unity.ps1 build-windows` | — | 成功 | 0 | — | 9.6019652 s（Unity build time） | `.ai-tools/logs/build-windows.log` | 输出总计 147010365 bytes |
+| EditMode | `scripts/ai/unity.ps1 test-editmode` | 210 | 184 | 0 | 26 Ignored | 15.3169981 s | `.ai-tools/test-results/editmode-results.xml` | `B791A805F7E0F115F40D70EDAAFD3CC884B8A0C376FDAC9B7C9EA90110A27BF7` |
+| PlayMode | `scripts/ai/unity.ps1 test-playmode` | 62 | 61 | 0 | 1 Explicit skipped | 130.5332118 s | `.ai-tools/test-results/playmode-results.xml` | `6BEE4DF6684E5810818A440333BCB93E5FEE042B107939075CEB3BD421756A4C` |
+| Windows Development Build | `scripts/ai/unity.ps1 build-windows` | — | 成功 | 0 | — | 6.4384127 s（Unity build time） | `.ai-tools/logs/build-windows.log` | 输出总计 147013257 bytes |
 
 - PlayMode 唯一 skipped 仍为 `PlayerRuntimeEvidenceCaptureTests.CaptureAutomatedWalkRunAndStopFrames`（需非 `-nographics`，与既有基线一致）。
 - 正式 `VillageNavigationValidator`：`errors=0; anchors=19; bridges=2`，19 Complete，bridge/bridge2 四向 Complete 且 crossesOwnBridge=True。
@@ -141,4 +141,5 @@
 - 安装器幂等：两次运行后 30 个资产哈希、2188 Transform、6808 Component、GUID、19 锚点层级与 git diff 均稳定。
 - 构建前删除演练：缺失本地 NavMesh 时 `CommandLineBuild` 在任何 Player 构建前抛出含明确烘焙命令的 `BuildFailedException`；重建后检查通过，二次烘焙 manifest 文本一致。
 - 长帧数值：10x、0.4100 s 真实阻塞 → 0.4119 s unscaled delta → 4.1192 模拟秒消费 → 7.282 m 位移；详细表见 `SIMULATION_TIME.md` 第 6 节。
-- 说明：长期运行的 MCP Editor 会话曾令 2 个既有观察相机用例超时（58/61），关闭 Editor 后的标准批处理以最终源码取得 60 passed / 0 failed；最终证据采用批处理 XML。
+- 正式 Specs 同步后的 Scenario 核对补齐：`NpcNavigationDebugView` 只在显示快照变化时格式化字符串；新增 `DebugViewSkipsStringFormattingWhileStableAndRefreshesOnChanges` 通过（0.277 s），空闲/暂停稳定帧及重复不可用帧不增加状态/目标格式化计数。
+- 说明：长期运行的 MCP Editor 会话曾令既有观察相机用例超时；关闭 Editor 后的标准批处理以最终源码取得 **61 passed / 0 failed / 1 Explicit skipped**；最终证据采用批处理 XML。
