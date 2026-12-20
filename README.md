@@ -2,7 +2,7 @@
 
 一款面向 Windows PC 的 Unity 单机 AI 沙盒社会模拟游戏。玩家可以作为村庄居民参与生活，也可以切到观察模式查看 NPC 的需求、记忆、关系、计划和行为，并向世界投放事件。
 
-> 当前状态：**`phase1-player-controller` 已完成自动化、全量回归和用户人工验收，任务 59/59，已于 2026-12-14 归档**。正式 Village 已接入 Quaternius CC0 `Worker_Male`、Gameplay Input Actions、CharacterController 与 Idle/Walk/Run 动画。Pause 会冻结玩家，`2x/4x/10x` 会同步缩放位移、重力、转向、碰撞推进和动画播放；1x 实测走路 2.1 m/s、跑步 4.8 m/s。两桥、全区域、17 锚点、水域/悬崖/边界和树冠遮挡均已由用户确认 PASS。工程继续使用 Unity `2022.3.62f3c1`、URP `14.0.12` 与 Input System `1.14.2`；NPC、正式 Camera System、NavMesh 和地点注册尚未实现。
+> 当前状态：**Phase 2 首个阶段已收尾，`phase2-npc-runtime-navigation`（59/59）与 `phase2-observer-camera-collision-fix`（17/17）均已验收、同步正式 Specs、归档并随 `main` 推送至 `231cee1`**。米拉 + 19 锚点 + 本地 NavMesh + 双模式相机已实现并验收；Needs、Utility AI、Behavior Tree、LLM、存档与五名 NPC 仍未实现。工程继续使用 Unity `2022.3.62f3c1`、URP `14.0.12`、Input System `1.14.2` 与 AI Navigation `1.1.7`。
 
 ## 项目目标
 
@@ -112,7 +112,7 @@ Hearthvale/
 1. 使用 Unity Hub 安装或选择 Unity `2022.3.62f3c1`。
 2. 用该版本打开仓库根目录。
 3. 首次打开会重新生成 `Library/` 等本地缓存，这些目录不会进入 Git。
-4. 当前可打开 Village 正式场景，用 WASD 与 Left Shift 操作居民角色，并验证昼夜运行时、暂停/恢复、`1x/2x/4x/10x` 和视觉预览 Debug UI；NPC 和完整游戏流程尚未实现。
+4. 当前可打开 Village 正式场景，用 WASD 与 Left Shift 操作居民角色，验证昼夜运行时、暂停/恢复、`1x/2x/4x/10x`、Resident/Observer 双模式相机及 NPC 导航 Debug UI；米拉、19 锚点、本地 NavMesh 与双模式相机已实现并验收，Needs、Utility AI、Behavior Tree、LLM、存档与五名 NPC 仍未实现。
 5. 玩家视觉证据入口为 `Tools/Hearthvale/Capture Player Visual Evidence`；自动化运行帧与 GIF 位于 `docs/evidence/phase1-player-controller/`。
 
 ## 安全与版本控制
@@ -124,8 +124,8 @@ Hearthvale/
 
 ## 当前已知缺口
 
-- Village 已安装作者完整场景、六类功能区域、PlayerSpawn、17 个普通 Transform 锚点、项目 Collider 代理、四段安全边界和可操作 Player CharacterController；玩家全区域人工通行已验收，NPC 寻路尚未实现。
-- World Runtime 已形成独立于表现层的权威时间与强类型事件基础；玩家移动、重力、转向和动画由 WorldClock 的暂停/倍率驱动。正式双模式摄像机、NPC 和完整玩法闭环尚未实现。
-- 尚未安装 AI Navigation、Newtonsoft.Json 或 SQLite。
-- 现有 Windows Development 构建早于最终场景修改，不能作为当前最终验收证据；最终构建将在 Camera System 收尾后重新生成。
-- NavMesh 与 NPC 寻路尚未实现/验证；玩家完整人工通行已验收。FPS、Draw Call 与 GPU Frame Time 尚未测量。
+- Village 已形成正式场景、六类功能区域、PlayerSpawn、19 个 Transform 锚点、项目 Collider 代理、四段安全边界、可操作 Player CharacterController、米拉 NPC 与本地 NavMesh；玩家通行、19 锚点可达、两桥各自双向与 NPC 导航均已验收。
+- World Runtime 已形成独立于表现层的权威时间与强类型事件基础；玩家移动、NPC 模拟与动画由 WorldClock 的暂停/倍率驱动，Resident/Observer 双模式相机已实现并验收；Needs、Utility AI、Behavior Tree、LLM、存档、五名 NPC 与完整玩法闭环尚未实现。
+- AI Navigation `1.1.7` 已安装并验证；Newtonsoft.Json 与 SQLite 尚未安装。
+- 最新 Windows Development Build 已在收尾代码上构建成功；最终产物尚未再次独立启动 smoke，既有构建启动证据保留在 Phase 2 导航与相机证据目录中。
+- 米拉、19 锚点、本地 NavMesh 与双模式相机已实现并验收；Needs、Utility AI、Behavior Tree、LLM、存档与五名 NPC 仍未实现。FPS、Draw Call 与 GPU Frame Time 尚未测量。

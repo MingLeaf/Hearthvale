@@ -3,7 +3,7 @@
 - Change: `phase2-observer-camera-collision-fix`
 - 日期: 2026-12-20 (Asia/Shanghai)
 - 批准：用户 2026-12-19 选择方案 B，随后批准 Apply。
-- 状态：Apply 自动化、真实 Village 证据采集与用户人工 Play Mode 复验完成（2026-12-20 用户确认通过）；本轮已纳入本地 Git 提交。未 Archive、未同步正式 Specs、未 push。
+- 状态：Apply 自动化、真实 Village 证据采集与用户人工 Play Mode 复验完成（2026-12-20 用户确认通过）；正式 Specs 已同步并 Archive，已随 `main` push 至 `origin/main` `231cee1`。
 
 ## 1. 最终测试矩阵（本轮实际执行）
 
@@ -55,7 +55,7 @@
 | `scripts/ai/check-repository.ps1` | exit 0；PASS .meta audit；PASS sensitive-file audit |
 | `scripts/ai/unity.ps1 build-windows` | 成功；`Windows development build succeeded ... (147010233 bytes, 00:00:09.1614187)`；`Builds/` 保持 ignored |
 | Windows Build 启动 smoke | 启动存活 ≥12 s；`CameraSystemController` 初始化，未发现异常/错误；`.ai-tools/logs/build-smoke-observer-player.log` |
-| OpenSpec / 仓库审计 | 两项均 exit 0；不修改正式 Specs/历史归档，不 Archive/Git 写操作 |
+| OpenSpec / 仓库审计（Apply 轮） | 两项均 exit 0；该轮未修改正式 Specs/历史归档、未执行 Archive/Git 写操作；最终收尾的同步、归档与 push 状态见顶部与 `APPLY_REPORT.md` |
 
 ## 4. 未验证项与限制
 

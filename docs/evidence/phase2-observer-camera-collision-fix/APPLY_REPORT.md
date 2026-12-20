@@ -2,13 +2,13 @@
 
 - Change: `phase2-observer-camera-collision-fix`
 - 日期: 2026-12-20 (Asia/Shanghai)
-- 状态: **Apply 实现、自动化/真实场景证据采集与用户人工 Play Mode 复验均完成（2026-12-20 用户确认通过）**。本轮已纳入本地 Git 提交；未 Archive、未修改正式 Specs/历史归档、未 push。
+- 状态: **Apply 实现、自动化/真实场景证据采集、用户人工 Play Mode 复验、正式 Specs 同步与 Archive 全部完成（2026-12-20）**。归档位置 `openspec/changes/archive/2026-12-20-phase2-observer-camera-collision-fix/`；已随 `main` 推送至 `origin/main` `231cee1`。
 - 批准依据：用户 2026-12-19 选择方案 B，并于随后明确“批准”进入 Apply：保留观察相机不进入建筑/地面的约束，撞墙时沿墙滑动或在配置上限内自动抬升越过屋顶；不整体移除碰撞。
 
 ## 0. Apply 基线
 
 - HEAD: `20fbcecc3c734e213464c07a6675a31a5c99e86e`（`feat: complete phase1 camera system`）。
-- 工作树在 Apply 前已包含未归档的 `phase2-npc-runtime-navigation`（`openspec/changes/phase2-npc-runtime-navigation/`）、NPC/导航源码与证据等既有脏/未跟踪内容；本 Change 不修改、不回滚这些文件，实际 diff 仅含本报告第 3 节列出的相机/配置/测试/文档与新增证据。
+- 工作树在 Apply 前已包含当时尚未归档的 `phase2-npc-runtime-navigation`、NPC/导航源码与证据等既有脏/未跟踪内容；该 Change 现已归档于 `openspec/changes/archive/2026-12-20-phase2-npc-runtime-navigation/`。本 Change 在 Apply 轮未修改、未回滚这些文件，实际 diff 仅含本报告第 3 节列出的相机/配置/测试/文档与新增证据。
 - 基线 `CameraSystemConfig.asset` 尚无观察碰撞抬升字段；正式 `Village.unity`、建筑 Collider、Prefab、Packages 未由本 Change 改动；`Builds/`、`.ai-tools/`、`docs/evidence/phase2-observer-camera-collision-fix/building-lift/` 均为本地/证据目录（Builds、.ai-tools ignored）。
 ## 1. 根因
 
@@ -39,7 +39,7 @@
 - `Assets/_Project/Tests/PlayMode/CameraRigCollisionPlayModeTests.cs`
 - `Assets/_Project/Tests/PlayMode/CameraSystemPlayModeTests.cs`
 - `docs/TDD.md`、`docs/DECISIONS.md`、`docs/AI/Architecture.md`、`docs/AI/ProjectContext.md`
-- `openspec/changes/phase2-observer-camera-collision-fix/tasks.md`
+- `openspec/changes/archive/2026-12-20-phase2-observer-camera-collision-fix/tasks.md`
 - `docs/evidence/phase2-observer-camera-collision-fix/`（本报告、测试结果、40 张连续帧 PNG、`manifest.tsv`、`building-lift.gif`）
 
 ## 4. 实际验证结果
@@ -62,5 +62,5 @@
 - **用户人工 Play Mode 验收已通过（2026-12-20 用户确认）**：正式 Village 中观察模式撞墙卡顿修复经用户复验通过；真实场景截图/GIF 作为辅助证据留存。
 - 未做专门 GPU/帧耗时 profiler 测量；碰撞查询复用固定缓冲区，仅在观察模式被阻挡时增加少量物理查询。
 - 观察模式仍遵守“不穿入地面/建筑”的安全边界；屋顶上方过高等配置上限不可越过的障碍会按设计安全停留，不会穿模。
-- 与上一个活动 Change 的治理备注仍存在：`docs/ROADMAP.md` 记录 Phase 1 关闭/Phase 2 尚未开始，而工作树中有 `phase2-npc-runtime-navigation` 与本 Change；本 Change 未修改 ROADMAP，未触碰既有用户修改。
-- 下一步：本轮已完成验收标记与本地提交；正式 Specs 同步、Archive 本 Change、ROADMAP 更新与 push 仍需另行授权。
+- 治理备注已解决：最终收尾已同步 `camera-system` 等正式 Specs、将两个 Phase 2 Change 归档并更新 `docs/ROADMAP.md`；既有用户 Phase 1 证据脏文件仍未纳入提交。
+- 下一步：本 Change 已完成正式 Specs 同步、Archive 并随 `main` push 至 `231cee1`；后续在 Phase 2 内另行创建 Needs、Utility AI、Behavior Tree 与基础自主行为方向的 Proposal。

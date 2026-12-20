@@ -86,7 +86,7 @@
 #### Scenario: Observer camera avoids geometry
 
 - **WHEN** 用户在建筑旁、树林、悬崖、桥或地形附近旋转和近距离缩放
-- **THEN** 摄像机碰撞处理保持镜头在地面与建筑之外，不出现穿模、黑屏或失去观察中心
+- **THEN** 摄像机碰撞处理保持镜头在地面与建筑之外，不出现穿模、黑屏或失去观察中心；若存在安全滑动或抬升路径，镜头越过障碍并继续响应输入
 
 #### Scenario: Maximum zoom covers the formal village
 
@@ -293,3 +293,27 @@
 
 - **WHEN** 有效配置在场景重新加载或显式重新初始化后可用
 - **THEN** CameraSystemController 重新应用默认居民权限，Gameplay 恢复且 ObserverCamera 保持禁用，不存在重复 callback 或旧失败状态
+
+### Requirement: Observer camera recovers from blocked movement without penetrating geometry
+
+当观察相机被批准障碍阻挡时，系统 SHALL 在不穿入地面或建筑的前提下，优先沿障碍表面水平切向滑动；正对墙体或滑动无有效进展时，MUST 在配置上限内平滑抬升相机以越过障碍顶部并继续原方向移动。所有候选 MUST 经最终路径碰撞验证；不存在安全解、查询饱和或到达抬升上限时 MUST 保持最后验证安全位姿，不穿模、不瞬移、不无限抬升。自动抬升 MUST 是受 `observerCollisionLiftMaxHeight` 约束的临时碰撞偏移，不得改写用户请求的观察中心、偏航、俯仰或缩放，并在离开观察模式或障碍解除后平滑回落/清零。
+
+#### Scenario: Observer camera slides along a blocking wall
+
+- **WHEN** 观察相机高度低于建筑高度，用户以斜向输入推进使相机路径被建筑外墙阻挡，且沿墙切向滑动路径安全
+- **THEN** 相机沿墙面切向滑动并继续产生有效位移，不进入建筑或地面，观察中心保持在地图边界内且滑动位移不超过原始输入对应的位移
+
+#### Scenario: Observer camera rises over a blocking building
+
+- **WHEN** 观察相机高度低于建筑高度，用户沿正对建筑方向持续推进，且在配置的 `observerCollisionLiftMaxHeight` 内存在高于屋顶的安全抬升路径
+- **THEN** 相机先平滑抬高至可越过障碍的安全高度，再沿原方向继续水平移动；每帧相机都不进入建筑或地面，观察中心仍保持在画面取景参考中；障碍离开相机路径后抬升平滑回落
+
+#### Scenario: Observer collision response fails safe
+
+- **WHEN** 障碍顶部被遮挡、到达抬升上限、候选路径超出地图边界或碰撞查询饱和，配置边界内不存在安全滑动/抬升路径
+- **THEN** 相机保持最后已验证安全位姿或当前安全位置，不穿入建筑、不穿地、不瞬移、不无限抬升；输入停止或障碍移开后能够恢复正常响应
+
+#### Scenario: Collision lift is transient and bounded
+
+- **WHEN** 自动抬升生效期间用户继续平移、旋转、缩放或切换模式，随后返回居民模式、卸载场景或重新加载 Village
+- **THEN** 用户请求的观察位姿参数仍保持在配置范围内，实际碰撞抬升不超过 `observerCollisionLiftMaxHeight`；抬升状态在退出后清零，再次进入观察模式不继承旧抬升

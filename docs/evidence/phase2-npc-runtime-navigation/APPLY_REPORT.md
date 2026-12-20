@@ -2,12 +2,12 @@
 
 - Change: `phase2-npc-runtime-navigation`
 - 日期: 2026-12-18 (Asia/Shanghai)
-- 状态: **实现、自动化与用户人工 Play Mode 验收均完成（2026-12-20 用户确认通过）**。已纳入本轮本地 Git 提交；未执行 Archive、正式 Specs 同步或 `push`；未修改正式 Specs 或历史归档；未触碰既有无关脏文件。
+- 状态: **实现、自动化、用户人工 Play Mode 验收、正式 Specs 同步与 Archive 全部完成（2026-12-20）**。归档位置 `openspec/changes/archive/2026-12-20-phase2-npc-runtime-navigation/`；已随 `main` 推送至 `origin/main` `231cee1`。既有无关 Phase 1 脏文件未纳入提交。
 - 审核前提交的唯一外部审核材料：`D:\codes\Unity\Hearthvale-NPC-Navigation-Review\.md`（上一轮已生成并交付，本轮未改动）。
 
 ## 0. 人工验收阻断缺陷修复（2026-12-17）
 
-- 状态：**两个阻断缺陷已修复并通过定向/全量自动化回归；用户已于 2026-12-20 人工验收通过**。Task 9.6 已勾选，未 Archive，未修改正式 Specs/历史归档。
+- 状态：**两个阻断缺陷已修复并通过定向/全量自动化回归；用户已于 2026-12-20 人工验收通过**。Task 9.6 已勾选；该缺陷修复轮当时尚未 Archive，后续最终收尾已完成正式 Specs 同步、Archive 与 push。
 
 ### 0.1 摄像机目标异常
 
@@ -74,7 +74,7 @@
 - 重烘焙与 MCP 复核：`VillageNavMesh.asset` 生成成功（`sources=895, vertices=9384, triangles=4248`，主几何指纹不变）；重烘焙后 `NavMeshData.hasHeightMeshData=true`，`SamplePosition` 在故障点返回 `y=0.0502`，与支撑面差约 `0.038m < 0.20m`；`FarmFieldWork -> MarketStall01` 为 `PathComplete`。
 - 回归：EditMode 新增 `VillageNavigationTests.PreciseHeightMeshKeepsBridge2EastLandingStandable`；PlayMode 新增 `NpcNavigationPlayModeTests.FarmFieldWorkToMarketStall01ArrivesAcrossBridge2Landing`（实际行走抵达，`failure=None`）。最终 EditMode `186 total / 160 passed / 0 failed / 26 ignored`（`editmode-heightmesh-final.xml`）；PlayMode `53 total / 52 passed / 0 failed / 1 Explicit skipped`（`playmode-heightmesh-final.xml`）；Validator `errors=0; anchors=19; bridges=2`。
 - 构建复核：`scripts/ai/unity.ps1 build-windows` 成功（`147002813 bytes, 00:00:09.0563568`）；构建产物启动存活 12 秒，日志有 `CameraSystemController` 初始化且无异常（`.ai-tools/logs/build-smoke-heightmesh-player-2.log`）；未做新的视觉人工验收。
-- 本小节修改文件：`Assets/_Project/Editor/Navigation/VillageNavMeshBaker.cs`、`Assets/_Project/Editor/Navigation/VillageNpcInstaller.cs`、`Assets/_Project/Scenes/Village.unity`、`Assets/_Project/Tests/EditMode/VillageNavigationTests.cs`、`Assets/_Project/Tests/PlayMode/NpcNavigationPlayModeTests.cs`、本地 ignored 生成物、本证据文档。用户 2026-12-20 确认人工复验通过，Task 9.6 已勾选；已纳入本轮本地 Git 提交，未 Archive、未修改正式 Specs/历史归档、未 push。
+- 本小节修改文件：`Assets/_Project/Editor/Navigation/VillageNavMeshBaker.cs`、`Assets/_Project/Editor/Navigation/VillageNpcInstaller.cs`、`Assets/_Project/Scenes/Village.unity`、`Assets/_Project/Tests/EditMode/VillageNavigationTests.cs`、`Assets/_Project/Tests/PlayMode/NpcNavigationPlayModeTests.cs`、本地 ignored 生成物、本证据文档。用户 2026-12-20 确认人工复验通过，Task 9.6 已勾选；该轮提交后，最终收尾已完成正式 Specs 同步、Archive 与 push。
 
 ## 1. 范围与约束落实情况
 
@@ -182,7 +182,7 @@
   3. `WorldClock.Advance` 既有“单次 7 天日期上限”行为未改动；极端长帧超过它时仍由 WorldBootstrap 记录异常且时钟不推进，NPC 侧只见 0 delta（非本 Change 范围）。
   4. PlayMode 全量套件中的 `PlayerOcclusionFadePlayModeTests` 会按 Phase 1 既有测试逻辑重写 `docs/evidence/phase1-camera-system/occlusion-fade/formal-tree-*.png`（Apply 基线时这些文件已为既有关联脏文件；本轮未改动其测试）；既有脏文件 `docs/evidence/phase1-village-art-integration/VILLAGE_VALIDATION_REPORT.md` 等保持未触碰。
   5. 最终构建后 Unity URP 管线曾把 `Assets/_Project/Settings/Rendering/Hearthvale-URP.asset` 的 prefilter 字段重写；为保持批准范围，本报告交付前已将其恢复为 HEAD 内容（不进入本 Change diff）；若后续再次执行构建，该自动改动可能复现。
-  6. 本轮未执行 Archive/正式 Specs 同步/`push`；用户已于 2026-12-20 确认人工验收通过并授权验收标记与本地 Git 提交，Archive/正式 Specs 同步/`push` 仍需另行批准。
+  6. 历史风险记录：缺陷修复轮当时尚未收尾；后续正式 Specs 同步、Archive 与 push 均已获授权并完成，最终状态见 §7。
 
 ## 6. 任务完成度（tasks.md 勾选状态）
 
@@ -198,14 +198,15 @@
 ## 6. 验收结论与后续（2026-12-20）
 
 1. 用户人工 Play Mode 验收：**已通过（2026-12-20 用户确认）**；不再等待。
-2. 本轮已完成验收标记与本地提交；正式 Specs 同步、Archive 本 Change、ROADMAP 后续阶段状态更新与 `push` 仍需另行批准后执行。
+2. 历史下一步记录：验收标记与本地提交完成后，正式 Specs 同步、Archive、ROADMAP 更新与 push 已在最终收尾中获授权并完成，见 §7。
 3. 后续若发现新问题：按新问题清单做定向修复并重跑对应测试。
 
-## 7. Apply 收尾：剩余 6 项补齐（2026-12-20，最终状态）
+## 7. Apply 收尾、正式 Specs 同步与 Archive（2026-12-20，最终状态）
 
 - 状态：`1.5 / 4.5 / 5.6 / 5.8 / 7.5 / 8.4` 已全部实现并实际验证，任务 **59/59**；本节为任务完成度与最终回归的最新事实，前文第 6 节中“仍未勾选/未单独执行”的表述保留为历史记录。
 - 实现范围：新增 `scripts/ai/check-navigation-dependencies.ps1`；修复 `VillageNpcInstaller` 重复重建 AnimatorController 的非幂等；增强 `VillageNavMeshBaker` 字段级构建前校验与顺序无关的规范几何哈希；增强 `VillageNavigationValidator` 的禁用区/桥路由测试入口与 Agent 配置诊断；增强 `VillageNavMeshLoader` 恢复提示/可测绑定；`NpcSimulationCoordinator` 同步真实消费 delta；`VillageArtVillageValidator` 增加 NPC/导航/锚点/建筑碰撞/面板装配检查；`NpcNavigationDebugView` 在显示快照稳定时跳过字符串格式化；补齐 EditMode/PlayMode 用例。
 - 关键实测：安装器连续两次后 30 个资产哈希、2188 Transform/6808 Component、GUID/19 锚点层级与 git diff 0 差异；真实移走本地 NavMesh 后构建前检查明确失败，重建后通过且连续两次 manifest 一致；10x 真实阻塞 0.41 s 的长帧消费 4.1192 模拟秒并推进 7.282 m；>5 s 仍首子步前失败。
 - 正式 Specs：获人工授权后新建 `npc-runtime-navigation`，合并 `runtime-debug-ui` 3 个 Requirements 与 `village-greybox` 1 个 MODIFIED + 1 个 ADDED Requirement；`openspec validate --all --strict` 12/12 通过。随后按新增 Scenario 补齐调试面板稳定帧字符串分配优化，并增加确定性 PlayMode 回归。
 - 最终验证：批处理 EditMode `210 total / 184 passed / 0 failed / 26 ignored`；批处理 PlayMode `62 total / 61 passed / 0 failed / 1 Explicit skipped`；正式 Navigation Validator `errors=0; anchors=19; bridges=2`；正式 VillageArt Validator `errors=0`；Windows Development Build 成功（147013257 bytes，00:00:06.4384127 s）。
-- 证据：`REMAINING_TASKS_VERIFICATION.md`、`SIMULATION_TIME.md`、`LOCAL_NAVIGATION_REBUILD.md`、`TEST_RESULTS.md` 与 `.ai-tools/test-results/`。正式 Specs 已同步；未 Archive、未修改历史归档、未 push。
+- `231cee1`：验收后对 `NpcNavigationDebugView` 增加显示快照缓存，稳定帧不再逐帧生成 NPC 调试状态字符串；由新增 PlayMode `DebugViewSkipsStringFormattingWhileStableAndRefreshesOnChanges` 覆盖，并连同正式 Specs 同步提交。该提交已随 `main` push 至 `origin/main`。
+- 证据：`REMAINING_TASKS_VERIFICATION.md`、`SIMULATION_TIME.md`、`LOCAL_NAVIGATION_REBUILD.md`、`TEST_RESULTS.md` 与 `.ai-tools/test-results/`。正式 Specs 已同步；Change 已归档至 `openspec/changes/archive/2026-12-20-phase2-npc-runtime-navigation/`；`main` 与 `origin/main` 均为 `231cee1`。

@@ -23,7 +23,7 @@
 | Repository/meta/secrets audit | exit 0；PASS：every Assets entry has a matching `.meta` file；PASS：no obvious credential, database, or local secret files | `scripts/ai/check-repository.ps1`（2026-12-18 运行） |
 
 - 新增/修改测试：`VillageNavigationTests.PreciseHeightMeshKeepsBridge2EastLandingStandable`、`NpcNavigationPlayModeTests.FarmFieldWorkToMarketStall01ArrivesAcrossBridge2Landing`；原有 19 锚点/双桥/桥边负向/全路线测试均保留并通过。
-- 本轮仅修改烘焙配方（HeightMesh）、manifest/校验、安装器与场景的对应开关及回归测试；未放宽 `SupportHeightTolerance` 或 `MaxVerticalDeviation`，未修改正式 Specs/历史归档，未 Archive/提交。
+- HeightMesh 修复轮仅修改烘焙配方、manifest/校验、安装器与场景的对应开关及回归测试，未放宽 `SupportHeightTolerance` 或 `MaxVerticalDeviation`；该轮当时未 Archive/提交，最终收尾已完成正式 Specs 同步、Archive 与 push，最新状态见 §7。
 
 ## 0. 人工验收缺陷修复轮结果（2026-12-17）
 

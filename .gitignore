@@ -99,3 +99,6 @@ __pycache__/
 # Local cross-window handoff notes; never committed.
 /Hearthvale-Handoff.md
 
+# Local Codex workbuddy state.
+/.workbuddy/
+
