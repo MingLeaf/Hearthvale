@@ -37,6 +37,7 @@ namespace Hearthvale.Presentation
                 { typeof(NpcMotor), "Village/Npcs/FarmerMira" },
                 { typeof(NpcAnimationDriver), "Village/Npcs/FarmerMira" },
                 { typeof(NpcNavigationRuntime), "Village/Npcs/FarmerMira" },
+                { typeof(NpcRoutineDriver), "Village/Npcs/FarmerMira" },
                 { typeof(LocationRegistryScene), "Village/Navigation" },
                 { typeof(VillageNavMeshLoader), "Village/Navigation" },
                 { typeof(NavMeshSurface), "Village/Navigation" },
@@ -165,4 +166,5 @@ namespace Hearthvale.Presentation
         }
     }
 }
+
 

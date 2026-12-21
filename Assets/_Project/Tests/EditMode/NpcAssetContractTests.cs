@@ -6,6 +6,7 @@ using Hearthvale.Presentation.Npc;
 using Hearthvale.Presentation.Player;
 using Hearthvale.Editor.Navigation;
 using NUnit.Framework;
+using TMPro;
 using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -22,6 +23,7 @@ namespace Hearthvale.Tests.EditMode
         private const string PrefabPath = "Assets/_Project/Prefabs/Npcs/Npc_Farmer_Mira.prefab";
         private const string ConfigPath = "Assets/_Project/Configs/NpcNavigationConfig.asset";
         private const string DefinitionPath = "Assets/_Project/Configs/Npcs/Npc_Farmer_Mira.asset";
+        private const string RoutineConfigPath = "Assets/_Project/Configs/Npcs/NpcRoutine_Farmer_Mira.asset";
         private const string VillageScenePath = "Assets/_Project/Scenes/Village.unity";
 
         private Scene _scene;
@@ -139,6 +141,36 @@ namespace Hearthvale.Tests.EditMode
             }
 
             return null;
+        }
+
+        [Test]
+        public void RoutineConfigMatchesApprovedMiraScheduleAndSceneBindings()
+        {
+            var routineConfig = AssetDatabase.LoadAssetAtPath<NpcRoutineConfigAsset>(RoutineConfigPath);
+            Assert.That(routineConfig, Is.Not.Null);
+            Assert.That(routineConfig.TryCreateDefinition(out var definition, out var error), Is.True, error);
+            Assert.That(definition.Periods.Count, Is.EqualTo(2));
+            Assert.That(definition.Periods[0].StartHour, Is.EqualTo(8));
+            Assert.That(definition.Periods[0].Intent.Kind, Is.EqualTo(NpcRoutineIntentKind.StayAtAnchor));
+            Assert.That(definition.Periods[0].Intent.TargetAnchorId.Value.Value, Is.EqualTo("anchor.farm.field_work"));
+            Assert.That(definition.Periods[1].StartHour, Is.EqualTo(17));
+            Assert.That(definition.Periods[1].Intent.Kind, Is.EqualTo(NpcRoutineIntentKind.MoveToAnchor));
+            Assert.That(definition.Periods[1].Intent.TargetAnchorId.Value.Value, Is.EqualTo("anchor.farm.house_entrance"));
+
+            var root = _scene.GetRootGameObjects().Single().transform;
+            var registry = root.GetComponentInChildren<LocationRegistryScene>(true);
+            Assert.That(registry, Is.Not.Null);
+            Assert.That(registry.TryRebuild(out var registryError), Is.True, registryError);
+            Assert.That(routineConfig.TryValidateAnchors(registry, out var anchorError), Is.True, anchorError);
+
+            var agent = root.GetComponentInChildren<NpcRuntimeAgent>(true);
+            Assert.That(agent, Is.Not.Null);
+            var driver = agent.GetComponent<NpcRoutineDriver>();
+            Assert.That(driver, Is.Not.Null);
+            Assert.That(root.GetComponentsInChildren<NpcRoutineDriver>(true), Has.Length.EqualTo(1));
+            var routineTextField = root.Find("DebugCanvas/NpcNavigationPanel/Routine");
+            Assert.That(routineTextField, Is.Not.Null);
+            Assert.That(routineTextField.GetComponent<TMP_Text>(), Is.Not.Null);
         }
 
         [Test]

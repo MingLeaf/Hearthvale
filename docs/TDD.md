@@ -1,7 +1,7 @@
 # Hearthvale 技术设计文档 V1.0
 
 - 文档状态：长期技术设计基线；当前实施进度与阶段顺序见 `docs/ROADMAP.md`
-- 最后更新：2026-12-11
+- 最后更新：2026-12-21
 - 技术基线：Windows + Unity 2022.3.62f3c1 LTS + URP 14.0.12 + Input System 1.14.2
 - 说明：本文定义整体设计原则和稳定边界；具体接口签名、数据表和算法在同功能 OpenSpec Change 中定稿，本文不承载具体 Change 的实现细节。
 
@@ -273,7 +273,7 @@
 - 地点与锚点：`LocationId` 表示业务地点（family/tavern/smithy/market/residences/woodland），`AnchorId` 表示实际室外导航目标 Transform；19 锚点仅为 Transform-only，建筑内部/屋顶/水域/悬崖/地图外不得成为导航目标；建筑 Collider 保留，不新增 NavMeshLink/室内/门/场景传送。后续回家/睡眠采用抽象室内状态（先真实抵达住宅入口，再隐藏表现并停止导航/实体碰撞，保留身份/运行时状态/模拟生命周期；离开时从安全入口恢复）——该状态**不在本 Change 实现**。
 - 路径安全（本地校验 + 有界恢复）：`TryEvaluateStanding` 做 `NavMesh.SamplePosition`（0.30 m，Walkable Mask 1；水平 ≤0.15 m，高度 ≤0.20 m）+ 对 `Village/Environment/Collision/{Ground,Paths,Bridges}` 的真实向下承载探针（坡度 ≤45.5°，与 NavMesh 高差 ≤0.20 m）；石桥 3 cm 台阶等允许在 0.08 m 环向探针找到坡度合法且高差 ≤ stepOffset(0.30 m) 的承载面时按可攀爬台阶接受，否则失败。逐角点跟随：角点容差 0.05 m、单子步 ≤0.05 s（≤0.105 m）且不越过当前角点；整段用 0.20 m 间隔采样 + 水平 ≤0.15 m 防止切角；`CharacterController.Move` 后复核真实位置与“沿路径剩余距离有效减少”的进展（阈值 max(0.005 m, requested*0.1)，停滞窗 1.0 s，碰撞滑动不计进展）。异常即停止；当前位置仍合法时最多自动重算一次，否则 `Failed` 并给出 `OriginOffNavMesh/TargetOffNavMesh/InvalidStandingSurface/PathDeviation/NavMeshBlocked/BlockedByPlayer/BlockedByObstacle/Stuck` 等明确原因；不无限重试。
 - 模拟时间：`NpcSimulationCoordinator`（ExecutionOrder 110，位于 `WorldBootstrap` 之后）每实体每帧最多消费一次 `(WorldRuntimeSession, SimulationFrameIndex)`；`WorldBootstrap.Update` 以 `Time.unscaledDeltaTime` 驱动 `WorldRuntimeSession.Advance`，`LastSimulationDeltaSeconds = 日历增量 / 60`；NPC 单帧上限 5.0 模拟秒、最大子步 0.05 s、速度 2.1 m/s；超限/非法 delta 在第一个导航子步前 fail-fast（不积压/不补偿/不传送）；Paused 冻结且非错误；1x/2x/4x/10x 只按权威模拟时间推进；组件禁用重启用、session 重建/失效、NavMesh 失效/恢复时停止消费旧状态并重新绑定。不得改动 `WorldClock`/`WorldRuntimeSession`/`PlayerController`/Camera 核心契约。
-- 动画：Animator `updateMode=Normal`、`cullingMode=AlwaysAnimate`、`applyRootMotion=false`；Moving 的 `Speed` 来自实际水平位移/已消费模拟秒，playback 由 `consumedSimulationSeconds / unscaledFrameSeconds` 得出；Idle/Arrived/Blocked/Cancelled 等停止移动状态 Speed 归零并正常播放 Idle（不冻结行走姿态）；世界暂停冻结 playback 保持姿态、恢复不补播；超限/初始化失败清移动动画。
+- 日常作息：米拉的确定性日程决策位于 `Hearthvale.Agents` 纯 C# 层，输入仅权威时间快照，输出意图与可选锚点；`NpcRoutineDriver` 位于 `Village/Npcs/FarmerMira`，绑定现有 `WorldRuntimeSession` 并订阅 `GameHourChanged`，不创建第二时钟、不修改 `WorldClock`/`WorldRuntimeSession`/Player/Camera 契约。驱动只在意图变化时调用现有 `NpcNavigationRuntime.TryMoveTo`；上下文恢复后的首个 Update 最多补发一次，路径/阻挡类失败等待下一个意图边界。ROUTINE 调试行只读显示当前时段、意图、目标与最近失败原因，并沿用有界刷新。- 动画：Animator `updateMode=Normal`、`cullingMode=AlwaysAnimate`、`applyRootMotion=false`；Moving 的 `Speed` 来自实际水平位移/已消费模拟秒，playback 由 `consumedSimulationSeconds / unscaledFrameSeconds` 得出；Idle/Arrived/Blocked/Cancelled 等停止移动状态 Speed 归零并正常播放 Idle（不冻结行走姿态）；世界暂停冻结 playback 保持姿态、恢复不补播；超限/初始化失败清移动动画。
 - 本地 NavMesh：项目自有碰撞代理烘焙（Walkable: Ground/Paths/Bridges；Blockers: Trees/LargeObstacles/Cliffs/Water/SafetyBoundary/5 个 Landmark Collision；ModifierBox: Buildings + water/water-bed → Not Walkable）；生成数据在 `Assets/_Project/Navigation/`（Git ignored），场景不序列化 navMeshData，运行时经 Resources 加载；Editor 烘焙命令 + 来源/几何指纹 + Validator（19 锚点 Complete、双桥各自双向、禁止区/作者 Collider 状态）+ 构建前缺失/过期检查；重建流程见 `docs/evidence/phase2-npc-runtime-navigation/LOCAL_NAVIGATION_REBUILD.md`。
 - 明确非范围：Needs、Utility AI、Behavior Tree、LLM、动态避障、对话、经济、记忆、持久化、回家/睡眠/抽象室内状态、室内场景/美术/门/传送。
 ## 11. 依赖与程序集策略
@@ -342,3 +342,4 @@
 - 模拟时间缩放下的行为树与多 NPC 调度一致性（单 NPC 导航模拟时间消费已由本 Change 验证）；
 - 存档 Schema、迁移和数据库加密/完整性需求；
 - 最低性能基准对应的地图规模、NPC 数量与测试硬件。
+

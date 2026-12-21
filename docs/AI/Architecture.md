@@ -1,7 +1,7 @@
 # Hearthvale AI 开发架构
 
 - 状态：当前实现与后续约束
-- 最后更新：2026-12-20
+- 最后更新：2026-12-21
 
 ## 1. 当前运行架构
 
@@ -11,8 +11,8 @@
 |---|---|---|
 | Core | Hearthvale.Core | 权威世界时钟、时间快照、强类型事件总线、订阅生命周期 |
 | World | Hearthvale.World | WorldBootstrap、WorldRuntimeSession、DayNightCycle、WorldTimeConfig |
-| Agents | Hearthvale.Agents | 纯 C# NPC 身份/StableId、LocationId-AnchorId 注册表、导航状态/失败契约与 NpcSimulationPolicy（`noEngineReferences`，仅依赖 Core） |
-| Presentation | Hearthvale.Presentation | 玩家输入、CharacterController 移动、动画、Camera System、NPC 运行时/导航（`NpcRuntimeAgent`/`NpcMotor`/`NpcAnimationDriver`/`NpcNavigationRuntime`/`NpcSimulationCoordinator`/`NpcNavigationDebugView`）、World Runtime Debug UI、场景运行策略 |
+| Agents | Hearthvale.Agents | 纯 C# NPC 身份/StableId、LocationId-AnchorId 注册表、导航状态/失败契约、NpcSimulationPolicy 与确定性日常作息（`noEngineReferences`，仅依赖 Core） |
+| Presentation | Hearthvale.Presentation | 玩家输入、CharacterController 移动、动画、Camera System、NPC 运行时/导航与日常作息驱动（`NpcRuntimeAgent`/`NpcMotor`/`NpcAnimationDriver`/`NpcNavigationRuntime`/`NpcSimulationCoordinator`/`NpcRoutineDriver`/`NpcNavigationDebugView`）、World Runtime Debug UI、场景运行策略 |
 | Editor | Hearthvale.ProjectFoundation.Editor | 美术导入、场景搭建、空间诊断、NavMesh 本地烘焙/Validator、NPC 安装与证据捕获、构建命令、AI 环境自启动 |
 | Tests | EditModeTests、PlayModeTests | 纯规则、场景合同、Prefab/Asset 合同、运行集成和证据捕获测试 |
 
@@ -24,7 +24,7 @@
     Core, World, Agents, Presentation <- Editor
     Core, World, Agents, Presentation, Editor <- Tests
 
-Core 不依赖 UnityEngine。World 只引用 Core 与 Unity 核心模块。Presentation 负责消费权威时间与事件，不拥有第二份可变世界时钟。`Hearthvale.Agents` 不引用 UnityEngine，只承载纯 C# 领域/策略（当前为 NPC 身份、地点注册与导航/模拟契约），不承载 MonoBehaviour。
+Core 不依赖 UnityEngine。World 只引用 Core 与 Unity 核心模块。Presentation 负责消费权威时间与事件，不拥有第二份可变世界时钟。`Hearthvale.Agents` 不引用 UnityEngine，只承载纯 C# 领域/策略（当前为 NPC 身份、地点注册、导航/模拟契约与日常作息决策），不承载 MonoBehaviour。
 
 ## 2. 当前场景和运行所有权
 
@@ -41,10 +41,10 @@ Village 根下当前关键子树：
 - Player：唯一玩家实例，包含 CharacterController、PlayerInputReader、PlayerMotor、PlayerAnimationDriver、PlayerController 和视觉子层。
 - Camera：唯一 `CameraSystemController`/`CameraInputReader`/`RuntimeModeUI` 与 `CameraRigController`/`CameraOcclusionFade`；Resident 安全弹簧臂不变；Observer 撞墙响应（2026-12-20）使用切向滑动 + 临时自动抬升（`observerCollisionLiftMaxHeight=24m`、`observerCollisionLiftSmoothTime=0.14s`），保持不穿模且不污染请求位姿。
 - Navigation：唯一 `LocationRegistryScene`、`NavMeshSurface`（`agentTypeID=0`，`buildHeightMesh=true`，场景 `navMeshData=null`）与 `VillageNavMeshLoader`；运行时从 `Resources/Navigation/VillageNavMesh` 加载本地生成 NavMeshData（`Assets/_Project/Navigation/` 在 Git ignored，重建见 `docs/evidence/phase2-npc-runtime-navigation/LOCAL_NAVIGATION_REBUILD.md`）。
-- Npcs：唯一 `NpcSimulationCoordinator` 与唯一 `NpcRuntimeAgent`（`FarmerMira` = `npc.farmer.mira`，`Worker_Female` + 项目自有 URP Lit 材质/Idle-Walk-Run clip）。
-- DebugCanvas/NpcNavigationPanel：`NpcNavigationDebugView`（DEBUG COMMAND ONLY 的锚点移动/取消/测试路线与状态显示）。
+- Npcs：唯一 `NpcSimulationCoordinator` 与唯一 `NpcRuntimeAgent`（`FarmerMira` = `npc.farmer.mira`，`Worker_Female` + 项目自有 URP Lit 材质/Idle-Walk-Run clip）；`FarmerMira` 上有唯一 `NpcRoutineDriver`，由 `GameHourChanged` 驱动 08:00 工作点与 17:00 住宅入口的确定性作息。
+- DebugCanvas/NpcNavigationPanel：`NpcNavigationDebugView`（DEBUG COMMAND ONLY 的锚点移动/取消/测试路线、NPC 状态与只读 ROUTINE 行显示）。
 
-World Runtime 提供暂停、恢复和 1x/2x/4x/10x 时间。玩家、相机与 NPC 行为消费 `WorldRuntimeSession` 提供的权威时间和模拟步长，不使用全局 `Time.timeScale` 建立第二时钟。`phase2-npc-runtime-navigation` Apply（2026-12-16）已落地 Npc Runtime 与室外导航；Needs、Utility AI、Behavior Tree、LLM、对话、回家/睡眠抽象室内状态、经济、记忆与持久化尚未实现。
+World Runtime 提供暂停、恢复和 1x/2x/4x/10x 时间。玩家、相机与 NPC 行为消费 `WorldRuntimeSession` 提供的权威时间和模拟步长，不使用全局 `Time.timeScale` 建立第二时钟。`phase2-npc-runtime-navigation` 已落地 Npc Runtime 与室外导航；`phase2-npc-daily-routine` 已于 2026-12-21 落地米拉的确定性日常作息：08:00–17:00 停留 `anchor.farm.field_work`，17:00–次日 08:00 停留 `anchor.farm.house_entrance`，次日 08:00 返回工作点。日程决策在 `Hearthvale.Agents`，`NpcRoutineDriver` 只在意图变化时调用现有导航命令；Needs、Utility AI、Behavior Tree、LLM、对话、回家/睡眠抽象室内状态、经济、记忆与持久化尚未实现。
 
 ## 3. 目标模块架构
 
@@ -95,8 +95,9 @@ LLM 只产生候选意图或计划。所有动作必须经过结构化解析、N
 
 ## 6. 当前扩展点
 
-- Phase 2 后续（独立 Change，须人工批准）：Needs、Utility AI、Behavior Tree、多 NPC 日常计划、回家/睡眠抽象室内状态、对话。当前 `phase2-npc-runtime-navigation` 只提供 NPC 实体/地点注册/室外导航/模拟时间接入与 DEBUG COMMAND ONLY 的调试路线，不代表自主 AI 已实现。
+- Phase 2 后续（独立 Change，须人工批准）：Needs、Utility AI、Behavior Tree、多 NPC 日常计划、回家/睡眠抽象室内状态、对话。当前已实现单 NPC 实体/地点注册/室外导航/模拟时间接入与米拉的确定性日常作息；该作息是本地规则驱动，不代表 Needs、Utility AI、Behavior Tree 或 LLM 已实现。
 - LLM Provider：Mock 优先，再集成真实 Provider。
 - Cognition：私人认知、记忆检索和证据链。
 - Persistence：SQLite、SaveId、NpcId 和重载一致性。
 - Debugging：需求、目标、动作、请求、记忆和拒绝原因可视化。
+

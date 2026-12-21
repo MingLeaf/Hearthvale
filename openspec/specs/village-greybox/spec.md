@@ -129,27 +129,27 @@ Village SHALL contain one main Camera, one main directional light, one always-en
 
 ### Requirement: Scene contains no deferred gameplay systems
 
-Village SHALL permit only approved World Runtime, player, formal camera, runtime debug/mode UI, and this Change's exact one farmer NPC, Location Registry, outdoor NavMesh and single NPC coordinator. It SHALL NOT implement Utility AI, behavior trees, LLM, cognition, persistence, economy, abstract indoor state or other deferred systems. NavMesh MUST cover legal outdoor areas only and building collisions MUST remain closed and unchanged.
+Village SHALL permit only approved World Runtime, player, formal camera, runtime debug/mode UI, the exact one farmer NPC, Location Registry, outdoor NavMesh, single NPC coordinator, and the single approved NPC routine driver. It SHALL NOT implement Utility AI, behavior trees, LLM, cognition, persistence, economy, abstract indoor state or other deferred systems. NavMesh MUST cover legal outdoor areas only and building collisions MUST remain closed and unchanged.
 
 #### Scenario: Fixed camera remains controller-free
 
 - **WHEN** 检查并运行 `Village/Camera` 与 `Village/Camera/VillageCamera`
-- **THEN** 摄像机运行时只包含本 Change 批准的项目自有模式、输入、配置与取值职责；旧的 `TemporaryPlayerFollowCamera` 不存在，也不包含 Cinemachine、第二输入驱动者或第二主摄像机
+- **THEN** 摄像机运行时只包含批准的项目自有模式、输入、配置与取值职责；旧的 `TemporaryPlayerFollowCamera` 不存在，也不包含 Cinemachine、第二输入驱动者或第二主摄像机
 
 #### Scenario: Runtime components coexist with art build tooling
 
 - **WHEN** 在正式场景同时运行批准的场景集成校验、World Runtime 安装入口与摄像机组校验
-- **THEN** 美术包装、Collider、锚点、安全边界、Camera、Lighting、Player、Bootstrap、EventSystem、唯一 NPC、Navigation、模拟协调器和调试/模式 UI 各自维持单一所有权，工具只维护自有对象且不删除或重新生成作者布局
+- **THEN** 美术包装、Collider、锚点、安全边界、Camera、Lighting、Player、Bootstrap、EventSystem、唯一 NPC、Navigation、模拟协调器、唯一日程驱动器和调试/模式 UI 各自维持单一所有权，工具只维护自有对象且不删除或重新生成作者布局
 
 #### Scenario: Foundation scene remains gameplay-neutral
 
 - **WHEN** 检查 Village 场景对象、Prefab 和脚本
-- **THEN** 作者美术、正式集成包装、静态 Collider 代理、19 个普通空间锚点、玩家控制、正式 Resident/Observer 摄像机组与 Editor 验证内容保持既定结构，场景仅新增本 Change 批准的唯一农夫 NPC、室外 NavMesh、Location Registry、NPC 模拟协调器与最小 NPC 调试区，不包含 Utility AI、Behavior Tree、LLM、认知、持久化、经济或室内生活系统
+- **THEN** 作者美术、正式集成包装、静态 Collider 代理、19 个普通空间锚点、玩家控制、正式 Resident/Observer 摄像机组与 Editor 验证内容保持既定结构，场景仅包含批准的唯一农夫 NPC、室外 NavMesh、Location Registry、NPC 模拟协调器、唯一日程驱动器与最小 NPC 调试区，不包含 Utility AI、Behavior Tree、LLM、认知、持久化、经济或室内生活系统
 
 #### Scenario: Runtime hierarchy is exact and minimal
 
 - **WHEN** Village runtime hierarchy is inspected
-- **THEN** custom runtime code is limited to the exact approved World Runtime at `Village/WorldRuntime`, Player at `Village/Player`, camera-system responsibilities at `Village/Camera` and/or `Village/Camera/VillageCamera`, Runtime Debug/Mode UI at `Village/DebugCanvas` and `Village/DebugCanvas/NpcNavigationPanel`, one NPC runtime subtree at `Village/Npcs`, one Location Registry, NavMesh Surface and local NavMesh loader at `Village/Navigation`, and the approved EventSystem subtree; lights remain limited to the exact four approved paths
+- **THEN** custom runtime code is limited to the exact approved World Runtime at `Village/WorldRuntime`, Player at `Village/Player`, camera-system responsibilities at `Village/Camera` and/or `Village/Camera/VillageCamera`, Runtime Debug/Mode UI at `Village/DebugCanvas` and `Village/DebugCanvas/NpcNavigationPanel`, one NPC runtime subtree at `Village/Npcs`, the approved NPC routine driver at `Village/Npcs/FarmerMira`, one Location Registry, NavMesh Surface and local NavMesh loader at `Village/Navigation`, and the approved EventSystem subtree; lights remain limited to the exact four approved paths
 
 #### Scenario: Unapproved runtime system is rejected
 
@@ -159,11 +159,11 @@ Village SHALL permit only approved World Runtime, player, formal camera, runtime
 #### Scenario: Runtime installer remains idempotent on replacement scene
 
 - **WHEN** 批准的场景集成或摄像机组安装入口在替换后的正式场景重复执行
-- **THEN** 它保留作者美术、集成包装、Collider 代理、17 个既有锚点及两个批准的导航校正锚点、安全边界、场景 GUID、Camera、Player、Bootstrap、EventSystem、模式 UI 和时间源，不创建重复根或静默覆盖人工调整
+- **THEN** 它保留作者美术、集成包装、Collider 代理、17 个既有锚点及两个批准的导航校正锚点、安全边界、场景 GUID、Camera、Player、Bootstrap、EventSystem、模式 UI、时间源、唯一日程驱动器与日程配置引用，不创建重复根或静默覆盖人工调整
 
 #### Scenario: Runtime components are removable without scene-art loss
 
-- **WHEN** 移除 World Runtime、Player、正式摄像机组、NPC、Navigation、配置引用和调试/模式 UI
+- **WHEN** 移除 World Runtime、Player、正式摄像机组、NPC、Navigation、日程驱动器、配置引用和调试/模式 UI
 - **THEN** 作者美术实例、正式功能标记、Collider 代理、普通空间锚点、安全边界和批准灯光仍可独立保留，主摄像机可恢复为 Apply 记录的静态基础取景且不丢失场景 GUID
 
 ### Requirement: Scene references survive editor round-trip
@@ -272,3 +272,4 @@ Village 及其第三方模型、纹理、Prefab、材质和渲染设置 SHALL �
 
 - **WHEN** 任一既有锚点的 NavMesh/净空/可达性审计失败
 - **THEN** 仅可在其相邻合法室外场地局部调整该 Transform 的位置或朝向并记录前后值，不得删除或禁用建筑 Collider、进入建筑、添加跨河/建筑 Link、传送或新增美术来制造通过
+

@@ -63,6 +63,9 @@ namespace Hearthvale.Tests.EditMode
             var misplaced = new GameObject("MisplacedNpc");
             misplaced.transform.SetParent(root.transform, false);
             misplaced.AddComponent<NpcSimulationCoordinator>();
+            var misplacedRoutine = new GameObject("MisplacedRoutine");
+            misplacedRoutine.transform.SetParent(root.transform, false);
+            misplacedRoutine.AddComponent<NpcRoutineDriver>();
             var misplacedNavigation = new GameObject("MisplacedNavigation");
             misplacedNavigation.transform.SetParent(root.transform, false);
             misplacedNavigation.AddComponent<LocationRegistryScene>();
@@ -72,6 +75,7 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(RuntimeScenePolicy.TryValidate(root, out var errors), Is.False);
             var message = string.Join("\n", errors);
             Assert.That(message, Does.Contain("NpcSimulationCoordinator"));
+            Assert.That(message, Does.Contain("NpcRoutineDriver"));
             Assert.That(message, Does.Contain("Village/Npcs"));
             Assert.That(message, Does.Contain("LocationRegistryScene"));
             Assert.That(message, Does.Contain("NavMeshSurface"));
@@ -157,6 +161,7 @@ namespace Hearthvale.Tests.EditMode
             npc.AddComponent<NpcAnimationDriver>();
             npc.AddComponent<NpcNavigationRuntime>();
             npc.AddComponent<NpcRuntimeAgent>();
+            npc.AddComponent<NpcRoutineDriver>();
 
             var panel = new GameObject("NpcNavigationPanel", typeof(RectTransform));
             panel.transform.SetParent(root.Find("DebugCanvas"), false);
@@ -225,4 +230,5 @@ namespace Hearthvale.Tests.EditMode
         }
     }
 }
+
 

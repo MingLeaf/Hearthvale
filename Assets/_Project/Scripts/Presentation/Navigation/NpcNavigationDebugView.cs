@@ -41,6 +41,7 @@ namespace Hearthvale.Presentation.Navigation
         [SerializeField] private LocationRegistryScene locationRegistry;
         [SerializeField] private TMP_Text statusText;
         [SerializeField] private TMP_Text targetText;
+        [SerializeField] private TMP_Text routineText;
         [SerializeField] private Button previousAnchorButton;
         [SerializeField] private Button nextAnchorButton;
         [SerializeField] private Button moveButton;
@@ -55,6 +56,14 @@ namespace Hearthvale.Presentation.Navigation
         private int _testRouteIndex;
         private string _lastStatus;
         private string _lastTargetStatus;
+        private string _lastRoutineStatus;
+        private bool _hasRoutineCache;
+        private string _cachedRoutineIntent;
+        private string _cachedRoutineTarget;
+        private string _cachedRoutineError;
+        private int? _cachedRoutinePeriod;
+        private NpcRoutineDriver _routineDriver;
+        private int _cachedRoutineBoundState;
         private bool _displayingUnavailable;
         private string _lastUnavailableReason;
         private bool _hasStatusCache;
@@ -79,6 +88,7 @@ namespace Hearthvale.Presentation.Navigation
         public int TestRouteIndex => _testRouteIndex;
         internal int StatusFormatCount { get; private set; }
         internal int TargetFormatCount { get; private set; }
+        internal int RoutineFormatCount { get; private set; }
         public AnchorId? SelectedAnchorId
         {
             get
@@ -98,6 +108,8 @@ namespace Hearthvale.Presentation.Navigation
             AttachListeners();
             _lastStatus = null;
             _lastTargetStatus = null;
+            _lastRoutineStatus = null;
+            _routineDriver = null;
             InvalidateTextSnapshots();
         }
 
@@ -107,6 +119,8 @@ namespace Hearthvale.Presentation.Navigation
             _testRouteActive = false;
             _testRouteAwaitingMove = false;
             InvalidateTextSnapshots();
+            _lastRoutineStatus = null;
+            _routineDriver = null;
         }
 
         private void Update()
@@ -292,6 +306,8 @@ namespace Hearthvale.Presentation.Navigation
                     SetTextIfChanged(statusText, "NPC NAV | UNAVAILABLE | " + reason, ref _lastStatus);
                     TargetFormatCount++;
                     SetTextIfChanged(targetText, "DEBUG COMMAND | CONTROLS DISABLED", ref _lastTargetStatus);
+                    RoutineFormatCount++;
+                    SetTextIfChanged(routineText, "ROUTINE | UNAVAILABLE | " + reason, ref _lastRoutineStatus);
                 }
 
                 SetInteractable(previousAnchorButton, false);
@@ -309,6 +325,7 @@ namespace Hearthvale.Presentation.Navigation
                 _lastUnavailableReason = null;
                 _hasStatusCache = false;
                 _hasTargetCache = false;
+                _hasRoutineCache = false;
             }
 
             EnsureSelectedAnchorValid();
@@ -387,6 +404,41 @@ namespace Hearthvale.Presentation.Navigation
                 SetTextIfChanged(targetText, targetStatus, ref _lastTargetStatus);
             }
 
+            if (_routineDriver == null && coordinator != null && coordinator.PrimaryAgent != null)
+            {
+                _routineDriver = coordinator.PrimaryAgent.GetComponent<NpcRoutineDriver>();
+            }
+
+            var routineDriver = _routineDriver;
+            var routineBound = routineDriver != null && routineDriver.IsBound;
+            var routineIntent = routineDriver != null && routineDriver.CurrentIntent.HasValue ? routineDriver.CurrentIntent.Value.Kind.ToString() : null;
+            var routineTarget = routineDriver != null && routineDriver.CurrentIntent.HasValue && routineDriver.CurrentIntent.Value.TargetAnchorId.HasValue
+                ? routineDriver.CurrentIntent.Value.TargetAnchorId.Value.Value
+                : null;
+            var routinePeriod = routineDriver != null && routineDriver.CurrentPeriodStartHour.HasValue
+                ? routineDriver.CurrentPeriodStartHour.Value
+                : (int?)null;
+            var routineError = routineDriver != null ? routineDriver.RoutineError : "NPC routine driver is missing.";
+            var routineChanged = !_hasRoutineCache ||
+                                 _cachedRoutineBoundState != (routineBound ? 1 : 0) ||
+                                 !string.Equals(_cachedRoutineIntent, routineIntent, StringComparison.Ordinal) ||
+                                 !string.Equals(_cachedRoutineTarget, routineTarget, StringComparison.Ordinal) ||
+                                 _cachedRoutinePeriod != routinePeriod ||
+                                 !string.Equals(_cachedRoutineError, routineError, StringComparison.Ordinal);
+            if (routineChanged)
+            {
+                _hasRoutineCache = true;
+                _cachedRoutineBoundState = routineBound ? 1 : 0;
+                _cachedRoutineIntent = routineIntent;
+                _cachedRoutineTarget = routineTarget;
+                _cachedRoutinePeriod = routinePeriod;
+                _cachedRoutineError = routineError;
+                var routineStatus = routineBound && routineIntent != null
+                    ? $"ROUTINE | PERIOD {routinePeriod.GetValueOrDefault():00}:00 | {routineIntent} | TARGET {routineTarget ?? "<none>"} | {routineError ?? "OK"}"
+                    : "ROUTINE | UNAVAILABLE | " + routineError;
+                RoutineFormatCount++;
+                SetTextIfChanged(routineText, routineStatus, ref _lastRoutineStatus);
+            }
             var hasAnchors = locationRegistry != null && locationRegistry.IsInitialized && locationRegistry.Anchors.Count > 0;
             var movementActive = runtime.State == NpcNavigationState.PathPending || runtime.State == NpcNavigationState.Moving;
             SetInteractable(previousAnchorButton, hasAnchors);
@@ -467,6 +519,7 @@ namespace Hearthvale.Presentation.Navigation
             _lastUnavailableReason = null;
             _hasStatusCache = false;
             _hasTargetCache = false;
+                _hasRoutineCache = false;
         }
 
         private static int ToDisplayHundredths(float value)
@@ -515,5 +568,7 @@ namespace Hearthvale.Presentation.Navigation
         }
     }
 }
+
+
 
 

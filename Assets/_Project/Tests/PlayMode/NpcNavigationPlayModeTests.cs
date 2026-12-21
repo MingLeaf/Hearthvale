@@ -55,7 +55,7 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(context.Runtime.IsBound, Is.True, context.Runtime.InitializationError);
             Assert.That(context.Agent.NpcId.Value, Is.EqualTo("npc.farmer.mira"));
             Assert.That(context.Agent.Definition.Occupation, Is.EqualTo(NpcOccupation.Farmer));
-            Assert.That(context.Runtime.State, Is.EqualTo(NpcNavigationState.Idle));
+            Assert.That(context.Runtime.State, Is.EqualTo(NpcNavigationState.Arrived).Or.EqualTo(NpcNavigationState.Idle));
             Assert.That(context.Runtime.Failure, Is.EqualTo(NpcNavigationFailure.None));
             Assert.That(HorizontalDistance(context.Runtime.CurrentPosition, context.InitialAnchor.position), Is.LessThan(0.2f));
             Assert.That(context.Animator.updateMode, Is.EqualTo(AnimatorUpdateMode.Normal));
@@ -83,7 +83,7 @@ namespace Hearthvale.Tests.PlayMode
             var initialStatus = status.text;
             var initialTarget = target.text;
             Assert.That(initialStatus, Does.Contain("npc.farmer.mira"));
-            Assert.That(initialTarget, Does.Contain("STATE Idle"));
+            Assert.That(initialTarget, Does.Contain("STATE Arrived"));
             for (var frame = 0; frame < 12; frame++)
             {
                 yield return null;
@@ -143,7 +143,7 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(view.StatusFormatCount, Is.GreaterThan(unavailableStatusCount));
             Assert.That(view.TargetFormatCount, Is.GreaterThan(unavailableTargetCount));
             Assert.That(status.text, Does.Contain("npc.farmer.mira"));
-            Assert.That(target.text, Does.Contain("STATE Idle"));
+            Assert.That(target.text, Does.Contain("STATE Arrived").Or.Contains("STATE Idle"));
             var reboundStatusCount = view.StatusFormatCount;
             var reboundTargetCount = view.TargetFormatCount;
             for (var frame = 0; frame < 8; frame++)
@@ -734,7 +734,7 @@ namespace Hearthvale.Tests.PlayMode
             yield return null;
             Assert.That(context.Coordinator.IsBound, Is.True, context.Coordinator.InitializationError);
             Assert.That(context.Runtime.IsBound, Is.True);
-            Assert.That(context.Runtime.State, Is.EqualTo(NpcNavigationState.Idle));
+            Assert.That(context.Runtime.State, Is.EqualTo(NpcNavigationState.Arrived).Or.EqualTo(NpcNavigationState.Idle));
 
             var oldSession = context.WorldRuntime.Session;
             context.WorldRuntime.enabled = false;
@@ -752,7 +752,7 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(context.Coordinator.BoundSession, Is.SameAs(context.WorldRuntime.Session));
             Assert.That(context.Coordinator.BoundSession, Is.Not.SameAs(oldSession));
             Assert.That(context.Runtime.IsBound, Is.True);
-            Assert.That(context.Runtime.State, Is.EqualTo(NpcNavigationState.Idle));
+            Assert.That(context.Runtime.State, Is.EqualTo(NpcNavigationState.Arrived).Or.EqualTo(NpcNavigationState.Idle));
             Assert.That(context.Runtime.Failure, Is.EqualTo(NpcNavigationFailure.None));
         }
 
@@ -773,7 +773,7 @@ namespace Hearthvale.Tests.PlayMode
             yield return null;
             Assert.That(context.Coordinator.IsBound, Is.True, context.Coordinator.InitializationError);
             Assert.That(context.Runtime.IsBound, Is.True);
-            Assert.That(context.Runtime.State, Is.EqualTo(NpcNavigationState.Idle));
+            Assert.That(context.Runtime.State, Is.EqualTo(NpcNavigationState.Arrived).Or.EqualTo(NpcNavigationState.Idle));
         }
 
         [UnityTest]
@@ -1240,7 +1240,8 @@ namespace Hearthvale.Tests.PlayMode
             var delta = to - from;
             delta.y = 0f;
             return delta.sqrMagnitude <= 0.000001f ? Vector3.zero : delta.normalized;
-        }        private static float HorizontalDistance(Vector3 left, Vector3 right)
+        }
+        private static float HorizontalDistance(Vector3 left, Vector3 right)
         {
             var delta = right - left;
             delta.y = 0f;
@@ -1282,6 +1283,12 @@ namespace Hearthvale.Tests.PlayMode
         }
     }
 }
+
+
+
+
+
+
 
 
 

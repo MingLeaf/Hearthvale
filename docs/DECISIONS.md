@@ -2,7 +2,7 @@
 
 - 文档状态：长期设计决策记录；当前实施进度与阶段顺序见 `docs/ROADMAP.md`
 - 技术基线：Unity 2022.3.62f3c1 LTS + URP 14.0.12 + Input System 1.14.2
-- 最后更新：2026-12-06
+- 最后更新：2026-12-21
 - 记录规则：重要架构决策必须先获得人工批准；本文只记录已明确或本轮用于消除计划歧义的决定。
 
 ## D-001 使用 Unity 2022.3 Windows 单机技术基线
@@ -225,6 +225,15 @@
 - 动画：Worker_Female 采用 Generic Avatar（valid，非 Humanoid）+ 项目自有 7 个 URP Lit 材质与 Idle/Walk/Run clips + 1D Speed Blend Tree；Animator `updateMode=Normal`、`cullingMode=AlwaysAnimate`、`applyRootMotion=false`；Moving 的 Speed 由实际位移/模拟秒驱动；停止移动状态 Speed=0 且正常 Idle（不冻结在行走姿态）；Pause 冻结 playback 保持姿态、恢复不补播；超限/失败清移动动画；Debug UI 状态行使用 ASCII 标识（避免默认 TMP 字体缺 CJK 字形警告）。
 - NavMesh 与版本控制：`com.unity.ai.navigation` `1.1.7`（Unity Companion License，依赖 `com.unity.modules.ai 1.0.0`）；Agent Type 0：radius 0.40 / height 1.80 / slope 45 / climb 0.30 / cell 0.125 / tile 128 / minRegion 2，buildHeightMesh=true（HeightMesh 精确高度），Walkable mask=1；Walkable=Ground/Paths/Bridges 5 个碰撞代理，Blockers=794，ModifierBox=96（Buildings + water/water-bed → Not Walkable）；作者 1173 个禁用 Collider 保持禁用；本地生成 `VillageNavMesh.asset` + manifest 位于 `Assets/_Project/Navigation/`（Git ignored），场景 `NavMeshSurface.navMeshData = null`，运行时经 Resources 加载；Editor 烘焙命令 + 来源/几何指纹 + Validator（19 锚点 Complete、双桥各自双向、禁止区）+ 构建前缺失/过期检查；重建流程见 `docs/evidence/phase2-npc-runtime-navigation/LOCAL_NAVIGATION_REBUILD.md`；2026-12-18 为修复桥边高度近似导致的 `InvalidStandingSurface` 启用 HeightMesh（未放宽容差）。
 - 范围：本 Change 仅处理 NPC 实体、地点注册、室外导航及模拟时间接入；不实现 Needs、Utility AI、Behavior Tree、LLM、对话、经济、记忆、持久化、回家/睡眠/抽象室内状态。
+## D-028 NPC Daily Routine：纯 C# 日程、意图边界驱动与一次性上下文补发
+
+- 状态：2026-12-21 Apply、自动化验证、用户人工 Game View 验收、正式 Specs 同步与 Archive 均完成。
+- 决策边界：米拉的日常作息是确定性本地规则，不引入 Needs 数值、Utility 评分框架、Behavior Tree 库或 LLM。日程决策位于 `Hearthvale.Agents` 纯 C# 层（`noEngineReferences`），输入仅为权威时间快照，输出为当前意图类型与可选目标锚点。
+- 作息：08:00（含）至 17:00（不含）意图为停留在 `anchor.farm.field_work`；17:00（含）至次日 08:00（不含）意图为前往并停留在 `anchor.farm.house_entrance`；次日 08:00 返回工作点。配置为小型 ScriptableObject 时段表，启动前校验时段与锚点存在，非法配置可见失败，不静默回退。
+- 驱动：`NpcRoutineDriver` 位于 `Village/Npcs/FarmerMira`，绑定现有 `WorldRuntimeSession` 并订阅 `GameHourChanged`，不创建第二时钟、不修改 `WorldClock`/`WorldRuntimeSession`/Player/Camera 契约。驱动只在意图变化时调用现有 `NpcNavigationRuntime.TryMoveTo`；上下文未就绪且命令尚未提交时，恢复后的首个 Update 最多补发一次，补发失败不再重复；路径/阻挡类失败等待下一个意图边界。回调异常由驱动内部捕获并转为 ROUTINE 可见失败，不抛回时间发布链。
+- 调试：现有 NPC Navigation 面板增加只读 ROUTINE 行，显示当前时段、意图、目标锚点与最近失败原因；沿用有界刷新，不提供日程命令按钮，也不把固定日程显示为 Needs/Utility/Behavior Tree/LLM 决策。
+- 验收：最终 EditMode `216 total / 190 passed / 0 failed / 26 ignored`；PlayMode `69 total / 68 passed / 0 failed / 1 Explicit skipped`；OpenSpec strict `11 passed / 0 failed`；最终代码 Windows Development Build `147034821 bytes` 构建并启动 smoke 成功。2026-12-21 老大人工 Game View 验收通过，无人工截图/视频，验收记录见 `docs/evidence/phase2-npc-daily-routine/APPLY_REPORT.md`。
+- 非范围：Needs、Utility AI、Behavior Tree、LLM、对话、委托、经济、存档、认知、进屋隐藏/碰撞关闭/抽象室内、酒馆活动、其余四名 NPC、新动画资源、NavMesh 重烘焙与场景重排。
 ## 待决问题
 
 以下问题尚未形成已决架构，需由后续 OpenSpec Change 经人工审核：
@@ -236,3 +245,4 @@
 5. Utility 评分、需求衰减、经济配方和委托模板的具体参数。
 6. 五名 NPC 的身份、性格、初始关系、日程和村庄布局。
 7. 性能测试硬件、地图规模和最终性能预算。
+
