@@ -144,18 +144,25 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
-        public void RoutineConfigMatchesApprovedMiraScheduleAndSceneBindings()
+        public void RoutineConfigMatchesApprovedNeedsUtilityAndSceneBindings()
         {
             var routineConfig = AssetDatabase.LoadAssetAtPath<NpcRoutineConfigAsset>(RoutineConfigPath);
             Assert.That(routineConfig, Is.Not.Null);
             Assert.That(routineConfig.TryCreateDefinition(out var definition, out var error), Is.True, error);
-            Assert.That(definition.Periods.Count, Is.EqualTo(2));
-            Assert.That(definition.Periods[0].StartHour, Is.EqualTo(8));
-            Assert.That(definition.Periods[0].Intent.Kind, Is.EqualTo(NpcRoutineIntentKind.StayAtAnchor));
-            Assert.That(definition.Periods[0].Intent.TargetAnchorId.Value.Value, Is.EqualTo("anchor.farm.field_work"));
-            Assert.That(definition.Periods[1].StartHour, Is.EqualTo(17));
-            Assert.That(definition.Periods[1].Intent.Kind, Is.EqualTo(NpcRoutineIntentKind.MoveToAnchor));
-            Assert.That(definition.Periods[1].Intent.TargetAnchorId.Value.Value, Is.EqualTo("anchor.farm.house_entrance"));
+            Assert.That(definition.InitialNeeds.Fatigue, Is.EqualTo(10f).Within(0.0001f));
+            Assert.That(definition.InitialNeeds.Social, Is.EqualTo(60f).Within(0.0001f));
+            Assert.That(definition.LeaveEnterFatigueThreshold, Is.EqualTo(80f).Within(0.0001f));
+            Assert.That(definition.LeaveReturnFatigueThreshold, Is.EqualTo(40f).Within(0.0001f));
+            Assert.That(definition.MaxLeaveAbsenceHours, Is.EqualTo(4f).Within(0.0001f));
+            Assert.That(definition.Activities.Count, Is.EqualTo(4));
+
+            AssertActivity(definition, NpcActivityKind.Work, 8, 17, 8f, -7f, 60f, -20f, -10f, "anchor.farm.field_work", null, null);
+            AssertActivity(definition, NpcActivityKind.TavernSocial, 17, 22, 0f, 20f, 20f, 0f, 100f,
+                "anchor.tavern.seating_01,anchor.tavern.seating_02", "anchor.tavern.entrance", "anchor.tavern.entrance");
+            AssertActivity(definition, NpcActivityKind.HomeRest, 17, 8, -3.5f, 0f, 25f, 15f, 0f,
+                "anchor.farm.house_entrance", null, null);
+            AssertActivity(definition, NpcActivityKind.LeaveRest, 8, 17, -20f, 0f, 25f, 100f, 0f,
+                "anchor.farm.house_entrance", null, null);
 
             var root = _scene.GetRootGameObjects().Single().transform;
             var registry = root.GetComponentInChildren<LocationRegistryScene>(true);
@@ -168,9 +175,40 @@ namespace Hearthvale.Tests.EditMode
             var driver = agent.GetComponent<NpcRoutineDriver>();
             Assert.That(driver, Is.Not.Null);
             Assert.That(root.GetComponentsInChildren<NpcRoutineDriver>(true), Has.Length.EqualTo(1));
-            var routineTextField = root.Find("DebugCanvas/NpcNavigationPanel/Routine");
-            Assert.That(routineTextField, Is.Not.Null);
-            Assert.That(routineTextField.GetComponent<TMP_Text>(), Is.Not.Null);
+            var needsTextField = root.Find("DebugCanvas/NpcNavigationPanel/Needs");
+            var activityTextField = root.Find("DebugCanvas/NpcNavigationPanel/Activity");
+            Assert.That(needsTextField, Is.Not.Null);
+            Assert.That(activityTextField, Is.Not.Null);
+            Assert.That(needsTextField.GetComponent<TMP_Text>(), Is.Not.Null);
+            Assert.That(activityTextField.GetComponent<TMP_Text>(), Is.Not.Null);
+        }
+
+        private static void AssertActivity(
+            NpcNeedsUtilityDefinition definition,
+            NpcActivityKind kind,
+            int startHour,
+            int endHour,
+            float fatigueRate,
+            float socialRate,
+            float baseUtility,
+            float fatigueWeight,
+            float socialWeight,
+            string targets,
+            string fallback,
+            string approach = null)
+        {
+            Assert.That(definition.TryGetActivity(kind, out var activity), Is.True);
+            Assert.That(activity.StartHour, Is.EqualTo(startHour));
+            Assert.That(activity.EndHour, Is.EqualTo(endHour));
+            Assert.That(activity.FatigueRatePerHour, Is.EqualTo(fatigueRate).Within(0.0001f));
+            Assert.That(activity.SocialRatePerHour, Is.EqualTo(socialRate).Within(0.0001f));
+            Assert.That(activity.BaseUtility, Is.EqualTo(baseUtility).Within(0.0001f));
+            Assert.That(activity.FatigueUtilityWeight, Is.EqualTo(fatigueWeight).Within(0.0001f));
+            Assert.That(activity.SocialDeficitUtilityWeight, Is.EqualTo(socialWeight).Within(0.0001f));
+            var actualTargets = string.Join(",", activity.Targets.Select(target => target.Value));
+            Assert.That(actualTargets, Is.EqualTo(targets));
+            Assert.That(activity.FallbackTarget?.Value, Is.EqualTo(fallback));
+            Assert.That(activity.ApproachTarget?.Value, Is.EqualTo(approach));
         }
 
         [Test]
@@ -243,5 +281,3 @@ namespace Hearthvale.Tests.EditMode
         }
     }
 }
-
-

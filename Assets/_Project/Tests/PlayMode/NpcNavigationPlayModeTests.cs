@@ -929,6 +929,9 @@ namespace Hearthvale.Tests.PlayMode
         {
             var context = InspectVillage();
             context.Session.SetTimeScale(WorldTimeScale.Ten);
+            var routineDriver = context.Agent.GetComponent<NpcRoutineDriver>();
+            Assert.That(routineDriver, Is.Not.Null);
+            routineDriver.enabled = false;
             var routeButton = context.Panel.Find("TestRouteButton").GetComponent<Button>();
             Assert.That(routeButton, Is.Not.Null);
             routeButton.onClick.Invoke();
@@ -977,6 +980,7 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(visited.Count, Is.EqualTo(19), "Visited=" + string.Join(",", visited.OrderBy(x => x)));
             Assert.That(enteredBridge1, Is.True, "Full NPC route must physically cross the south bridge.");
             Assert.That(enteredBridge2, Is.True, "Full NPC route must physically cross the central bridge.");
+            routineDriver.enabled = true;
         }
 
         [UnityTest]

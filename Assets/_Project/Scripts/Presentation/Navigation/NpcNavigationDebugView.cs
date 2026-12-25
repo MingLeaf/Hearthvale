@@ -41,7 +41,8 @@ namespace Hearthvale.Presentation.Navigation
         [SerializeField] private LocationRegistryScene locationRegistry;
         [SerializeField] private TMP_Text statusText;
         [SerializeField] private TMP_Text targetText;
-        [SerializeField] private TMP_Text routineText;
+        [SerializeField] private TMP_Text needsText;
+        [SerializeField] private TMP_Text activityText;
         [SerializeField] private Button previousAnchorButton;
         [SerializeField] private Button nextAnchorButton;
         [SerializeField] private Button moveButton;
@@ -56,14 +57,22 @@ namespace Hearthvale.Presentation.Navigation
         private int _testRouteIndex;
         private string _lastStatus;
         private string _lastTargetStatus;
-        private string _lastRoutineStatus;
-        private bool _hasRoutineCache;
-        private string _cachedRoutineIntent;
-        private string _cachedRoutineTarget;
-        private string _cachedRoutineError;
-        private int? _cachedRoutinePeriod;
-        private NpcRoutineDriver _routineDriver;
-        private int _cachedRoutineBoundState;
+        private string _lastNeedsStatus;
+        private string _lastActivityStatus;
+        private bool _hasNeedsCache;
+        private bool _hasActivityCache;
+        private int _cachedFatigueHundredths;
+        private int _cachedSocialHundredths;
+        private int _cachedNeedsBoundState;
+        private string _cachedNeedsError;
+        private NpcRoutineDriver _activityDriver;
+        private int _cachedActivityBoundState;
+        private NpcActivityKind? _cachedActivity;
+        private NpcActivityPhase _cachedPhase;
+        private string _cachedActivityTarget;
+        private string _cachedActivityApproach;
+        private NpcActivityDecisionReason _cachedReason;
+        private string _cachedActivityError;
         private bool _displayingUnavailable;
         private string _lastUnavailableReason;
         private bool _hasStatusCache;
@@ -88,7 +97,8 @@ namespace Hearthvale.Presentation.Navigation
         public int TestRouteIndex => _testRouteIndex;
         internal int StatusFormatCount { get; private set; }
         internal int TargetFormatCount { get; private set; }
-        internal int RoutineFormatCount { get; private set; }
+        internal int NeedsFormatCount { get; private set; }
+        internal int ActivityFormatCount { get; private set; }
         public AnchorId? SelectedAnchorId
         {
             get
@@ -108,8 +118,9 @@ namespace Hearthvale.Presentation.Navigation
             AttachListeners();
             _lastStatus = null;
             _lastTargetStatus = null;
-            _lastRoutineStatus = null;
-            _routineDriver = null;
+            _lastNeedsStatus = null;
+            _lastActivityStatus = null;
+            _activityDriver = null;
             InvalidateTextSnapshots();
         }
 
@@ -119,8 +130,9 @@ namespace Hearthvale.Presentation.Navigation
             _testRouteActive = false;
             _testRouteAwaitingMove = false;
             InvalidateTextSnapshots();
-            _lastRoutineStatus = null;
-            _routineDriver = null;
+            _lastNeedsStatus = null;
+            _lastActivityStatus = null;
+            _activityDriver = null;
         }
 
         private void Update()
@@ -306,8 +318,10 @@ namespace Hearthvale.Presentation.Navigation
                     SetTextIfChanged(statusText, "NPC NAV | UNAVAILABLE | " + reason, ref _lastStatus);
                     TargetFormatCount++;
                     SetTextIfChanged(targetText, "DEBUG COMMAND | CONTROLS DISABLED", ref _lastTargetStatus);
-                    RoutineFormatCount++;
-                    SetTextIfChanged(routineText, "ROUTINE | UNAVAILABLE | " + reason, ref _lastRoutineStatus);
+                    NeedsFormatCount++;
+                    SetTextIfChanged(needsText, "NEEDS | UNAVAILABLE | " + reason, ref _lastNeedsStatus);
+                    ActivityFormatCount++;
+                    SetTextIfChanged(activityText, "ACTIVITY | UNAVAILABLE | " + reason, ref _lastActivityStatus);
                 }
 
                 SetInteractable(previousAnchorButton, false);
@@ -325,7 +339,8 @@ namespace Hearthvale.Presentation.Navigation
                 _lastUnavailableReason = null;
                 _hasStatusCache = false;
                 _hasTargetCache = false;
-                _hasRoutineCache = false;
+            _hasNeedsCache = false;
+            _hasActivityCache = false;
             }
 
             EnsureSelectedAnchorValid();
@@ -404,40 +419,73 @@ namespace Hearthvale.Presentation.Navigation
                 SetTextIfChanged(targetText, targetStatus, ref _lastTargetStatus);
             }
 
-            if (_routineDriver == null && coordinator != null && coordinator.PrimaryAgent != null)
+            if (_activityDriver == null && coordinator != null && coordinator.PrimaryAgent != null)
             {
-                _routineDriver = coordinator.PrimaryAgent.GetComponent<NpcRoutineDriver>();
+                _activityDriver = coordinator.PrimaryAgent.GetComponent<NpcRoutineDriver>();
             }
 
-            var routineDriver = _routineDriver;
-            var routineBound = routineDriver != null && routineDriver.IsBound;
-            var routineIntent = routineDriver != null && routineDriver.CurrentIntent.HasValue ? routineDriver.CurrentIntent.Value.Kind.ToString() : null;
-            var routineTarget = routineDriver != null && routineDriver.CurrentIntent.HasValue && routineDriver.CurrentIntent.Value.TargetAnchorId.HasValue
-                ? routineDriver.CurrentIntent.Value.TargetAnchorId.Value.Value
-                : null;
-            var routinePeriod = routineDriver != null && routineDriver.CurrentPeriodStartHour.HasValue
-                ? routineDriver.CurrentPeriodStartHour.Value
-                : (int?)null;
-            var routineError = routineDriver != null ? routineDriver.RoutineError : "NPC routine driver is missing.";
-            var routineChanged = !_hasRoutineCache ||
-                                 _cachedRoutineBoundState != (routineBound ? 1 : 0) ||
-                                 !string.Equals(_cachedRoutineIntent, routineIntent, StringComparison.Ordinal) ||
-                                 !string.Equals(_cachedRoutineTarget, routineTarget, StringComparison.Ordinal) ||
-                                 _cachedRoutinePeriod != routinePeriod ||
-                                 !string.Equals(_cachedRoutineError, routineError, StringComparison.Ordinal);
-            if (routineChanged)
+            var activityDriver = _activityDriver;
+            var activityBound = activityDriver != null && activityDriver.IsBound;
+            var activityError = activityDriver != null
+                ? activityDriver.RoutineError ?? (activityDriver.ActivityError != NpcActivityError.None
+                    ? activityDriver.ActivityError.ToString()
+                    : null)
+                : "NPC activity driver is missing.";
+            var fatigueHundredths = activityBound ? ToDisplayHundredths(activityDriver.CurrentNeeds.Fatigue) : 0;
+            var socialHundredths = activityBound ? ToDisplayHundredths(activityDriver.CurrentNeeds.Social) : 0;
+            var needsChanged = !_hasNeedsCache ||
+                               _cachedNeedsBoundState != (activityBound ? 1 : 0) ||
+                               _cachedFatigueHundredths != fatigueHundredths ||
+                               _cachedSocialHundredths != socialHundredths ||
+                               !string.Equals(_cachedNeedsError, activityError, StringComparison.Ordinal);
+            if (needsChanged)
             {
-                _hasRoutineCache = true;
-                _cachedRoutineBoundState = routineBound ? 1 : 0;
-                _cachedRoutineIntent = routineIntent;
-                _cachedRoutineTarget = routineTarget;
-                _cachedRoutinePeriod = routinePeriod;
-                _cachedRoutineError = routineError;
-                var routineStatus = routineBound && routineIntent != null
-                    ? $"ROUTINE | PERIOD {routinePeriod.GetValueOrDefault():00}:00 | {routineIntent} | TARGET {routineTarget ?? "<none>"} | {routineError ?? "OK"}"
-                    : "ROUTINE | UNAVAILABLE | " + routineError;
-                RoutineFormatCount++;
-                SetTextIfChanged(routineText, routineStatus, ref _lastRoutineStatus);
+                _hasNeedsCache = true;
+                _cachedNeedsBoundState = activityBound ? 1 : 0;
+                _cachedFatigueHundredths = fatigueHundredths;
+                _cachedSocialHundredths = socialHundredths;
+                _cachedNeedsError = activityError;
+                var needsStatus = activityBound
+                    ? $"NEEDS | FATIGUE {FormatHundredths(fatigueHundredths)} | SOCIAL {FormatHundredths(socialHundredths)}"
+                    : "NEEDS | UNAVAILABLE | " + activityError;
+                NeedsFormatCount++;
+                SetTextIfChanged(needsText, needsStatus, ref _lastNeedsStatus);
+            }
+
+            var currentActivity = activityBound ? activityDriver.CurrentActivity : null;
+            var currentPhase = activityBound ? activityDriver.CurrentPhase : NpcActivityPhase.Idle;
+            var currentTarget = activityBound && activityDriver.CurrentTarget.HasValue
+                ? activityDriver.CurrentTarget.Value.Value
+                : null;
+            var currentApproach = activityBound && activityDriver.CurrentApproach.HasValue
+                ? activityDriver.CurrentApproach.Value.Value
+                : null;
+            var currentReason = activityBound ? activityDriver.LastDecisionReason : NpcActivityDecisionReason.Initial;
+            var activityChanged = !_hasActivityCache ||
+                                  _cachedActivityBoundState != (activityBound ? 1 : 0) ||
+                                  _cachedActivity != currentActivity ||
+                                  _cachedPhase != currentPhase ||
+                                  !string.Equals(_cachedActivityTarget, currentTarget, StringComparison.Ordinal) ||
+                                  !string.Equals(_cachedActivityApproach, currentApproach, StringComparison.Ordinal) ||
+                                  _cachedReason != currentReason ||
+                                  !string.Equals(_cachedActivityError, activityError, StringComparison.Ordinal);
+            if (activityChanged)
+            {
+                _hasActivityCache = true;
+                _cachedActivityBoundState = activityBound ? 1 : 0;
+                _cachedActivity = currentActivity;
+                _cachedPhase = currentPhase;
+                _cachedActivityTarget = currentTarget;
+                _cachedActivityApproach = currentApproach;
+                _cachedReason = currentReason;
+                _cachedActivityError = activityError;
+                var activityStatus = activityBound && currentActivity.HasValue
+                    ? $"ACTIVITY | PHASE {currentPhase} | CURRENT {currentActivity.Value} | TARGET {currentTarget ?? "<none>"}" +
+                      (string.IsNullOrEmpty(currentApproach) ? string.Empty : $" | VIA {currentApproach}") +
+                      $" | REASON {currentReason} | {activityError ?? "OK"}"
+                    : "ACTIVITY | UNAVAILABLE | " + activityError;
+                ActivityFormatCount++;
+                SetTextIfChanged(activityText, activityStatus, ref _lastActivityStatus);
             }
             var hasAnchors = locationRegistry != null && locationRegistry.IsInitialized && locationRegistry.Anchors.Count > 0;
             var movementActive = runtime.State == NpcNavigationState.PathPending || runtime.State == NpcNavigationState.Moving;
@@ -519,7 +567,8 @@ namespace Hearthvale.Presentation.Navigation
             _lastUnavailableReason = null;
             _hasStatusCache = false;
             _hasTargetCache = false;
-                _hasRoutineCache = false;
+            _hasNeedsCache = false;
+            _hasActivityCache = false;
         }
 
         private static int ToDisplayHundredths(float value)
@@ -568,7 +617,3 @@ namespace Hearthvale.Presentation.Navigation
         }
     }
 }
-
-
-
-

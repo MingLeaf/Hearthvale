@@ -234,6 +234,15 @@
 - 调试：现有 NPC Navigation 面板增加只读 ROUTINE 行，显示当前时段、意图、目标锚点与最近失败原因；沿用有界刷新，不提供日程命令按钮，也不把固定日程显示为 Needs/Utility/Behavior Tree/LLM 决策。
 - 验收：最终 EditMode `216 total / 190 passed / 0 failed / 26 ignored`；PlayMode `69 total / 68 passed / 0 failed / 1 Explicit skipped`；OpenSpec strict `11 passed / 0 failed`；最终代码 Windows Development Build `147034821 bytes` 构建并启动 smoke 成功。2026-12-21 老大人工 Game View 验收通过，无人工截图/视频，验收记录见 `docs/evidence/phase2-npc-daily-routine/APPLY_REPORT.md`。
 - 非范围：Needs、Utility AI、Behavior Tree、LLM、对话、委托、经济、存档、认知、进屋隐藏/碰撞关闭/抽象室内、酒馆活动、其余四名 NPC、新动画资源、NavMesh 重烘焙与场景重排。
+## D-029 NPC Needs & Utility：双需求、四活动、内存占用与导航鲁棒性修订
+
+- 状态：2026-12-25 Apply、自动化验证、老大人工 Game View 验收、正式 Specs 同步与 Archive 均完成（`phase2-npc-needs-utility`，归档位置：`openspec/changes/archive/2026-12-25-phase2-npc-needs-utility/`）。
+- 需求与活动：仅实现疲劳/社交 2 项需求（`0..100`，配置速率，暂停冻结，不持久化）与 Work/TavernSocial/HomeRest/LeaveRest 4 类活动；Utility 默认权重 `60/-20/-10`、`20/0/100`、HomeRest `25/15/0`（HomeRest weight fatigue=15：疲劳 ≥15 时在家休息优于酒馆）、LeaveRest `25/100/0`；LeaveRest 阈值 `80/40/4h`（enter=80、return=40、最坏上午请假 ≤4 小时）；固定 tie-break 顺序 Work→TavernSocial→HomeRest→LeaveRest（与配置列表顺序无关）。
+- 占用与 approach：`AnchorOccupancy` 为纯内存互斥占用（同锚点重复 claim 失败、非 owner 释放失败、释放/取消/失败/切换路径均释放）；TavernSocial 声明 `approachAnchorId=anchor.tavern.entrance` 两腿导航（座位占用在第一腿前取得，满座回退入口单腿直达，不排队不预约），approach/座位腿失败按 Blocked 规则（每决策点最多一次重提）。
+- 导航鲁棒性（D11/D12）：停滞判定改为 1.0 模拟秒窗口累计 `effectiveProgress / requestedDistance`，ratio < 0.1 才判 Stuck，转向/零请求帧不计入窗口；窗口在新命令/重算/取消/重试/Shutdown/失败时清零，每命令保留一次自动重算预算。段预检从 NPC 实际 NavMesh 位置在当前路径段上的正交投影起算（clamp t∈[0,1]），保持 0.20 m 采样、2.0 m `NavMesh.SamplePosition`、0.15 m 水平容差与 `TryEvaluateStanding(transform.position)` 不变；修复高帧率 1x Stuck 误报与 `seating_01→house_entrance` 7 拐角 `NavMeshBlocked` 误报（诊断见 `docs/evidence/phase2-npc-needs-utility/NAVIGATION_PATH_ISSUE.md`）。
+- 调试 UI：旧 ROUTINE 行替换为只读 NEEDS/ACTIVITY 两行（含 VIA approach 锚点），不提供需求/活动命令按钮。
+- 明确不引入：LLM、Behavior Tree 库、持久化、经济、对话、委托、其余四名 NPC。
+- 验收：EditMode `230 / 204 passed / 0 failed / 26 skipped`；PlayMode `73 / 72 passed / 0 failed / 1 skipped`；OpenSpec strict `13 passed / 0 failed`；Windows Development Build + smoke 通过。2026-12-25 老大人工 Game View 验收通过（无人工截图，验收为人工 Game View 观察）。
 ## 待决问题
 
 以下问题尚未形成已决架构，需由后续 OpenSpec Change 经人工审核：

@@ -57,7 +57,7 @@ namespace Hearthvale.Agents
         public const float ArrivalFacingToleranceDegrees = 8f;
         public const double StuckWindowSimulationSeconds = 1.0;
         public const int MaxAutomaticReplansPerCommand = 1;
-        public const float MinimumMeaningfulPathProgressMeters = 0.005f;
+        public const double StuckProgressRatioThreshold = 0.1;
 
         public static bool TryValidateSimulationDelta(double simulationDeltaSeconds, out NpcNavigationFailure failure)
         {
@@ -77,26 +77,62 @@ namespace Hearthvale.Agents
             return true;
         }
 
-        public static bool HasMeaningfulPathProgress(float progressMeters, float requestedDistanceMeters)
+        /// <summary>
+        /// Frame-rate-independent stuck evaluation over the configured simulation-time window.
+        /// Accumulates requested and effective path progress per moving substep; the window is
+        /// evaluated once it has consumed StuckWindowSimulationSeconds of simulation time.
+        /// </summary>
+        public struct StuckWindow
         {
-            if (progressMeters <= 0f || requestedDistanceMeters <= 0f)
+            private double _simulationSeconds;
+            private double _requestedDistance;
+            private double _effectiveProgress;
+
+            public double SimulationSeconds => _simulationSeconds;
+            public double RequestedDistance => _requestedDistance;
+            public double EffectiveProgress => _effectiveProgress;
+            public bool IsFull => _simulationSeconds >= StuckWindowSimulationSeconds;
+
+            public void Accumulate(double stepSeconds, double requestedDistance, double effectiveProgress)
+            {
+                _simulationSeconds += Math.Max(0d, stepSeconds);
+                _requestedDistance += Math.Max(0d, requestedDistance);
+                _effectiveProgress += Math.Max(0d, effectiveProgress);
+            }
+
+            /// <summary>
+            /// True when the full window shows insufficient path progress relative to the requested movement.
+            /// </summary>
+            public bool IsStuck()
+            {
+                if (_requestedDistance <= 0d)
+                {
+                    return false;
+                }
+
+                return (_effectiveProgress / _requestedDistance) < StuckProgressRatioThreshold;
+            }
+
+            public void Reset()
+            {
+                _simulationSeconds = 0d;
+                _requestedDistance = 0d;
+                _effectiveProgress = 0d;
+            }
+        }
+
+        /// <summary>
+        /// Single-window accumulation reporting whether the accumulated ratio is stuck.
+        /// Equivalent to Accumulate(...) followed by IsStuck().
+        /// </summary>
+        public static bool IsStuckAccumulation(double requestedDistance, double effectiveProgress)
+        {
+            if (requestedDistance <= 0d)
             {
                 return false;
             }
 
-            var threshold = Math.Max(MinimumMeaningfulPathProgressMeters, requestedDistanceMeters * 0.1f);
-            return progressMeters >= threshold;
-        }
-
-        public static double AdvanceStuckSeconds(double previousSeconds, double stepSeconds, bool meaningfulProgress)
-        {
-            if (meaningfulProgress)
-            {
-                return 0d;
-            }
-
-            var next = Math.Max(0d, previousSeconds) + Math.Max(0d, stepSeconds);
-            return next;
+            return (effectiveProgress / requestedDistance) < StuckProgressRatioThreshold;
         }
     }
 

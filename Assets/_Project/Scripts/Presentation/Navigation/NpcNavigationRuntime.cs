@@ -30,6 +30,7 @@ namespace Hearthvale.Presentation.Navigation
         private bool _configured;
         private bool _bound;
         private double _stuckSimulationSeconds;
+        private NpcSimulationPolicy.StuckWindow _stuckWindow;
         private string _initializationError;
 
         public bool IsConfigured => _configured;
@@ -45,7 +46,7 @@ namespace Hearthvale.Presentation.Navigation
         public int CornerIndex => _cornerIndex;
         public int CornerCount => _corners.Length;
         public bool HasPath => _hasPath;
-        public double StuckSimulationSeconds => _stuckSimulationSeconds;
+        public double StuckSimulationSeconds => _stuckWindow.SimulationSeconds;
         public Vector3 CurrentPosition => transform.position;
         public NpcRuntimeAgent Agent => _agent;
 
@@ -159,6 +160,7 @@ namespace Hearthvale.Presentation.Navigation
             _stateMachine.ResetForRebind();
             ClearPath();
             _stuckSimulationSeconds = 0d;
+            _stuckWindow.Reset();
             motor.StopHorizontalImmediately();
             animationDriver.StopImmediatelyForFailure();
             _bound = true;
@@ -209,6 +211,7 @@ namespace Hearthvale.Presentation.Navigation
             ClearPath();
             _cornerIndex = -1;
             _stuckSimulationSeconds = 0d;
+            _stuckWindow.Reset();
             motor.StopHorizontalImmediately();
             return true;
         }
@@ -222,6 +225,7 @@ namespace Hearthvale.Presentation.Navigation
 
             ClearPath();
             _stuckSimulationSeconds = 0d;
+            _stuckWindow.Reset();
             motor.StopHorizontalImmediately();
             return true;
         }
@@ -235,6 +239,7 @@ namespace Hearthvale.Presentation.Navigation
 
             ClearPath();
             _stuckSimulationSeconds = 0d;
+            _stuckWindow.Reset();
             motor.StopHorizontalImmediately();
             return true;
         }
@@ -364,6 +369,7 @@ namespace Hearthvale.Presentation.Navigation
 
             ClearPath();
             _stuckSimulationSeconds = 0d;
+            _stuckWindow.Reset();
             if (motor != null)
             {
                 motor.StopHorizontalImmediately();
@@ -437,7 +443,20 @@ namespace Hearthvale.Presentation.Navigation
                         break;
                     }
 
-                    if (!_spaceValidator.TryCheckSegment(segmentStart.NavMeshPosition, cornerHit.position, out var segmentFailure))
+                    // D12: sample from the projection of the NPC's actual NavMesh position onto the
+                    // current segment (c_{i-1} -> corner) so corner-switch tolerance (<=0.05 m) does
+                    // not push a straight sample line outside the NavMesh edge; first segment keeps
+                    // the original standing-position start.
+                    var segmentFrom = segmentStart.NavMeshPosition;
+                    if (_cornerIndex > 0)
+                    {
+                        segmentFrom = ProjectOnSegmentXz(
+                            segmentStart.NavMeshPosition,
+                            _corners[_cornerIndex - 1],
+                            cornerHit.position);
+                    }
+
+                    if (!_spaceValidator.TryCheckSegment(segmentFrom, cornerHit.position, out var segmentFailure))
                     {
                         HandleTrajectoryIssue(segmentFailure == NpcNavigationFailure.None
                             ? NpcNavigationFailure.NavMeshBlocked
@@ -497,13 +516,19 @@ namespace Hearthvale.Presentation.Navigation
                 var effectiveProgress = Mathf.Max(0f, remainingBefore - remainingAfter);
                 actualDistance += actualDelta.magnitude;
 
-                var meaningfulProgress = NpcSimulationPolicy.HasMeaningfulPathProgress(effectiveProgress, requestedDistance);
-                _stuckSimulationSeconds = NpcSimulationPolicy.AdvanceStuckSeconds(
-                    _stuckSimulationSeconds, stepTime, meaningfulProgress);
-                if (_stuckSimulationSeconds >= config.StuckWindowSimulationSeconds)
+                // D11: frame-rate-independent stuck evaluation. Accumulate the ratio of effective
+                // progress to requested distance over a 1.0 simulated-second window; turning frames
+                // and zero-request frames never reach this point (they continue above).
+                _stuckWindow.Accumulate(stepTime, requestedDistance, effectiveProgress);
+                if (_stuckWindow.IsFull)
                 {
-                    HandleStuck(collisionCollider);
-                    break;
+                    if (_stuckWindow.IsStuck())
+                    {
+                        HandleStuck(collisionCollider);
+                        break;
+                    }
+
+                    _stuckWindow.Reset();
                 }
 
                 var nextToCorner = _corners[_cornerIndex] - transform.position;
@@ -645,6 +670,7 @@ namespace Hearthvale.Presentation.Navigation
             {
                 ClearPath();
                 _stuckSimulationSeconds = 0d;
+                _stuckWindow.Reset();
                 return;
             }
 
@@ -663,6 +689,7 @@ namespace Hearthvale.Presentation.Navigation
             {
                 ClearPath();
                 _stuckSimulationSeconds = 0d;
+                _stuckWindow.Reset();
                 return;
             }
 
@@ -686,6 +713,7 @@ namespace Hearthvale.Presentation.Navigation
             _stateMachine?.TryFail(failure);
             ClearPath();
             _stuckSimulationSeconds = 0d;
+            _stuckWindow.Reset();
         }
 
         private void ClearPath()
@@ -694,6 +722,23 @@ namespace Hearthvale.Presentation.Navigation
             _currentSegmentRayChecked = false;
             _corners = Array.Empty<Vector3>();
             _cornerIndex = -1;
+        }
+
+        private static Vector3 ProjectOnSegmentXz(Vector3 position, Vector3 segmentStart, Vector3 segmentEnd)
+        {
+            var startXz = new Vector2(segmentStart.x, segmentStart.z);
+            var endXz = new Vector2(segmentEnd.x, segmentEnd.z);
+            var positionXz = new Vector2(position.x, position.z);
+            var segment = endXz - startXz;
+            var segmentLengthSq = Vector2.Dot(segment, segment);
+            if (segmentLengthSq <= 0.000001f)
+            {
+                return segmentStart;
+            }
+
+            var t = Mathf.Clamp01(Vector2.Dot(positionXz - startXz, segment) / segmentLengthSq);
+            var projected = startXz + segment * t;
+            return new Vector3(projected.x, position.y, projected.y);
         }
 
         private float GetRemainingPathDistance(Vector3 position, int cornerIndex)

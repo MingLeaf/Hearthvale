@@ -22,8 +22,10 @@ namespace Hearthvale.Presentation.Navigation
         private bool _isBound;
         private string _initializationError;
         private bool _failureReported;
+        private readonly AnchorOccupancy _anchorOccupancy = new AnchorOccupancy();
 
         public bool IsBound => _isBound;
+        public AnchorOccupancy AnchorOccupancy => _anchorOccupancy;
         public string InitializationError => _initializationError;
         public WorldRuntimeSession BoundSession => _boundSession;
         public long LastConsumedSimulationFrameIndex => _lastConsumedSimulationFrameIndex;
@@ -166,6 +168,7 @@ namespace Hearthvale.Presentation.Navigation
                 }
             }
 
+            _anchorOccupancy.Clear();
             _boundSession = worldRuntime.Session;
             _lastConsumedSimulationFrameIndex = _boundSession.SimulationFrameIndex;
             LastConsumedSimulationDeltaSeconds = 0d;
@@ -288,6 +291,7 @@ namespace Hearthvale.Presentation.Navigation
                 }
             }
 
+            _anchorOccupancy.Clear();
             _boundSession = null;
             _lastConsumedSimulationFrameIndex = long.MinValue;
             LastConsumedSimulationDeltaSeconds = 0d;
@@ -333,6 +337,3 @@ namespace Hearthvale.Presentation.Navigation
         }
     }
 }
-
-
-

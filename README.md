@@ -2,7 +2,7 @@
 
 一款面向 Windows PC 的 Unity 单机 AI 沙盒社会模拟游戏。玩家可以作为村庄居民参与生活，也可以切到观察模式查看 NPC 的需求、记忆、关系、计划和行为，并向世界投放事件。
 
-> 当前状态：**Phase 2 的 NPC 运行时、观察相机修复与确定性日常作息已完成；`phase2-npc-daily-routine`（19/19）已于 2026-12-21 人工验收通过并归档**。米拉现按权威时间执行 08:00–17:00 工作点停留、17:00–次日 08:00 住宅入口停留的确定性日程；该日程不依赖 LLM/Needs/Utility/Behavior Tree。Needs、Utility AI、Behavior Tree、LLM、对话、存档与五名 NPC 仍未实现。工程继续使用 Unity `2022.3.62f3c1`、URP `14.0.12`、Input System `1.14.2` 与 AI Navigation `1.1.7`。
+> 当前状态：**Phase 2 的 NPC 运行时、观察相机修复、确定性日常作息与 Needs/Utility 日常行为已完成；`phase2-npc-needs-utility` 已于 2026-12-25 人工验收通过并归档**。米拉现按疲劳/社交双需求与 Utility 评分选择 Work（08:00–17:00）、TavernSocial（17:00–22:00，经 `anchor.tavern.entrance` approach 到空闲座位，满座回退入口）、HomeRest（22:00 后或社交提前恢复）与 LeaveRest（Work 时段高疲劳，≤4h）；暂停冻结、次日 08:00 回 Work 均已人工验收。该行为不依赖 LLM/Behavior Tree。Behavior Tree、LLM、对话、存档与五名 NPC 仍未实现。工程继续使用 Unity `2022.3.62f3c1`、URP `14.0.12`、Input System `1.14.2` 与 AI Navigation `1.1.7`。
 
 ## 项目目标
 
@@ -112,7 +112,7 @@ Hearthvale/
 1. 使用 Unity Hub 安装或选择 Unity `2022.3.62f3c1`。
 2. 用该版本打开仓库根目录。
 3. 首次打开会重新生成 `Library/` 等本地缓存，这些目录不会进入 Git。
-4. 当前可打开 Village 正式场景，用 WASD 与 Left Shift 操作居民角色，验证昼夜运行时、暂停/恢复、`1x/2x/4x/10x`、Resident/Observer 双模式相机、NPC 导航 Debug UI 与米拉 08:00/17:00 自动作息；米拉、19 锚点、本地 NavMesh、双模式相机与确定性日程已实现并验收，Needs、Utility AI、Behavior Tree、LLM、对话、存档与五名 NPC 仍未实现。
+4. 当前可打开 Village 正式场景，用 WASD 与 Left Shift 操作居民角色，验证昼夜运行时、暂停/恢复、`1x/2x/4x/10x`、Resident/Observer 双模式相机、NPC 导航 Debug UI（NEEDS/ACTIVITY 行，含 VIA）与米拉按疲劳/社交需求 + Utility 选择的活动（工作/酒馆/在家/请假，含座位占用与满座回退）；米拉、19 锚点、本地 NavMesh、双模式相机与 Needs/Utility 活动已实现并验收，Behavior Tree、LLM、对话、存档与五名 NPC 仍未实现。
 5. 玩家视觉证据入口为 `Tools/Hearthvale/Capture Player Visual Evidence`；自动化运行帧与 GIF 位于 `docs/evidence/phase1-player-controller/`。
 
 ## 安全与版本控制
@@ -125,8 +125,8 @@ Hearthvale/
 ## 当前已知缺口
 
 - Village 已形成正式场景、六类功能区域、PlayerSpawn、19 个 Transform 锚点、项目 Collider 代理、四段安全边界、可操作 Player CharacterController、米拉 NPC 与本地 NavMesh；玩家通行、19 锚点可达、两桥各自双向与 NPC 导航均已验收。
-- World Runtime 已形成独立于表现层的权威时间与强类型事件基础；玩家移动、NPC 模拟与动画由 WorldClock 的暂停/倍率驱动，Resident/Observer 双模式相机已实现并验收；米拉已有 08:00–17:00 工作点 / 17:00–次日 08:00 住宅入口的确定性日程；Needs、Utility AI、Behavior Tree、LLM、对话、存档、五名 NPC 与完整玩法闭环尚未实现。
+- World Runtime 已形成独立于表现层的权威时间与强类型事件基础；玩家移动、NPC 模拟与动画由 WorldClock 的暂停/倍率驱动，Resident/Observer 双模式相机已实现并验收；米拉已有按疲劳/社交需求 + Utility 选择的四类活动（工作/酒馆/在家/请假）与内存座位占用；Needs 仅 2 项且不持久化，Behavior Tree、LLM、对话、存档、五名 NPC 与完整玩法闭环尚未实现。
 - AI Navigation `1.1.7` 已安装并验证；Newtonsoft.Json 与 SQLite 尚未安装。
 - 最新 Windows Development Build 已在最终代码上构建成功并完成启动 smoke；构建大小 `147034821 bytes`，耗时 `00:00:10.2828904`。
-- 米拉、19 锚点、本地 NavMesh、双模式相机与确定性日常作息已实现并验收；Needs、Utility AI、Behavior Tree、LLM、对话、存档与五名 NPC 仍未实现。FPS、Draw Call 与 GPU Frame Time 尚未测量。
+- 米拉、19 锚点、本地 NavMesh、双模式相机、确定性日常作息与 Needs/Utility 活动已实现并验收；Needs 仅 2 项且不持久化，Behavior Tree、LLM、对话、存档与五名 NPC 仍未实现。FPS、Draw Call 与 GPU Frame Time 尚未测量。
 

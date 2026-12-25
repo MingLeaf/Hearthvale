@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Hearthvale.Agents;
 using Hearthvale.Core.WorldTime;
 using Hearthvale.Core.Events;
@@ -16,26 +17,34 @@ namespace Hearthvale.Presentation.Navigation
         [SerializeField] private NpcRuntimeAgent agent;
         [SerializeField] private LocationRegistryScene locationRegistry;
         [SerializeField] private WorldBootstrap worldRuntime;
+        [SerializeField] private NpcSimulationCoordinator simulationCoordinator;
 
+        private readonly List<NpcActivityDecision> _decisions = new List<NpcActivityDecision>();
         private IEventSubscription _hourSubscription;
         private WorldRuntimeSession _boundSession;
-        private NpcRoutineDefinition _definition;
-        private NpcRoutineIntent? _activeIntent;
-        private int? _activePeriodStartHour;
+        private NpcNeedsUtilityDefinition _definition;
+        private NpcActivityStateMachine _stateMachine;
+        private NpcActivityDecision _pendingSupplementalDecision;
         private bool _hasSupplementalSubmission;
-        private bool _hasSubmittedIntent;
         private string _routineError;
         private bool _callbackFailed;
         private long _submittedRevision;
         private AnchorId? _submittedAnchorId;
 
-        public bool IsBound => _boundSession != null && !_boundSession.IsDisposed;
+        public bool IsBound => _boundSession != null && !_boundSession.IsDisposed && _stateMachine != null;
         public string RoutineError => _routineError;
-        public NpcRoutineIntent? CurrentIntent => _activeIntent;
-        public int? CurrentPeriodStartHour => _activePeriodStartHour;
+        public NpcActivityKind? CurrentActivity => _stateMachine?.CurrentActivity;
+        public NpcActivityPhase CurrentPhase => _stateMachine?.Phase ?? NpcActivityPhase.Idle;
+        public AnchorId? CurrentTarget => _stateMachine?.CurrentTarget;
+        public AnchorId? CurrentApproach => _stateMachine?.CurrentApproach;
+        internal NpcRoutineConfigAsset RoutineConfigForTests => routineConfig;
+        public NpcNeeds CurrentNeeds => _stateMachine?.Needs ?? default;
+        public NpcActivityDecisionReason LastDecisionReason => _stateMachine?.LastDecisionReason ?? NpcActivityDecisionReason.Initial;
+        public NpcActivityError ActivityError => _stateMachine?.Error ?? NpcActivityError.None;
         public long SubmittedRevision => _submittedRevision;
         public AnchorId? SubmittedAnchorId => _submittedAnchorId;
         public bool CallbackFailed => _callbackFailed;
+        internal NpcActivityStateMachine StateMachineForTests => _stateMachine;
         internal bool ThrowInHourCallbackForTests { get; set; }
         internal bool ForceNextSubmitContextFailureForTests { get; set; }
 
@@ -51,15 +60,7 @@ namespace Hearthvale.Presentation.Navigation
                 return;
             }
 
-            _boundSession = null;
-            _activeIntent = null;
-            _activePeriodStartHour = null;
-            _hasSupplementalSubmission = false;
-            _hasSubmittedIntent = false;
-            _routineError = null;
-            _callbackFailed = false;
-            _submittedRevision = 0;
-            _submittedAnchorId = null;
+            Unbind();
         }
 
         private void Update()
@@ -76,10 +77,21 @@ namespace Hearthvale.Presentation.Navigation
                 return;
             }
 
-            if (_hasSupplementalSubmission && _activeIntent.HasValue)
+            if (_hasSupplementalSubmission)
             {
-                SubmitIntent(_activeIntent.Value, isSupplemental: true);
+                SubmitDecision(_pendingSupplementalDecision, isSupplemental: true);
             }
+
+            _decisions.Clear();
+            var snapshot = _boundSession.CurrentSnapshot;
+            if (!_stateMachine.TryAdvanceTo(snapshot.TotalGameSeconds, _decisions))
+            {
+                RecordUnavailable("NPC activity state cannot advance to the authoritative snapshot.");
+                return;
+            }
+
+            ProcessDecisions();
+            ObserveNavigationRuntime();
         }
 
         private void OnDisable()
@@ -109,6 +121,11 @@ namespace Hearthvale.Presentation.Navigation
                 return RecordUnavailable("NpcNavigationRuntime is not bound yet.");
             }
 
+            if (!agent.TryResolveDefinition(out var npcDefinition, out var definitionResolveError))
+            {
+                return RecordUnavailable(definitionResolveError);
+            }
+
             if (locationRegistry == null || !locationRegistry.IsInitialized)
             {
                 return RecordUnavailable("LocationRegistryScene is missing or not initialized.");
@@ -117,6 +134,11 @@ namespace Hearthvale.Presentation.Navigation
             if (!routineConfig.TryValidateAnchors(locationRegistry, out var anchorError))
             {
                 return RecordUnavailable(anchorError);
+            }
+
+            if (simulationCoordinator == null || !simulationCoordinator.IsBound)
+            {
+                return RecordUnavailable("NpcSimulationCoordinator is missing or not bound.");
             }
 
             if (worldRuntime == null || !worldRuntime.IsInitialized || worldRuntime.Session == null)
@@ -136,76 +158,39 @@ namespace Hearthvale.Presentation.Navigation
             }
 
             _definition = definition;
+            _stateMachine = new NpcActivityStateMachine(
+                npcDefinition.Id,
+                definition,
+                simulationCoordinator.AnchorOccupancy);
             _boundSession = session;
             _hourSubscription?.Dispose();
             _hourSubscription = session.Subscribe<GameHourChanged>(HandleHourChanged);
             _routineError = null;
             _callbackFailed = false;
-            _hasSubmittedIntent = false;
             _hasSupplementalSubmission = false;
+            _submittedRevision = 0;
+            _submittedAnchorId = null;
 
-            if (TryEvaluateCurrent(out var intent, out var evaluationError))
+            _decisions.Clear();
+            if (!_stateMachine.TryInitialize(session.CurrentSnapshot.TotalGameSeconds, _decisions))
             {
-                SubmitIntent(intent, isSupplemental: false);
-            }
-            else
-            {
-                RecordUnavailable(evaluationError);
+                return RecordUnavailable("NPC activity state cannot initialize from the authoritative snapshot.");
             }
 
+            ProcessDecisions();
+            ObserveNavigationRuntime();
             return IsBound;
-        }
-
-        public bool TryEvaluateCurrent(out NpcRoutineIntent intent, out string error)
-        {
-            if (!IsBound || _definition == null)
-            {
-                intent = default;
-                error = "NPC routine driver is not bound.";
-                return false;
-            }
-
-            var snapshot = _boundSession.CurrentSnapshot;
-            return TryEvaluate(snapshot, out intent, out error);
-        }
-
-        public bool TryEvaluate(WorldTimeSnapshot snapshot, out NpcRoutineIntent intent, out string error)
-        {
-            if (snapshot.TotalGameSeconds < 0d || double.IsNaN(snapshot.TotalGameSeconds) || double.IsInfinity(snapshot.TotalGameSeconds))
-            {
-                intent = default;
-                error = "NPC routine cannot evaluate an invalid time snapshot.";
-                return false;
-            }
-
-            try
-            {
-                if (_definition == null)
-                {
-                    intent = default;
-                    error = "NPC routine definition is missing.";
-                    return false;
-                }
-
-                intent = _definition.Evaluate(snapshot.Hour);
-                if (_definition.TryGetPeriod(snapshot.Hour, out var period))
-                {
-                    _activePeriodStartHour = period.StartHour;
-                }
-
-                error = null;
-                return true;
-            }
-            catch (Exception exception)
-            {
-                intent = default;
-                error = "NPC routine evaluation failed: " + exception.Message;
-                return false;
-            }
         }
 
         internal void ForceRebindForTests()
         {
+            Unbind();
+            TryBindIfPossible();
+        }
+
+        internal void ReplaceConfigForTests(NpcRoutineConfigAsset config)
+        {
+            routineConfig = config;
             Unbind();
             TryBindIfPossible();
         }
@@ -226,113 +211,222 @@ namespace Hearthvale.Presentation.Navigation
 
                 if (ThrowInHourCallbackForTests)
                 {
-                    throw new InvalidOperationException("Injected routine callback failure.");
+                    throw new InvalidOperationException("Injected activity callback failure.");
                 }
 
-                if (!TryEvaluate(changed.Snapshot, out var intent, out var evaluationError))
+                _decisions.Clear();
+                if (!_stateMachine.TryAdvanceTo(changed.Snapshot.TotalGameSeconds, _decisions))
                 {
-                    _routineError = evaluationError;
+                    _routineError = "NPC activity state cannot advance to the hour boundary.";
                     _callbackFailed = true;
                     return;
                 }
 
-                SubmitIntent(intent, isSupplemental: false);
+                ProcessDecisions();
             }
             catch (Exception exception)
             {
-                _routineError = "NPC routine hour callback failed: " + exception.Message;
+                _routineError = "NPC activity hour callback failed: " + exception.Message;
                 _callbackFailed = true;
             }
         }
 
-        private void SubmitIntent(NpcRoutineIntent intent, bool isSupplemental)
+        private void ProcessDecisions()
         {
-            if (!isSupplemental && _activeIntent.HasValue && _activeIntent.Value.Equals(intent))
+            for (var index = 0; index < _decisions.Count; index++)
             {
-                return;
+                var decision = _decisions[index];
+                if (!decision.RequiresNavigation)
+                {
+                    continue;
+                }
+
+                SubmitDecision(decision, isSupplemental: false);
             }
 
-            if (isSupplemental && (!_activeIntent.HasValue || !_activeIntent.Value.Equals(intent) || _hasSubmittedIntent))
+            _decisions.Clear();
+        }
+
+        private void SubmitDecision(NpcActivityDecision decision, bool isSupplemental)
+        {
+            if (!isSupplemental)
             {
-                _hasSupplementalSubmission = false;
-                return;
+                _pendingSupplementalDecision = decision;
+                _hasSupplementalSubmission = true;
             }
 
             var runtime = agent != null ? agent.NavigationRuntime : null;
             if (runtime == null || !runtime.IsBound)
             {
-                _routineError = "NpcNavigationRuntime is unavailable for the routine intent.";
-                _activeIntent = intent;
-                _hasSubmittedIntent = false;
-                _hasSupplementalSubmission = true;
-                _submittedRevision = 0;
-                _submittedAnchorId = null;
+                _routineError = "NpcNavigationRuntime is unavailable for the selected activity.";
+                _stateMachine?.NotifyContextUnavailable();
+                if (isSupplemental)
+                {
+                    _hasSupplementalSubmission = false;
+                }
+
                 return;
             }
 
-            var contextHealthy = runtime.TryIsContextHealthy(out var contextFailure);
-            if (!contextHealthy)
+            if (!runtime.TryIsContextHealthy(out var contextFailure))
             {
-                _routineError = "NPC routine navigation context unavailable: " + contextFailure;
-                _activeIntent = intent;
-                _hasSubmittedIntent = false;
-                _hasSupplementalSubmission = true;
-                _submittedRevision = 0;
-                _submittedAnchorId = null;
+                _routineError = "NPC activity navigation context unavailable: " + contextFailure;
+                _stateMachine?.NotifyContextUnavailable();
+                if (isSupplemental)
+                {
+                    _hasSupplementalSubmission = false;
+                }
+
                 return;
             }
 
             if (ForceNextSubmitContextFailureForTests)
             {
                 ForceNextSubmitContextFailureForTests = false;
-                _routineError = "NPC routine navigation context unavailable: " + NpcNavigationFailure.NavMeshUnavailable;
-                _activeIntent = intent;
-                _hasSubmittedIntent = !isSupplemental;
+                _routineError = "NPC activity navigation context unavailable: " + NpcNavigationFailure.NavMeshUnavailable;
+                _stateMachine?.NotifyContextUnavailable();
                 _hasSupplementalSubmission = false;
                 return;
             }
 
-            if (intent.Kind == NpcRoutineIntentKind.StayInPlace)
+            var legAnchor = decision.ApproachAnchorId ?? decision.TargetAnchorId;
+            var submitted = runtime.TryMoveTo(legAnchor);
+            if (submitted)
             {
-                if (runtime.State == NpcNavigationState.PathPending || runtime.State == NpcNavigationState.Moving)
-                {
-                    runtime.TryCancel();
-                }
-            }
-            else if (intent.TargetAnchorId.HasValue)
-            {
-                if (isSupplemental && _hasSubmittedIntent)
-                {
-                    _hasSupplementalSubmission = false;
-                    return;
-                }
-
-                var submitted = runtime.TryMoveTo(intent.TargetAnchorId.Value);
                 _submittedRevision = runtime.Revision;
-                _submittedAnchorId = intent.TargetAnchorId;
-                if (!submitted && IsContextFailure(runtime.Failure))
+                _submittedAnchorId = legAnchor;
+                _stateMachine?.NotifyCommandSubmitted();
+                if (runtime.State == NpcNavigationState.Arrived)
                 {
-                    _routineError = "NPC routine navigation context unavailable: " + runtime.Failure;
-                    _activeIntent = intent;
-                    _hasSubmittedIntent = !isSupplemental;
+                    HandleNavigationArrival(legAnchor);
+                }
+
+                _routineError = null;
+                _hasSupplementalSubmission = false;
+                _pendingSupplementalDecision = default;
+                return;
+            }
+
+            if (IsContextFailure(runtime.Failure))
+            {
+                _routineError = "NPC activity navigation context unavailable: " + runtime.Failure;
+                _stateMachine?.NotifyContextUnavailable();
+                if (isSupplemental)
+                {
                     _hasSupplementalSubmission = false;
+                }
+
+                return;
+            }
+
+            _routineError = "NPC activity navigation command failed: " + runtime.Failure;
+            _stateMachine?.NotifyNavigationFailed();
+            _hasSupplementalSubmission = false;
+            _pendingSupplementalDecision = default;
+        }
+
+        private void ObserveNavigationRuntime()
+        {
+            if (_stateMachine == null || agent?.NavigationRuntime == null)
+            {
+                return;
+            }
+
+            var runtime = agent.NavigationRuntime;
+            if (_stateMachine.Phase != NpcActivityPhase.GoTo &&
+                _stateMachine.Phase != NpcActivityPhase.Doing)
+            {
+                return;
+            }
+
+            var revisionChanged = _submittedRevision != 0 && runtime.Revision != _submittedRevision;
+            var targetChanged = _submittedAnchorId.HasValue &&
+                                runtime.TargetAnchorId.HasValue &&
+                                runtime.TargetAnchorId.Value != _submittedAnchorId.Value;
+            if (runtime.State == NpcNavigationState.Cancelled || revisionChanged || targetChanged)
+            {
+                _routineError = "External debug navigation override detected.";
+                _stateMachine.NotifyExternalDebugOverride();
+                return;
+            }
+
+            if (_stateMachine.Phase == NpcActivityPhase.GoTo)
+            {
+                if (runtime.State == NpcNavigationState.Failed)
+                {
+                    _routineError = "NPC activity navigation command failed: " + runtime.Failure;
+                    _stateMachine.NotifyNavigationFailed();
                     return;
                 }
 
-                if (!submitted)
+                if (runtime.State == NpcNavigationState.Arrived && runtime.TargetAnchorId.HasValue)
                 {
-                    _routineError = "NPC routine navigation command failed: " + runtime.Failure;
-                }
-                else
-                {
-                    _routineError = null;
-                    _hasSupplementalSubmission = false;
+                    HandleNavigationArrival(runtime.TargetAnchorId.Value);
                 }
             }
+        }
 
-            _activeIntent = intent;
-            _hasSubmittedIntent = true;
-            _hasSupplementalSubmission = false;
+        private void HandleNavigationArrival(AnchorId arrived)
+        {
+            if (_stateMachine == null)
+            {
+                return;
+            }
+
+            if (_stateMachine.NotifyApproachArrived(arrived))
+            {
+                if (_stateMachine.CurrentTarget.HasValue)
+                {
+                    SubmitFinalLeg(_stateMachine.CurrentTarget.Value);
+                }
+
+                return;
+            }
+
+            _stateMachine.NotifyArrived(arrived);
+        }
+
+        private void SubmitFinalLeg(AnchorId target)
+        {
+            var runtime = agent != null ? agent.NavigationRuntime : null;
+            if (runtime == null || !runtime.IsBound)
+            {
+                _routineError = "NpcNavigationRuntime is unavailable for the selected activity.";
+                _stateMachine?.NotifyContextUnavailable();
+                return;
+            }
+
+            if (!runtime.TryIsContextHealthy(out var contextFailure))
+            {
+                _routineError = "NPC activity navigation context unavailable: " + contextFailure;
+                _stateMachine?.NotifyContextUnavailable();
+                return;
+            }
+
+            var submitted = runtime.TryMoveTo(target);
+            if (submitted)
+            {
+                _submittedRevision = runtime.Revision;
+                _submittedAnchorId = target;
+                _stateMachine?.NotifyCommandSubmitted();
+                if (runtime.State == NpcNavigationState.Arrived)
+                {
+                    HandleNavigationArrival(target);
+                }
+
+                _routineError = null;
+                return;
+            }
+
+            if (IsContextFailure(runtime.Failure))
+            {
+                _routineError = "NPC activity navigation context unavailable: " + runtime.Failure;
+                _stateMachine?.NotifyContextUnavailable();
+                return;
+            }
+
+            _routineError = "NPC activity navigation command failed: " + runtime.Failure;
+            _stateMachine?.NotifyNavigationFailed();
         }
 
         private static bool IsContextFailure(NpcNavigationFailure failure)
@@ -347,12 +441,13 @@ namespace Hearthvale.Presentation.Navigation
         {
             _hourSubscription?.Dispose();
             _hourSubscription = null;
-            _boundSession = null;
+            _stateMachine?.Shutdown();
+            _stateMachine = null;
             _definition = null;
-            _activeIntent = null;
-            _activePeriodStartHour = null;
+            _boundSession = null;
+            _decisions.Clear();
             _hasSupplementalSubmission = false;
-            _hasSubmittedIntent = false;
+            _pendingSupplementalDecision = default;
             _submittedRevision = 0;
             _submittedAnchorId = null;
             _callbackFailed = false;
@@ -360,15 +455,14 @@ namespace Hearthvale.Presentation.Navigation
 
         private bool RecordUnavailable(string message)
         {
-            _routineError = string.IsNullOrEmpty(message) ? "NPC routine is unavailable." : message;
+            _routineError = string.IsNullOrEmpty(message) ? "NPC activity driver is unavailable." : message;
             _hourSubscription?.Dispose();
             _hourSubscription = null;
+            _stateMachine?.Shutdown();
+            _stateMachine = null;
             _boundSession = null;
             return false;
         }
     }
 }
-
-
-
 

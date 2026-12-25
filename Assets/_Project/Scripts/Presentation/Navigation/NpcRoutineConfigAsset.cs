@@ -11,45 +11,86 @@ namespace Hearthvale.Presentation.Navigation
     public sealed class NpcRoutineConfigAsset : ScriptableObject
     {
         [Serializable]
-        public sealed class RoutinePeriod
+        public sealed class ActivityOption
         {
+            public NpcActivityKind activity;
             [Range(0, 23)] public int startHour;
-            public NpcRoutineIntentKind intent;
-            public string targetAnchorId;
+            [Range(0, 23)] public int endHour;
+            public float fatigueRatePerHour;
+            public float socialRatePerHour;
+            public float baseUtility;
+            public float fatigueUtilityWeight;
+            public float socialDeficitUtilityWeight;
+            public List<string> targetAnchorIds = new List<string>();
+            public string fallbackAnchorId;
+            public string approachAnchorId;
         }
 
-        [SerializeField] private List<RoutinePeriod> periods = new List<RoutinePeriod>();
+        [SerializeField] private float initialFatigue = 10f;
+        [SerializeField] private float initialSocial = 60f;
+        [SerializeField] private float leaveEnterFatigueThreshold = 80f;
+        [SerializeField] private float leaveReturnFatigueThreshold = 40f;
+        [SerializeField] private float maxLeaveAbsenceHours = 4f;
+        [SerializeField] private List<ActivityOption> activities = CreateDefaultActivities();
 
-        public IReadOnlyList<RoutinePeriod> Periods => periods;
+        public IReadOnlyList<ActivityOption> ActivityOptions => activities;
 
-        public bool TryCreateDefinition(out NpcRoutineDefinition definition, out string error)
+        internal void SetInitialFatigueForTests(float value)
         {
-            if (periods == null)
+            initialFatigue = value;
+        }
+        public bool TryCreateDefinition(out NpcNeedsUtilityDefinition definition, out string error)
+        {
+            if (activities == null)
             {
                 definition = null;
-                error = "NPC routine periods are not serialized.";
+                error = "NPC needs utility activities are not serialized.";
                 return false;
             }
 
-            var declarations = new NpcRoutinePeriodDeclaration[periods.Count];
-            for (var index = 0; index < periods.Count; index++)
+            var declarations = new NpcActivityOptionDeclaration[activities.Count];
+            for (var index = 0; index < activities.Count; index++)
             {
-                var period = periods[index];
-                if (period == null)
+                var activity = activities[index];
+                if (activity == null)
                 {
                     definition = null;
-                    error = $"NPC routine period [{index}] is null.";
+                    error = $"NPC needs utility activity [{index}] is null.";
                     return false;
                 }
 
-                declarations[index] = new NpcRoutinePeriodDeclaration(
-                    period.startHour,
-                    period.intent,
-                    period.targetAnchorId);
+                if (activity.targetAnchorIds == null)
+                {
+                    definition = null;
+                    error = $"NPC needs utility activity [{index}] has no target anchor list.";
+                    return false;
+                }
+
+                declarations[index] = new NpcActivityOptionDeclaration(
+                    activity.activity,
+                    activity.startHour,
+                    activity.endHour,
+                    activity.fatigueRatePerHour,
+                    activity.socialRatePerHour,
+                    activity.baseUtility,
+                    activity.fatigueUtilityWeight,
+                    activity.socialDeficitUtilityWeight,
+                    activity.targetAnchorIds,
+                    activity.fallbackAnchorId,
+                    activity.approachAnchorId);
             }
 
-            if (!NpcRoutineSchedule.TryCreate(declarations, out definition, out var errors))
+            var declaration = new NpcNeedsUtilityDeclaration(
+                initialFatigue,
+                initialSocial,
+                leaveEnterFatigueThreshold,
+                leaveReturnFatigueThreshold,
+                maxLeaveAbsenceHours,
+                declarations);
+
+            if (!NpcNeedsUtilityDefinition.TryCreate(declaration, out definition, out var errors))
             {
+                definition = null;
                 error = string.Join(" | ", errors);
                 return false;
             }
@@ -60,8 +101,9 @@ namespace Hearthvale.Presentation.Navigation
 
         public bool TryValidateAnchors(LocationRegistryScene registry, out string error)
         {
-            if (!TryCreateDefinition(out var definition, out error))
+            if (!TryCreateDefinition(out _, out var definitionError))
             {
+                error = definitionError;
                 return false;
             }
 
@@ -72,27 +114,108 @@ namespace Hearthvale.Presentation.Navigation
             }
 
             var missing = new List<string>();
-            foreach (var period in definition.Periods)
+            foreach (var activity in activities)
             {
-                if (!period.Intent.TargetAnchorId.HasValue)
+                if (activity?.targetAnchorIds == null)
                 {
                     continue;
                 }
 
-                if (!registry.TryGetAnchor(period.Intent.TargetAnchorId.Value, out _))
+                foreach (var target in activity.targetAnchorIds)
                 {
-                    missing.Add(period.Intent.TargetAnchorId.Value.Value);
+                    AddMissingAnchor(registry, target, missing);
                 }
+
+                AddMissingAnchor(registry, activity?.fallbackAnchorId, missing);
+                AddMissingAnchor(registry, activity?.approachAnchorId, missing);
             }
 
             if (missing.Count > 0)
             {
-                error = "NPC routine targets are missing from LocationRegistry: " + string.Join(", ", missing.Distinct());
+                error = "NPC needs utility anchors are missing from LocationRegistry: " +
+                        string.Join(", ", missing.Distinct());
                 return false;
             }
 
             error = null;
             return true;
+        }
+
+        private static void AddMissingAnchor(
+            LocationRegistryScene registry,
+            string target,
+            List<string> missing)
+        {
+            if (string.IsNullOrEmpty(target) ||
+                !AnchorId.TryCreate(target, out var anchorId, out _) ||
+                !registry.TryGetAnchor(anchorId, out _))
+            {
+                if (!string.IsNullOrEmpty(target))
+                {
+                    missing.Add(target);
+                }
+            }
+        }
+
+        private static List<ActivityOption> CreateDefaultActivities()
+        {
+            return new List<ActivityOption>
+            {
+                new ActivityOption
+                {
+                    activity = NpcActivityKind.Work,
+                    startHour = 8,
+                    endHour = 17,
+                    fatigueRatePerHour = 8f,
+                    socialRatePerHour = -7f,
+                    baseUtility = 60f,
+                    fatigueUtilityWeight = -20f,
+                    socialDeficitUtilityWeight = -10f,
+                    targetAnchorIds = new List<string> { "anchor.farm.field_work" }
+                },
+                new ActivityOption
+                {
+                    activity = NpcActivityKind.TavernSocial,
+                    startHour = 17,
+                    endHour = 22,
+                    fatigueRatePerHour = 0f,
+                    socialRatePerHour = 20f,
+                    baseUtility = 20f,
+                    fatigueUtilityWeight = 0f,
+                    socialDeficitUtilityWeight = 100f,
+                    targetAnchorIds = new List<string>
+                    {
+                        "anchor.tavern.seating_01",
+                        "anchor.tavern.seating_02"
+                    },
+                    fallbackAnchorId = "anchor.tavern.entrance",
+                    approachAnchorId = "anchor.tavern.entrance"
+                },
+                new ActivityOption
+                {
+                    activity = NpcActivityKind.HomeRest,
+                    startHour = 17,
+                    endHour = 8,
+                    fatigueRatePerHour = -3.5f,
+                    socialRatePerHour = 0f,
+                    baseUtility = 25f,
+                    fatigueUtilityWeight = 15f,
+                    socialDeficitUtilityWeight = 0f,
+                    targetAnchorIds = new List<string> { "anchor.farm.house_entrance" }
+                },
+                new ActivityOption
+                {
+                    activity = NpcActivityKind.LeaveRest,
+                    startHour = 8,
+                    endHour = 17,
+                    fatigueRatePerHour = -20f,
+                    socialRatePerHour = 0f,
+                    baseUtility = 25f,
+                    fatigueUtilityWeight = 100f,
+                    socialDeficitUtilityWeight = 0f,
+                    targetAnchorIds = new List<string> { "anchor.farm.house_entrance" }
+                }
+            };
         }
     }
 }

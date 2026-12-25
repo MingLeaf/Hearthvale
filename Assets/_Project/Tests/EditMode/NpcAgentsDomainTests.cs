@@ -129,14 +129,73 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
-        public void StuckPolicyUsesMeaningfulPathProgressNotAnySliding()
+        public void StuckPolicyUsesWindowProgressRatioNotAbsolutePerFrameMeters()
         {
-            Assert.That(NpcSimulationPolicy.HasMeaningfulPathProgress(0.05f, 0.105f), Is.True);
-            Assert.That(NpcSimulationPolicy.HasMeaningfulPathProgress(0.001f, 0.105f), Is.False);
-            var stuck = NpcSimulationPolicy.AdvanceStuckSeconds(0d, 0.05d, false);
-            Assert.That(stuck, Is.EqualTo(0.05d).Within(1e-9));
-            stuck = NpcSimulationPolicy.AdvanceStuckSeconds(stuck, 0.05d, true);
-            Assert.That(stuck, Is.Zero);
+            // Frame-rate independence: tiny high-fps steps (0.85 mm requested per ~0.4 ms step)
+            // still produce a progress ratio of 1.0 and never report stuck.
+            Assert.That(NpcSimulationPolicy.IsStuckAccumulation(0.85f, 0.85f), Is.False);
+            Assert.That(NpcSimulationPolicy.IsStuckAccumulation(2.1d, 2.1d), Is.False);
+
+            // Ratio threshold: below 0.1 progress over the requested movement is stuck.
+            Assert.That(NpcSimulationPolicy.IsStuckAccumulation(2.1d, 0.2099d), Is.True);
+            Assert.That(NpcSimulationPolicy.IsStuckAccumulation(2.1d, 0.2101d), Is.False);
+            Assert.That(NpcSimulationPolicy.IsStuckAccumulation(2.1d, 0.21d), Is.True,
+                "exactly at the threshold compares strictly less than 0.1");
+
+            // Zero requested movement never accumulates a stuck ratio.
+            Assert.That(NpcSimulationPolicy.IsStuckAccumulation(0d, 0d), Is.False);
+
+            // Window fills with simulation seconds, not frames.
+            var window = new NpcSimulationPolicy.StuckWindow();
+            for (var i = 0; i < 500; i++)
+            {
+                window.Accumulate(0.0004d, 0.00085d, 0.00085d);
+                Assert.That(window.IsStuck(), Is.False, "ratio 1.0 must not be stuck");
+            }
+
+            Assert.That(window.SimulationSeconds, Is.EqualTo(0.2d).Within(1e-9));
+            Assert.That(window.IsFull, Is.False);
+            window.Accumulate(0.8d, 1.7d, 1.7d);
+            Assert.That(window.SimulationSeconds, Is.EqualTo(1.0d).Within(1e-9));
+            Assert.That(window.IsFull, Is.True);
+            Assert.That(window.IsStuck(), Is.False);
+            Assert.That(window.EffectiveProgress, Is.EqualTo(1.7d + 0.425d).Within(1e-9));
+            window.Reset();
+            Assert.That(window.SimulationSeconds, Is.Zero);
+            Assert.That(window.IsFull, Is.False);
+            Assert.That(window.RequestedDistance, Is.Zero);
+
+            // A blocked window (progress ratio 0) is stuck at the boundary.
+            var blocked = new NpcSimulationPolicy.StuckWindow();
+            blocked.Accumulate(1.0d, 2.1d, 0d);
+            Assert.That(blocked.IsFull, Is.True);
+            Assert.That(blocked.IsStuck(), Is.True);
+
+            // Reset semantics: the window restarts from zero after Reset(), matching the runtime's
+            // reset on new command / bounded replan.
+            window.Reset();
+            window.Accumulate(0.05d, 0.1d, 0.1d);
+            Assert.That(window.SimulationSeconds, Is.EqualTo(0.05d).Within(1e-9));
+            Assert.That(window.IsStuck(), Is.False);
+        }
+
+        [Test]
+        public void StuckWindowExcludesTurningFramesByDesign()
+        {
+            // Zero-request steps never produce a stuck ratio even when they fill the window with
+            // simulation time; MoveAlongPath structurally excludes turning frames before the window
+            // is touched, but Accumulate with requested=0 must also stay safe.
+            var window = new NpcSimulationPolicy.StuckWindow();
+            for (var i = 0; i < 2600; i++)
+            {
+                window.Accumulate(0.0004d, 0d, 0d);
+            }
+
+            Assert.That(window.SimulationSeconds, Is.EqualTo(1.04d).Within(1e-9));
+            Assert.That(window.IsFull, Is.True);
+            Assert.That(window.IsStuck(), Is.False);
+            Assert.That(window.RequestedDistance, Is.Zero);
+            Assert.That(window.EffectiveProgress, Is.Zero);
         }
 
         [Test]

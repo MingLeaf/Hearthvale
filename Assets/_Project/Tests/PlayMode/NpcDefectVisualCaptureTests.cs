@@ -185,6 +185,9 @@ namespace Hearthvale.Tests.PlayMode
             // Use the validated 19-anchor debug route to reach SmithyEntrance, then capture the final
             // SmithyEntrance -> WoodlandEdgeWork leg (central bridge, a >40 degree corner and arrival).
             var debugView = context.Root.Find("DebugCanvas/NpcNavigationPanel").GetComponent<NpcNavigationDebugView>();
+            var routineDriver = context.Root.Find("Npcs/FarmerMira").GetComponent<NpcRoutineDriver>();
+            Assert.That(routineDriver, Is.Not.Null);
+            routineDriver.enabled = false;
             Assert.That(debugView, Is.Not.Null);
             context.Session.SetTimeScale(WorldTimeScale.Ten);
             debugView.StartDebugTestRoute();
@@ -294,6 +297,7 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(context.AnimationDriver.CurrentSpeed, Is.EqualTo(0f));
             Assert.That(context.Animator.speed, Is.GreaterThan(0f));
             debugView.StopDebugTestRoute();
+            routineDriver.enabled = true;
 
             Assert.That(context.CameraSystem.RequestToggle(), Is.True);
             yield return WaitUntil(() => context.CameraSystem.Phase == CameraTransitionPhase.StableResident, 5f);
