@@ -54,7 +54,7 @@ namespace Hearthvale.Tests.EditMode
                 Assert.That(player.GetComponentsInChildren<CharacterController>(true), Has.Length.EqualTo(1));
                 Assert.That(player.GetComponentsInChildren<Animator>(true), Has.Length.EqualTo(1));
                 Assert.That(root.GetComponentsInChildren<CharacterController>(true), Has.Length.EqualTo(2));
-                Assert.That(root.GetComponentsInChildren<Animator>(true), Has.Length.EqualTo(2));
+                Assert.That(root.GetComponentsInChildren<Animator>(true), Has.Length.EqualTo(6));
 
                 var controller = player.GetComponent<PlayerController>();
                 var input = player.GetComponent<PlayerInputReader>();

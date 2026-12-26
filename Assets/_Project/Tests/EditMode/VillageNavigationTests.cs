@@ -34,13 +34,13 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
-        public void LocalNavMeshValidatesNineteenAnchorsAndBothBridgeDirections()
+        public void LocalNavMeshValidatesTwentyOneAnchorsAndBothBridgeDirections()
         {
             var valid = VillageNavigationValidator.TryValidateLoadedVillage(out var errors, out var report);
 
             Assert.That(valid, Is.True, string.Join("\n", errors));
-            Assert.That(report, Does.Contain("errors=0").And.Contain("anchors=19").And.Contain("bridges=2"));
-            Assert.That(report.Split('\n').Count(line => line.Contains("COMPLETE", StringComparison.Ordinal)), Is.GreaterThanOrEqualTo(19));
+            Assert.That(report, Does.Contain("errors=0").And.Contain("anchors=21").And.Contain("bridges=2"));
+            Assert.That(report.Split('\n').Count(line => line.Contains("COMPLETE", StringComparison.Ordinal)), Is.GreaterThanOrEqualTo(21));
             Assert.That(report, Does.Contain("bridge\tbridge\tW->E\tstatus=PathComplete\tcrossesOwnBridge=True"));
             Assert.That(report, Does.Contain("bridge\tbridge\tE->W\tstatus=PathComplete\tcrossesOwnBridge=True"));
             Assert.That(report, Does.Contain("bridge\tbridge2\tW->E\tstatus=PathComplete\tcrossesOwnBridge=True"));

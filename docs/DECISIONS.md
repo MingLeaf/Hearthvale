@@ -243,6 +243,16 @@
 - 调试 UI：旧 ROUTINE 行替换为只读 NEEDS/ACTIVITY 两行（含 VIA approach 锚点），不提供需求/活动命令按钮。
 - 明确不引入：LLM、Behavior Tree 库、持久化、经济、对话、委托、其余四名 NPC。
 - 验收：EditMode `230 / 204 passed / 0 failed / 26 skipped`；PlayMode `73 / 72 passed / 0 failed / 1 skipped`；OpenSpec strict `13 passed / 0 failed`；Windows Development Build + smoke 通过。2026-12-25 老大人工 Game View 验收通过（无人工截图，验收为人工 Game View 观察）。
+## D-030 Phase 2 五名 NPC 名册、21 锚点与静态居民
+
+- 决策：正式 Village 一次性接入五名 NPC。米拉（`npc.farmer.mira`/Farmer）为唯一模拟 agent（`NpcRuntimeAgent` + Needs/Utility/日程/移动）；布兰（Blacksmith/`anchor.smithy.anvil_work`）、塞拉（Merchant/`anchor.market.stall_02`）、欧文（TavernKeeper/`anchor.tavern.keeper_post`）、托马斯（Woodcutter/`anchor.woodland.edge_work`）为轻量静态居民 `NpcStaticResident`——仅 `Visual`（Animator 循环 Idle）+ `NpcDefinitionAsset`（身份、初始疲劳/社交初值）；**无 CharacterController/Motor/AnimationDriver/NavRuntime/Routine，不进入 Coordinator、不参与模拟/Needs/Utility/日程/占座/移动，不写 Transform，只读 session 暂停态设 `Animator.speed` 0/1**。四名新 NPC 的行为留待后续窗口升级为完整 agent。
+- 锚点：在既有 19 锚点基础上新增 `anchor.tavern.keeper_post`（酒馆老板上班位）与 `anchor.tavern.keeper_door`（住处门口）两个仅 Transform 的室外锚点，总数 21；Validator `errors=0; anchors=21; bridges=2`；未重烘焙 NavMesh。
+- 中文 UI：玩家可见 `NpcRosterView`（UGUI+TMP，默认可见、"村民"按钮切换）只读展示五名 NPC 头像/中文名/职业与详情（身份、位置与状态、统一 `FATIGUE`/`SOCIAL` 0–100 两位小数、ACTIVITY）；四名静态居民显示定义资产初值 `10.00`/`60.00` 并标注 `STATIC`（不显示 N/A/--），米拉显示真实 `NpcRoutineDriver` 值；对话按钮为禁用占位（不接 LLM、不产生行为），历史空状态"暂无对话记录"不持久化。数据只读现有来源（Coordinator/Driver/NavigationRuntime/静态定义），不新增第二可变业务状态源。
+- 字体与头像：Noto Sans SC Regular（SIL OFL 1.1）入库并生成 TMP 3.0.7 动态 SDF 字体资产（可作 fallback）；Editor `NpcPortraitRenderer` 隔离渲染五张统一 512×512 头像（`Assets/_Project/UI/Portraits/`，保留 `.meta`）。
+- 旧面板：`NpcNavigationPanel` 以 `CanvasGroup`（alpha=0/interactable=false/blocksRaycasts=false）隐藏并保持 GameObject 激活，以免破坏既有 PlayMode 测试；后续设置页再迁移。
+- 策略：`RuntimeScenePolicy` 使用精确批准路径集合（无通配）——米拉运行时组件仅 `Village/Npcs/FarmerMira`；4 条 `NpcStaticResident` 精确路径；`NpcRosterView` 仅 `Village/DebugCanvas/NpcRosterPanel`；负向覆盖错路径/第 6 个 NPC/未批准类型。
+- 理由：以最小可达成本形成"五名 NPC 可被玩家查看"的村庄人口可玩性，同时不把四名新 NPC 引入行为/模拟/占用/碰撞复杂度；静态居民无 CC/Collider 因此不阻断米拉 21 锚点路线。
+
 ## 待决问题
 
 以下问题尚未形成已决架构，需由后续 OpenSpec Change 经人工审核：

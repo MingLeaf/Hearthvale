@@ -18,7 +18,7 @@ namespace Hearthvale.Editor.Navigation
     {
         private const int QueryBufferSize = 96;
 
-        [MenuItem("Tools/Hearthvale/Phase 2/Validate Local NavMesh and 19 Anchors")]
+        [MenuItem("Tools/Hearthvale/Phase 2/Validate Local NavMesh and 21 Anchors")]
         public static void ValidateFromCommandLine()
         {
             if (!TryValidate(out var errors, out var summary))

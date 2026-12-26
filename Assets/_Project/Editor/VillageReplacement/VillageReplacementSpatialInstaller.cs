@@ -1139,7 +1139,9 @@ namespace Hearthvale.Editor.VillageReplacement
             var phase2AnchorPaths = new[]
             {
                 "Village/Landmarks/Farm/Anchors/FarmFieldWork",
-                "Village/Environment/Woodland/Anchors/WoodlandEdgeWork"
+                "Village/Environment/Woodland/Anchors/WoodlandEdgeWork",
+                "Village/Landmarks/Tavern/Anchors/TavernKeeperPost",
+                "Village/Landmarks/Tavern/Anchors/TavernKeeperDoor"
             };
             var expectedPaths = Anchors.Select(GetAnchorPath)
                 .Concat(phase2AnchorPaths)
@@ -1154,7 +1156,7 @@ namespace Hearthvale.Editor.VillageReplacement
                 .OrderBy(path => path, StringComparer.Ordinal)
                 .ToArray();
             Assert(expectedPaths.SequenceEqual(actualPaths, StringComparer.Ordinal),
-                "Approved anchor inventory differs from the required 19 paths.\nExpected: " +
+                "Approved anchor inventory differs from the required 21 paths.\nExpected: " +
                 string.Join("|", expectedPaths) + "\nActual: " + string.Join("|", actualPaths));
 
             var spawn = FindSingle(root, PlayerSpawnPath);

@@ -36,6 +36,9 @@ namespace Hearthvale.Editor.Navigation
         public const string DebugPanelPath = "Village/DebugCanvas/NpcNavigationPanel";
         public const string FarmFieldWorkPath = "Village/Landmarks/Farm/Anchors/FarmFieldWork";
         public const string WoodlandEdgeWorkPath = "Village/Environment/Woodland/Anchors/WoodlandEdgeWork";
+        public const string TavernKeeperPostPath = "Village/Landmarks/Tavern/Anchors/TavernKeeperPost";
+        public const string TavernKeeperDoorPath = "Village/Landmarks/Tavern/Anchors/TavernKeeperDoor";
+        public const string RosterPanelPath = "Village/DebugCanvas/NpcRosterPanel";
 
         private static readonly string[] MaterialNames =
         {
@@ -99,7 +102,9 @@ namespace Hearthvale.Editor.Navigation
             new AnchorSpec { Path = "Village/Landmarks/Tavern/Anchors/TavernEntrance", Id = "anchor.tavern.entrance", LocationId = "location.tavern", Kind = AnchorKind.Entrance },
             new AnchorSpec { Path = "Village/Landmarks/Tavern/Anchors/TavernTable01", Id = "anchor.tavern.seating_01", LocationId = "location.tavern", Kind = AnchorKind.InteractionPoint },
             new AnchorSpec { Path = "Village/Landmarks/Tavern/Anchors/TavernTable02", Id = "anchor.tavern.seating_02", LocationId = "location.tavern", Kind = AnchorKind.InteractionPoint },
-            new AnchorSpec { Path = WoodlandEdgeWorkPath, Id = "anchor.woodland.edge_work", LocationId = "location.woodland", Kind = AnchorKind.WorkPoint }
+            new AnchorSpec { Path = WoodlandEdgeWorkPath, Id = "anchor.woodland.edge_work", LocationId = "location.woodland", Kind = AnchorKind.WorkPoint },
+            new AnchorSpec { Path = TavernKeeperPostPath, Id = "anchor.tavern.keeper_post", LocationId = "location.tavern", Kind = AnchorKind.WorkPoint },
+            new AnchorSpec { Path = TavernKeeperDoorPath, Id = "anchor.tavern.keeper_door", LocationId = "location.tavern", Kind = AnchorKind.Entrance }
         };
 
         [MenuItem("Tools/Hearthvale/Phase 2/Install Local NPC Runtime Navigation")]
@@ -147,12 +152,14 @@ namespace Hearthvale.Editor.Navigation
 
             var coordinator = EnsureNpcsRoot(root, prefab, config, worldRuntime, registry, loader);
             EnsureDebugPanel(root, coordinator, registry);
+            HideLegacyDebugPanel(root);
+            VillageNpcRosterInstaller.InstallFromInstaller(root, coordinator, worldRuntime);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
-            Debug.Log("[VillageNpcInstaller] NPC assets, 19 anchors, local NavMesh loader, NPC runtime and debug panel installed.");
+            Debug.Log("[VillageNpcInstaller] NPC assets, 21 anchors, local NavMesh loader, NPC runtime, static residents, roster panel and debug panel installed.");
         }
 
         private static void ConfigureCharacterImporter()
@@ -507,6 +514,56 @@ namespace Hearthvale.Editor.Navigation
             EnsureAnchorTransform(root, WoodlandEdgeWorkPath, woodlandAnchors,
                 () => FindFreeAnchorPosition(new Bounds(new Vector3(-37f, 0f, -2f), new Vector3(34f, 12f, 32f)),
                     new Vector3(-25f, 0f, -1f), "WoodlandEdgeWork"), 90f);
+
+            var tavernAnchors = FindTransform(root, "Village/Landmarks/Tavern/Anchors");
+            if (tavernAnchors == null)
+            {
+                throw new InvalidOperationException("Tavern Anchors container is missing.");
+            }
+
+            // Tavern keeper post: outside the tavern entrance, facing the entrance.
+            // Coordinates chosen from a NavMesh/clearance probe (see docs/evidence/phase2-village-npc-roster).
+            EnsureAnchorTransformAt(root, TavernKeeperPostPath, tavernAnchors,
+                new Vector3(2f, 0f, 2f), 180f);
+            // Tavern keeper door: outside the tavern side/rear, facing the passage.
+            EnsureAnchorTransformAt(root, TavernKeeperDoorPath, tavernAnchors,
+                new Vector3(6f, 0f, -8f), 0f);
+        }
+
+        private static void HideLegacyDebugPanel(Transform root)
+        {
+            var panel = FindTransform(root, DebugPanelPath);
+            if (panel == null)
+            {
+                return;
+            }
+
+            var group = GetOrAdd<CanvasGroup>(panel.gameObject);
+            group.alpha = 0f;
+            group.interactable = false;
+            group.blocksRaycasts = false;
+            EditorUtility.SetDirty(group);
+        }
+
+        private static void EnsureAnchorTransformAt(Transform root, string path, Transform parent, Vector3 position, float yaw)
+        {
+            var existing = FindTransform(root, path);
+            if (existing == null)
+            {
+                var gameObject = new GameObject(path.Substring(path.LastIndexOf('/') + 1));
+                gameObject.transform.SetParent(parent, false);
+                existing = gameObject.transform;
+            }
+
+            // Snap to the support surface (ground) so the anchor sits on valid NavMesh.
+            if (Physics.Raycast(new Vector3(position.x, 12f, position.z), Vector3.down, out var hit, 40f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                position.y = hit.point.y;
+            }
+
+            existing.position = position;
+            existing.rotation = Quaternion.Euler(0f, yaw, 0f);
+            Debug.Log($"[VillageNpcInstaller] Ensured {path} at {existing.position.ToString("F3")} yaw={yaw:F3}.");
         }
 
         private static void EnsureAnchorTransform(Transform root, string path, Transform parent,

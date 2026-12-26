@@ -45,7 +45,11 @@ namespace Hearthvale.Agents
 
     public enum NpcOccupation
     {
-        Farmer = 0
+        Farmer = 0,
+        Blacksmith = 1,
+        Merchant = 2,
+        TavernKeeper = 3,
+        Woodcutter = 4
     }
 
     public sealed class NpcDefinition
@@ -62,7 +66,7 @@ namespace Hearthvale.Agents
                 throw new ArgumentException("Display name must not be empty.", nameof(displayName));
             }
 
-            if (occupation != NpcOccupation.Farmer)
+            if (!Enum.IsDefined(typeof(NpcOccupation), occupation))
             {
                 throw new ArgumentOutOfRangeException(nameof(occupation), occupation, "Unsupported NPC occupation.");
             }

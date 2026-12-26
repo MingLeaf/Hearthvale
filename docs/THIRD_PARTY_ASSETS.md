@@ -57,6 +57,40 @@
 - 使用路径：`Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/Worker_Female.fbx`。
 - Git：CC0 资源可跟踪；不启用 Git LFS；不修改第三方源文件；原始 ZIP 继续 Git ignored。
 
+
+
+### phase2-village-npc-roster: 四名静态居民角色（同包 CC0）
+
+- 来源：Quaternius `Ultimate Animated Character Pack`（CC0 1.0 Universal，包内 `License.txt` 链接 `https://creativecommons.org/publicdomain/zero/1.0/`）；原始归档同节 `download/Ultimate Animated Character Pack.zip`（76,506,651 bytes，SHA-256 `A110049B6ADE0EDC5E155F76ED720126097E8CB834FF8AE44E2085D0A845E3D6`，`/download/` 本地忽略，不入库）。
+- Change：`phase2-village-npc-roster`
+- 调查与最小导入日期：2026-12-25（Asia/Shanghai）
+- 正式导入范围：仅追加以下 4 个 FBX 及 `.meta`（未导入整包其余 48 个角色及 Blend/glTF/OBJ/Preview）；同包 `License.txt`（CC0 1.0 Universal）沿用：
+  - `Models/Viking_Male.fbx`（布兰 / 铁匠 / `npc.blacksmith.bran`）2,365,580 bytes，SHA-256 `022D068D0308F485E372398C73C9D8A90A76B1603B3DD36DC09B29572C005DB5`
+  - `Models/OldClassy_Female.fbx`（塞拉 / 商人 / `npc.merchant.sela`）2,382,988 bytes，SHA-256 `F996C724869C8A74AE48314D9DC8E610CFBD8F8191696D7F177E9AAC6442794D`
+  - `Models/Chef_Male.fbx`（欧文 / 酒馆老板 / `npc.tavernkeeper.owen`）2,340,092 bytes，SHA-256 `50B2FC0DD7337E91F574639A4EB74047F77F351E649D010A53E88F66CE35C919`
+  - `Models/Casual2_Male.fbx`（托马斯 / 樵夫 / `npc.woodcutter.tomas`）2,280,652 bytes，SHA-256 `64EE3DFF2EB56DE489F09437CF95E255398846537B2ECC35141B8A4EC79E9962`
+- Avatar/Rig：每个 FBX 独立 `ModelImporter`：`animationType=Generic`、`avatarSetup=CreateFromThisModel`、`materialImportMode=None`、`importAnimation=true`、`importCameras=false`、`importLights=false`；不假设跨角色 Generic Avatar 或 clip 兼容，不做 Humanoid retarget。
+- 动画：每个角色从该 FBX 的 `|Idle` 片段生成项目自有循环副本 `<Role>_Idle.anim` 与最小 `<Role>Idle.controller`（仅 Idle 状态循环，无移动 Blend Tree、不依赖 Speed 参数）；`Animator.speed` 由 `NpcStaticResident` 在暂停时置 0。
+- 材质：每角色约 7 个的项目自有 URP Lit 材质（`Assets/_Project/Materials/Npc/<Role>_*.mat`），不使用第三方纹理；按 FBX 槽名（Skin/Main/Hair/Face/Pants 等）映射以避免串色/红脸。
+- Prefab：`Assets/_Project/Prefabs/Npcs/Npc_<Occupation>_<Name>.prefab`（根 `NpcStaticResident` + `Visual`/`Animator` 循环 Idle，无 CharacterController/Motor/RuntimeAgent/NavRuntime/Routine）；场景实例 `Village/Npcs/<Name>`。
+- 定义资产：`Assets/_Project/Configs/Npcs/Npc_<Occupation>_<Name>.asset`。
+- 视觉适配与区分度：模型选型理由/替代清单与 Apply 时逐张外观、比例、朝向、落地确认见 `docs/evidence/phase2-village-npc-roster/APPLY_REPORT.md` 与 `docs/evidence/phase2-village-npc-roster/CHARACTER_AND_PREFABS.md`。
+- 头像生成：Editor 工具 `Assets/_Project/Editor/Navigation/NpcPortraitRenderer.cs` 打开正式 Village、对 `Village/Npcs/<Name>` 场景实例用隔离相机（固定 FOV 30、统一距离/朝向、纯色背景、两盏方向光）统一渲染 512×512 PNG 到 `Assets/_Project/UI/Portraits/portrait_npc_<id>.png`（含 `.meta` 与 `PORTRAITS_MANIFEST.tsv`），幂等；头像为上述 CC0 模型的机器渲染产物、非人工验收。
+- 使用路径：`Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/<Name>.fbx`。
+- Git：CC0 资源可跟踪；不启用 Git LFS；不修改第三方源文件；原始 ZIP 继续 Git ignored。
+
+
+
+## Current Change: Noto Sans SC Regular（UI 中文字体）
+
+- Change：`phase2-village-npc-roster`
+- 字体：Noto Sans SC Regular（Google Noto CJK 官方仓库发布）
+- 来源：Google Noto CJK 官方仓库 `https://github.com/notofonts/noto-cjk`（Sans/OTF/SimplifiedChinese/NotoSansSC-Regular.otf）与 Google Fonts `https://fonts.google.com/noto/specimen/Noto+Sans+SC`。下载/校验日期 2026-12-25（Asia/Shanghai）。
+- 授权：SIL Open Font License 1.1（OFL 1.1）。许可证全文入库 `Assets/_Project/Fonts/OFL.txt`（4,301 bytes，SHA-256 `6A73F9541C2DE74158C0E7CF6B0A58EF774F5A780BF191F2D7EC9CC53EFE2BF2`），文件头声明 “SIL Open Font License, Version 1.1”。
+- 正式导入范围：`Assets/_Project/Fonts/NotoSansSC-Regular.otf`（8,331,336 bytes，SHA-256 `FAA6C9DF652116DDE789D351359F3D7E5D2285A2B2A1F04A2D7244DF706D5EA9`）、`OFL.txt`，以及 TMP 3.0.7 动态 SDF 字体资产 `Assets/_Project/Fonts/NotoSansSC-Regular SDF.asset`（GUID `0d5fd355421ae504b92ce1c5fa1328d0`）与各自 `.meta`。
+- 用途：NPC 名册面板（`NpcRosterView`）中文字体，并作为 TMP fallback 追加；不用于替换项目全部字体。
+- Git：OFL 1.1 允许嵌入与再分发字体并保留许可证文本；字体与许可证入库，不启用 Git LFS。
+
 ## Current Change: Unity AI Navigation Package
 
 - Change：`phase2-npc-runtime-navigation`

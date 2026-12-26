@@ -324,7 +324,7 @@ namespace Hearthvale.Editor.VillageArt
             ValidateReplacementZones(checks, root);
             RunCheck(checks, "Missing component, mesh and material references", errors =>
                 ValidateMissingReferences(root, errors));
-            RunCheck(checks, "Replacement collision, safety boundary, Spawn and 19 anchors", errors =>
+            RunCheck(checks, "Replacement collision, safety boundary, Spawn and 21 anchors", errors =>
             {
                 if (!VillageReplacementSpatialInstaller.TryValidateInstalledCollision(root, out var collisionFailure))
                 {
@@ -342,7 +342,7 @@ namespace Hearthvale.Editor.VillageArt
             RunCheck(checks, "Deferred runtime gameplay components", errors =>
                 ValidateReplacementDeferredComponents(root, errors));
             CompleteMetrics(root, metrics);
-            metrics.AnchorCount = 19;
+            metrics.AnchorCount = 21;
             return BuildResult(
                 scenePath,
                 checks.ToArray(),
@@ -690,7 +690,9 @@ namespace Hearthvale.Editor.VillageArt
                 }
 
                 if (!string.Equals(spec.Id, "anchor.farm.field_work", StringComparison.Ordinal) &&
-                    !string.Equals(spec.Id, "anchor.woodland.edge_work", StringComparison.Ordinal))
+                    !string.Equals(spec.Id, "anchor.woodland.edge_work", StringComparison.Ordinal) &&
+                    !string.Equals(spec.Id, "anchor.tavern.keeper_post", StringComparison.Ordinal) &&
+                    !string.Equals(spec.Id, "anchor.tavern.keeper_door", StringComparison.Ordinal))
                 {
                     originalCount++;
                 }
@@ -718,9 +720,9 @@ namespace Hearthvale.Editor.VillageArt
                 .Where(transform => transform.parent != null &&
                                     approvedContainers.Contains(GetPath(transform.parent)))
                 .ToArray();
-            if (anchors.Length != 19)
+            if (anchors.Length != 21)
             {
-                errors.Add($"Spatial anchor inventory must contain 19 anchors (17 original + 2 approved additions); actual={anchors.Length}.");
+                errors.Add($"Spatial anchor inventory must contain 21 anchors (17 original + 2 approved additions + 2 tavern keeper anchors); actual={anchors.Length}.");
             }
 
             foreach (var anchor in anchors)
@@ -728,7 +730,7 @@ namespace Hearthvale.Editor.VillageArt
                 var path = GetPath(anchor);
                 if (!approvedPaths.Contains(path))
                 {
-                    errors.Add($"Unexpected spatial anchor is not part of the approved 19-anchor inventory: {path}.");
+                    errors.Add($"Unexpected spatial anchor is not part of the approved 21-anchor inventory: {path}.");
                 }
             }
         }
@@ -1124,7 +1126,7 @@ namespace Hearthvale.Editor.VillageArt
             SceneMetrics metrics,
             ICollection<string> errors)
         {
-            const int expectedAnchorCount = 19;
+            const int expectedAnchorCount = 21;
             TryGetSingleEnabledBoxCollider(root, "Village/Environment/Ground", errors, out var groundBounds);
             var groundTop = groundBounds.max.y;
 
@@ -1550,8 +1552,22 @@ namespace Hearthvale.Editor.VillageArt
         private static bool IsApprovedNpcAnimator(Transform transform)
         {
             var path = GetPath(transform);
-            return path == "Village/Npcs/FarmerMira/Visual/Worker_Female" ||
-                   path.StartsWith("Village/Npcs/FarmerMira/Visual/", StringComparison.Ordinal);
+            if (path == "Village/Npcs/FarmerMira/Visual/Worker_Female" ||
+                path.StartsWith("Village/Npcs/FarmerMira/Visual/", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            foreach (var spec in Hearthvale.Editor.Navigation.VillageNpcRosterInstaller.Specs)
+            {
+                var prefix = "Village/Npcs/" + spec.ObjectName + "/Visual/";
+                if (path.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
         private static bool IsApprovedPlayerAnimator(Transform transform)
         {

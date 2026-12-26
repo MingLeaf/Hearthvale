@@ -16,3 +16,5 @@ MonoBehaviour:
   displayName: "\u7C73\u62C9"
   occupation: 0
   initialAnchorId: anchor.farm.field_work
+  initialFatigue: 10
+  initialSocial: 60

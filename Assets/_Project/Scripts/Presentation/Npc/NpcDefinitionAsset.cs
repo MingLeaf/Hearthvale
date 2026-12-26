@@ -10,6 +10,15 @@ namespace Hearthvale.Presentation.Npc
         [SerializeField] private string displayName = "米拉";
         [SerializeField] private NpcOccupation occupation = NpcOccupation.Farmer;
         [SerializeField] private string initialAnchorId = "anchor.farm.field_work";
+        [SerializeField, Min(0f)] private float initialFatigue = 10f;
+        [SerializeField, Min(0f)] private float initialSocial = 60f;
+
+        public string NpcId => npcId;
+        public string DisplayName => displayName;
+        public NpcOccupation Occupation => occupation;
+        public string InitialAnchorId => initialAnchorId;
+        public float InitialFatigue => initialFatigue;
+        public float InitialSocial => initialSocial;
 
         public bool TryCreateDefinition(out NpcDefinition definition, out string error)
         {

@@ -17,31 +17,37 @@ namespace Hearthvale.Presentation
 {
     public static class RuntimeScenePolicy
     {
-        private static readonly Dictionary<Type, string> CustomRuntimePaths =
-            new Dictionary<Type, string>
+        private static readonly Dictionary<Type, string[]> CustomRuntimePaths =
+            new Dictionary<Type, string[]>
             {
-                { typeof(WorldBootstrap), "Village/WorldRuntime" },
-                { typeof(DayNightCycle), "Village/WorldRuntime/DayNightCycle" },
-                { typeof(RuntimeDebugUI), "Village/DebugCanvas" },
-                { typeof(PlayerController), "Village/Player" },
-                { typeof(PlayerInputReader), "Village/Player" },
-                { typeof(PlayerMotor), "Village/Player" },
-                { typeof(PlayerAnimationDriver), "Village/Player" },
-                { typeof(CameraSystemController), "Village/Camera" },
-                { typeof(CameraInputReader), "Village/Camera" },
-                { typeof(CameraRigController), "Village/Camera/VillageCamera" },
-                { typeof(CameraOcclusionFade), "Village/Camera/VillageCamera" },
-                { typeof(RuntimeModeUI), "Village/DebugCanvas/ModePanel" },
-                { typeof(NpcSimulationCoordinator), "Village/Npcs" },
-                { typeof(NpcRuntimeAgent), "Village/Npcs/FarmerMira" },
-                { typeof(NpcMotor), "Village/Npcs/FarmerMira" },
-                { typeof(NpcAnimationDriver), "Village/Npcs/FarmerMira" },
-                { typeof(NpcNavigationRuntime), "Village/Npcs/FarmerMira" },
-                { typeof(NpcRoutineDriver), "Village/Npcs/FarmerMira" },
-                { typeof(LocationRegistryScene), "Village/Navigation" },
-                { typeof(VillageNavMeshLoader), "Village/Navigation" },
-                { typeof(NavMeshSurface), "Village/Navigation" },
-                { typeof(NpcNavigationDebugView), "Village/DebugCanvas/NpcNavigationPanel" }
+                { typeof(WorldBootstrap), new[] { "Village/WorldRuntime" } },
+                { typeof(DayNightCycle), new[] { "Village/WorldRuntime/DayNightCycle" } },
+                { typeof(RuntimeDebugUI), new[] { "Village/DebugCanvas" } },
+                { typeof(PlayerController), new[] { "Village/Player" } },
+                { typeof(PlayerInputReader), new[] { "Village/Player" } },
+                { typeof(PlayerMotor), new[] { "Village/Player" } },
+                { typeof(PlayerAnimationDriver), new[] { "Village/Player" } },
+                { typeof(CameraSystemController), new[] { "Village/Camera" } },
+                { typeof(CameraInputReader), new[] { "Village/Camera" } },
+                { typeof(CameraRigController), new[] { "Village/Camera/VillageCamera" } },
+                { typeof(CameraOcclusionFade), new[] { "Village/Camera/VillageCamera" } },
+                { typeof(RuntimeModeUI), new[] { "Village/DebugCanvas/ModePanel" } },
+                { typeof(NpcSimulationCoordinator), new[] { "Village/Npcs" } },
+                { typeof(NpcRuntimeAgent), new[] { "Village/Npcs/FarmerMira" } },
+                { typeof(NpcMotor), new[] { "Village/Npcs/FarmerMira" } },
+                { typeof(NpcAnimationDriver), new[] { "Village/Npcs/FarmerMira" } },
+                { typeof(NpcNavigationRuntime), new[] { "Village/Npcs/FarmerMira" } },
+                { typeof(NpcRoutineDriver), new[] { "Village/Npcs/FarmerMira" } },
+                { typeof(NpcStaticResident), new[]
+                    {
+                        "Village/Npcs/BlacksmithBran", "Village/Npcs/MerchantSela",
+                        "Village/Npcs/TavernKeeperOwen", "Village/Npcs/WoodcutterTomas"
+                    } },
+                { typeof(NpcRosterView), new[] { "Village/DebugCanvas/NpcRosterPanel" } },
+                { typeof(LocationRegistryScene), new[] { "Village/Navigation" } },
+                { typeof(VillageNavMeshLoader), new[] { "Village/Navigation" } },
+                { typeof(NavMeshSurface), new[] { "Village/Navigation" } },
+                { typeof(NpcNavigationDebugView), new[] { "Village/DebugCanvas/NpcNavigationPanel" } }
             };
 
         private static readonly HashSet<Type> StandardUiTypes =
@@ -87,11 +93,13 @@ namespace Hearthvale.Presentation
 
                 var type = component.GetType();
                 var path = GetPath(component.transform);
-                if (CustomRuntimePaths.TryGetValue(type, out var expectedPath))
+                if (CustomRuntimePaths.TryGetValue(type, out var allowedPaths))
                 {
-                    if (!string.Equals(path, expectedPath, StringComparison.Ordinal))
+                    if (Array.IndexOf(allowedPaths, path) < 0)
                     {
-                        failures.Add($"Runtime component {type.Name} is at '{path}' but must be at '{expectedPath}'.");
+                        failures.Add(allowedPaths.Length == 1
+                            ? $"Runtime component {type.Name} is at '{path}' but must be at '{allowedPaths[0]}'."
+                            : $"Runtime component {type.Name} is at '{path}' but must be at one of: {string.Join(", ", allowedPaths)}.");
                     }
                     continue;
                 }
@@ -131,8 +139,9 @@ namespace Hearthvale.Presentation
 
         public static bool TryGetApprovedCustomPath(Type type, out string path)
         {
-            if (type != null && CustomRuntimePaths.TryGetValue(type, out path))
+            if (type != null && CustomRuntimePaths.TryGetValue(type, out var paths) && paths.Length > 0)
             {
+                path = paths[0];
                 return true;
             }
 

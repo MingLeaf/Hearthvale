@@ -925,7 +925,7 @@ namespace Hearthvale.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator FullDebugTestRouteReachesNineteenAnchorsAndBothBridges()
+        public IEnumerator FullDebugTestRouteReachesTwentyOneAnchorsAndBothBridges()
         {
             var context = InspectVillage();
             context.Session.SetTimeScale(WorldTimeScale.Ten);
@@ -942,7 +942,7 @@ namespace Hearthvale.Tests.PlayMode
             var enteredBridge1 = false;
             var enteredBridge2 = false;
             var lastArrived = string.Empty;
-            var deadline = Time.realtimeSinceStartup + 45f;
+            var deadline = Time.realtimeSinceStartup + 55f;
             while (context.DebugView.IsTestRouteActive && Time.realtimeSinceStartup < deadline)
             {
                 var position = context.Runtime.CurrentPosition;
@@ -975,9 +975,9 @@ namespace Hearthvale.Tests.PlayMode
             }
 
             Assert.That(context.DebugView.IsTestRouteActive, Is.False,
-                $"Debug test route did not finish within timeout. Visited {visited.Count}/19, last={lastArrived}, pos={context.Runtime.CurrentPosition}, state={context.Runtime.State}, failure={context.Runtime.Failure}.");
+                $"Debug test route did not finish within timeout. Visited {visited.Count}/21, last={lastArrived}, pos={context.Runtime.CurrentPosition}, state={context.Runtime.State}, failure={context.Runtime.Failure}.");
             Assert.That(context.Runtime.Failure, Is.EqualTo(NpcNavigationFailure.None));
-            Assert.That(visited.Count, Is.EqualTo(19), "Visited=" + string.Join(",", visited.OrderBy(x => x)));
+            Assert.That(visited.Count, Is.EqualTo(21), "Visited=" + string.Join(",", visited.OrderBy(x => x)));
             Assert.That(enteredBridge1, Is.True, "Full NPC route must physically cross the south bridge.");
             Assert.That(enteredBridge2, Is.True, "Full NPC route must physically cross the central bridge.");
             routineDriver.enabled = true;

@@ -48,6 +48,8 @@ namespace Hearthvale.Tests.EditMode
             "Village/Landmarks/Tavern/Anchors/TavernEntrance",
             "Village/Landmarks/Tavern/Anchors/TavernTable01",
             "Village/Landmarks/Tavern/Anchors/TavernTable02",
+            "Village/Landmarks/Tavern/Anchors/TavernKeeperPost",
+            "Village/Landmarks/Tavern/Anchors/TavernKeeperDoor",
             "Village/Environment/Woodland/Anchors/WoodlandEdgeWork"
         };
 
@@ -190,7 +192,7 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
-        public void ExactlyNineteenApprovedAnchorsUseStablePaths()
+        public void ExactlyTwentyOneApprovedAnchorsUseStablePaths()
         {
             var root = GetVillageRoot();
             var actualPaths = LandmarkAreas
@@ -206,7 +208,7 @@ namespace Hearthvale.Tests.EditMode
                 .ToArray();
             var expectedPaths = ApprovedAnchorPaths.OrderBy(path => path, StringComparer.Ordinal).ToArray();
 
-            Assert.That(actualPaths.Length, Is.EqualTo(19),
+            Assert.That(actualPaths.Length, Is.EqualTo(21),
                 "Anchor count. actual=[" + string.Join(", ", actualPaths) + "]");
             Assert.That(
                 actualPaths,

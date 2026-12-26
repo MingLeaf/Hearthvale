@@ -80,9 +80,13 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(playerFiles, Is.EqualTo(new[]
             {
                 "Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/License.txt",
+                "Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/Casual2_Male.fbx",
+                "Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/Chef_Male.fbx",
+                "Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/OldClassy_Female.fbx",
+                "Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/Viking_Male.fbx",
                 "Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/Worker_Female.fbx",
                 "Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/Worker_Male.fbx"
-            }), "Character import scope must contain only approved Worker_Male, Worker_Female and the shared license.");
+            }), "Character import scope must contain only the approved Worker_Male/Worker_Female plus the four roster models and the shared license.");
             Assert.That(
                 files.Any(path => path.IndexOf("Normals-UnrealEngine", StringComparison.OrdinalIgnoreCase) >= 0),
                 Is.False,

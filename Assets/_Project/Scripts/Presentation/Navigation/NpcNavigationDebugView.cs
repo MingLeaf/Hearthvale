@@ -30,6 +30,8 @@ namespace Hearthvale.Presentation.Navigation
             "anchor.tavern.entrance",
             "anchor.tavern.seating_02",
             "anchor.tavern.seating_01",
+            "anchor.tavern.keeper_post",
+            "anchor.tavern.keeper_door",
             "anchor.smithy.anvil_work",
             "anchor.smithy.workbench_work",
             "anchor.smithy.entrance",
