@@ -144,6 +144,50 @@ namespace Hearthvale.Presentation.CameraSystem
             return true;
         }
 
+        /// <summary>
+        /// Explicit command used by the roster UI to focus the observation camera once onto a world
+        /// point (for example an NPC's position). Only honored in stable observer mode. The camera
+        /// system deliberately receives only a world coordinate and never depends on the NPC domain.
+        /// On success the focused pose becomes the session's last observer pose so exiting and
+        /// re-entering observer mode restores it (D-026 semantics).
+        /// </summary>
+        public bool TryRequestObserverFocus(Vector3 worldPoint, out string reason)
+        {
+            reason = null;
+            if (!IsInitialized)
+            {
+                reason = "camera system is not initialized";
+                return false;
+            }
+
+            if (_stateMachine.CurrentMode != CameraMode.Observer)
+            {
+                reason = "not in observer mode";
+                return false;
+            }
+
+            if (_stateMachine.Phase != CameraTransitionPhase.StableObserver)
+            {
+                reason = "observer transition in progress";
+                return false;
+            }
+
+            if (!ObserverCameraMath.TryCreateFocusPose(worldPoint, cameraRig.Config, out var pose))
+            {
+                reason = "invalid focus point";
+                return false;
+            }
+
+            if (!cameraRig.TryFocusObserver(pose, out var rigReason))
+            {
+                reason = string.IsNullOrEmpty(rigReason) ? "focus rejected" : rigReason;
+                return false;
+            }
+
+            _lastObserverPose = cameraRig.CurrentObserverPose;
+            return true;
+        }
+
         private void HandleTransitionFinished(CameraTransitionResult result)
         {
             if (!IsInitialized)

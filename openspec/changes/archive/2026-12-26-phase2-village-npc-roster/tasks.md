@@ -42,3 +42,14 @@
 - [x] 6.2 在 Unity Editor Play Mode 实际验收：五名 NPC 外观与锚点、21 锚点路线、旧面板不可见、新面板默认可见/“村民”切换/中文/头像/详情（米拉真实 NEEDS/ACTIVITY、四名静态居民初值+STATIC）/空历史/对话按钮无副作用、米拉既有行为不回归；保留截图或明确记录无法截图原因 —— **2026-12-26 老大人工 Game View 验收通过**（观察项：五名 NPC 外观/站位正确、中文 NPC 面板与“村民”切换正常、统一 NEEDS/ACTIVITY 显示正确、头像与中文渲染正常、对话按钮禁用且无副作用、空历史“暂无对话记录”、旧调试面板不可见；无人工截图，验收为人工 Game View 观察）
 - [x] 6.3 执行 OpenSpec `validate phase2-village-npc-roster --type change --strict` 与 `validate --all --strict`，记录原始结果；不修改正式 Specs、不 Archive、不 git add/commit/push
 
+
+## 7. Observer one-shot camera focus（范围修订 D11，2026-12-26）
+
+- [x] 7.1 修订规划文档：proposal/design 增加范围修订与 D11；新增 `specs/camera-system/spec.md` Delta（观察相机可经显式请求一次性对焦、复用 Resident 参数、失败安全）；`village-npc-roster-ui` Delta 增加观察点击对焦/Resident 仅展开的场景；运行 change + all strict 校验
+- [x] 7.2 实现纯数学 `ObserverCameraMath.TryCreateFocusPose(worldPoint, config, out pose)`（Pivot=NPC 位置+ResidentFollowHeight、复用 resident yaw/pitch/distance、地图边界 clamp）
+- [x] 7.3 实现 `CameraRigController.TryFocusObserver(pose, out reason)`（仅 StableObserver；复用 ResolveObserverPivot + 最终位置碰撞校验/抬升安全求解；无安全解保持最后安全位姿并返回原因）与 `CameraSystemController.TryRequestObserverFocus(worldPoint, out reason)`（校验初始化/模式/相位、成功更新 `_lastObserverPose`）；不反向依赖 NPC 领域
+- [x] 7.4 `NpcRosterView` 接线：新增 `CameraSystemController cameraSystem` 引用与 `focusStatusText` 小字；点击条目/头像在 Observer Stable 时调用 `TryRequestObserverFocus`，Resident/过渡忽略；成功/失败原因显示到小字；installer 绑定相机引用与小字
+- [x] 7.5 EditMode 测试：`TryCreateFocusPose` 参数复用（`CameraPosition-Pivot==ResidentWorldOffset`）、地图边界 clamp、null/非有限输入失败
+- [x] 7.6 PlayMode 测试：Observer 点头像切换对焦、Resident 点头像不切换、过渡中点击忽略、聚焦后不跟随、退出再进入恢复聚焦位姿、聚焦相机位置不穿模
+- [x] 7.7 验证与证据：定向→完整 EditMode/PlayMode、本 Change 引起失败为 0；openspec validate（change + all strict）、check-repository、Windows Development Build + smoke；证据更新到 `docs/evidence/phase2-village-npc-roster/` —— 已完成（以 Editor 关闭后 CLI batchmode 为准）：全量 EditMode 240/214/0/26、全量 PlayMode（v2）84/83/0/1 全绿；首跑唯一失败为既有输入偶发，隔离 1/1 通过、v2 通过；此前 MCP 后台两条相机越障失败在 CLI 下均通过），obs 对焦定向 EditMode 12/12、PlayMode 5/5；openspec change valid + all strict 13/13；check-repository PASS（meta/secret）；Windows Development Build 成功（151.92 MB, 0 error, 1 warning）+ 启动 smoke 通过（Player.log `[CameraSystemController] Initialized mode=Resident`）；CLI XML + SHA-256 与 MCP JSON 过程记录见 OBSERVER_FOCUS_REVISION.md §3/§5
+- [x] 7.8 人工 Unity 复验（留老大）：进 Observer 逐个点头像确认镜头切到该 NPC、视角与居民视角一致、不跟随、不穿模；Resident 点头像不动相机；退出再进 Observer 恢复聚焦位姿 —— **2026-12-26 老大人工复验通过**（观察项：一次性对焦、视角同 Resident、不跟随、不穿模、Resident 不切、退出再进恢复；无人工截图，为人工 Game View 观察）

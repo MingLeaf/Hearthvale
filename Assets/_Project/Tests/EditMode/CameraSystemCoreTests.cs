@@ -145,5 +145,69 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(ObserverCameraMath.SlideAlongWall(Vector3.forward, Vector3.zero),
                 Is.EqualTo(Vector3.zero));
         }
+
+        [Test]
+        public void FocusPoseReusesResidentFramingAndTargetHeight()
+        {
+            var config = ScriptableObject.CreateInstance<CameraSystemConfig>();
+            try
+            {
+                var worldPoint = new Vector3(12.5f, 0f, -7.25f);
+                Assert.That(ObserverCameraMath.TryCreateFocusPose(worldPoint, config, out var pose), Is.True);
+
+                Assert.That(pose.Pivot.x, Is.EqualTo(worldPoint.x).Within(0.0001f));
+                Assert.That(pose.Pivot.z, Is.EqualTo(worldPoint.z).Within(0.0001f));
+                Assert.That(pose.Pivot.y, Is.EqualTo(worldPoint.y + config.ResidentFollowHeight).Within(0.0001f));
+                Assert.That(pose.Yaw, Is.EqualTo(config.ResidentYaw).Within(0.0001f));
+                Assert.That(pose.Pitch, Is.EqualTo(config.ResidentPitch).Within(0.0001f));
+                Assert.That(pose.Distance, Is.EqualTo(config.ResidentDistance).Within(0.0001f));
+
+                // The observer camera offset from the pivot must equal the resident world offset so the
+                // framing angle relative to the target matches the resident camera exactly.
+                var offset = pose.CameraPosition - pose.Pivot;
+                Assert.That(Vector3.Distance(offset, config.ResidentWorldOffset), Is.LessThan(0.001f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(config);
+            }
+        }
+
+        [Test]
+        public void FocusPoseClampsPivotToMapBoundsButKeepsTargetHeight()
+        {
+            var config = ScriptableObject.CreateInstance<CameraSystemConfig>();
+            try
+            {
+                var worldPoint = new Vector3(config.ObserverPivotMaxX + 500f, 1f, config.ObserverPivotMinZ - 500f);
+                Assert.That(ObserverCameraMath.TryCreateFocusPose(worldPoint, config, out var pose), Is.True);
+
+                Assert.That(pose.Pivot.x, Is.EqualTo(config.ObserverPivotMaxX).Within(0.001f));
+                Assert.That(pose.Pivot.z, Is.EqualTo(config.ObserverPivotMinZ).Within(0.001f));
+                Assert.That(pose.Pivot.y, Is.EqualTo(1f + config.ResidentFollowHeight).Within(0.001f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(config);
+            }
+        }
+
+        [Test]
+        public void FocusPoseFailsClosedForNullConfigOrNonFinitePoint()
+        {
+            Assert.That(ObserverCameraMath.TryCreateFocusPose(Vector3.zero, null, out _), Is.False);
+
+            var config = ScriptableObject.CreateInstance<CameraSystemConfig>();
+            try
+            {
+                Assert.That(ObserverCameraMath.TryCreateFocusPose(new Vector3(float.NaN, 0f, 0f), config, out _), Is.False);
+                Assert.That(ObserverCameraMath.TryCreateFocusPose(new Vector3(0f, 0f, float.PositiveInfinity), config, out _), Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(config);
+            }
+        }
+
     }
 }

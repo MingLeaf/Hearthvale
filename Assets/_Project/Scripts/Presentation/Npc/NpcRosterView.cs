@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Hearthvale.Agents;
+using Hearthvale.Presentation.CameraSystem;
 using Hearthvale.Presentation.Navigation;
 using TMPro;
 using UnityEngine;
@@ -45,6 +46,10 @@ namespace Hearthvale.Presentation.Npc
         [SerializeField] private TMP_Text historyText;
         [SerializeField] private Button[] dialogueButtons = Array.Empty<Button>();
 
+        [Header("Observer focus")]
+        [SerializeField] private CameraSystemController cameraSystem;
+        [SerializeField] private TMP_Text focusStatusText;
+
         private int _selectedIndex;
         private bool _listenersAttached;
         private string _lastIdentity;
@@ -76,6 +81,7 @@ namespace Hearthvale.Presentation.Npc
         internal TMP_Text NeedsText => needsText;
         internal TMP_Text ActivityText => activityText;
         internal TMP_Text HistoryText => historyText;
+        internal TMP_Text FocusStatusText => focusStatusText;
 
         internal Button EntryButton(int index) => entries != null && index >= 0 && index < entries.Length && entries[index] != null ? entries[index].rowButton : null;
         internal Image EntryPortrait(int index) => entries != null && index >= 0 && index < entries.Length && entries[index] != null ? entries[index].portrait : null;
@@ -125,6 +131,85 @@ namespace Hearthvale.Presentation.Npc
             }
         }
 
+        /// <summary>
+        /// Click handler for a roster row/portrait. Always expands the selected detail, then (only
+        /// when the camera system is in stable observer mode) requests a one-shot observer focus on
+        /// the selected NPC. Resident mode and in-progress transitions never touch the camera.
+        /// </summary>
+        private void OnEntryActivated(int index)
+        {
+            Select(index);
+            RequestObserverFocusForSelection();
+        }
+
+        private void RequestObserverFocusForSelection()
+        {
+            if (cameraSystem == null)
+            {
+                return;
+            }
+
+            if (cameraSystem.CurrentMode != CameraMode.Observer ||
+                cameraSystem.Phase != CameraTransitionPhase.StableObserver)
+            {
+                // Resident mode or an in-progress transition: never touch the camera here.
+                SetFocusNote(string.Empty);
+                return;
+            }
+
+            if (!TryGetWorldPosition(_selectedIndex, out var worldPoint))
+            {
+                SetFocusNote("观察聚焦：不可用（无法获取 NPC 位置）");
+                return;
+            }
+
+            if (cameraSystem.TryRequestObserverFocus(worldPoint, out var reason))
+            {
+                var name = TryGetIdentity(_selectedIndex, out var displayName, out _, out _, out _)
+                    ? displayName
+                    : "该 NPC";
+                SetFocusNote("观察聚焦：已对焦 " + name);
+            }
+            else
+            {
+                SetFocusNote("观察聚焦失败：" + (string.IsNullOrEmpty(reason) ? "原因未知" : reason));
+            }
+        }
+
+        private bool TryGetWorldPosition(int index, out Vector3 position)
+        {
+            position = default(Vector3);
+            if (index == 0)
+            {
+                var agent = coordinator != null ? coordinator.PrimaryAgent : null;
+                if (agent == null)
+                {
+                    return false;
+                }
+
+                position = agent.transform.position;
+                return true;
+            }
+
+            var staticIndex = index - 1;
+            if (staticResidents == null || staticIndex < 0 || staticIndex >= staticResidents.Length ||
+                staticResidents[staticIndex] == null)
+            {
+                return false;
+            }
+
+            position = staticResidents[staticIndex].transform.position;
+            return true;
+        }
+
+        private void SetFocusNote(string value)
+        {
+            if (focusStatusText != null && !string.Equals(focusStatusText.text, value, StringComparison.Ordinal))
+            {
+                focusStatusText.text = value;
+            }
+        }
+
         private void AttachListeners()
         {
             if (_listenersAttached)
@@ -139,7 +224,7 @@ namespace Hearthvale.Presentation.Npc
                     var captured = i;
                     if (entries[i] != null && entries[i].rowButton != null)
                     {
-                        entries[i].rowButton.onClick.AddListener(() => Select(captured));
+                        entries[i].rowButton.onClick.AddListener(() => OnEntryActivated(captured));
                     }
                 }
             }

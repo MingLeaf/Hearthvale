@@ -75,3 +75,14 @@
 - 结论：**人工 Game View 验收通过**（老大 2026-12-26 确认）。
 - 观察项：五名 NPC 外观/站位正确；中文 NPC 面板默认可见且“村民”按钮可切换；统一 NEEDS（FATIGUE/SOCIAL）与 ACTIVITY 显示正确（米拉真实值、四名静态居民初值+STATIC）；头像正常；对话按钮禁用且点击无副作用；对话历史空状态“暂无对话记录”；旧 `NpcNavigationPanel` 玩家不可见；中文字体渲染正常无缺字。
 - 证据口径：**无人工截图，验收为人工 Game View 观察**；不使用自动头像/截图冒充人工验收证据（自动头像仅作机器生成参考，已标注非人工验收）。
+
+
+## 附：范围修订 D11 — 观察模式一次性相机对焦（2026-12-26，工作区，未提交）
+
+本 Change 在工作区重开，新增“观察模式点击 NPC 头像/条目一次性对焦”能力（不新建 Change）：
+- 纯数学 `ObserverCameraMath.TryCreateFocusPose`（NPC 位置 + 居民目标高度为 Pivot，复用 Resident yaw/pitch/distance，地图边界 clamp X/Z）。
+- `CameraRigController.TryFocusObserver`（仅 StableObserver；复用 `ResolveObserverPivot` 与最终位置碰撞校验/抬升，安全失败保持最后安全位姿）与 `CameraSystemController.TryRequestObserverFocus(Vector3, out reason)`（显式命令，成功更新最后观察位姿；不反向依赖 NPC）。
+- `NpcRosterView` 点击条目在 Observer Stable 调用对焦，Resident/过渡忽略，小字 `FocusNote` 显示状态/失败原因；installer 接线 `cameraSystem`/`focusStatusText`；`Village.unity` 仅最小新增 FocusNote 并接线。
+- 测试（以 CLI 为准）：全量 EditMode 240/214/0/26、全量 PlayMode（v2）84/83/0/1 全绿；前期 MCP 后台两条相机越障失败在 CLI 下均通过、首跑唯一失败为既有输入偶发，隔离 1/1、v2 全绿）——本 Change 引起失败 = 0；退出 Play Mode NRE 在全新 Editor 未跑测试、手动进出 Play Mode 未复现（Editor-only Test Framework 残留，非项目代码）。
+- 详见 `docs/evidence/phase2-village-npc-roster/OBSERVER_FOCUS_REVISION.md`。
+- 人工验收：老大 2026-12-26 在 Unity Game View 复验通过（一次性对焦、视角同 Resident、不跟随、不穿模、Resident 不切、退出再进恢复；**无人工截图，为人工 Game View 观察**）；tasks 7.8 已勾选。本报告不含自动截图冒充人工验收。

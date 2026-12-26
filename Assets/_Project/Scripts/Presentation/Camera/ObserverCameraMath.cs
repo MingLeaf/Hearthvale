@@ -142,6 +142,40 @@ namespace Hearthvale.Presentation.CameraSystem
         }
 
         /// <summary>
+        /// Builds a one-shot observer focus pose from an external world point (for example an NPC's
+        /// ground position) using the resident camera's framing parameters. The pivot is the world
+        /// point plus the resident follow (target) height, clamped to the observer map bounds on X/Z
+        /// only so the resident target height is preserved; yaw/pitch/distance come from the resident
+        /// view clamped to the observer's valid ranges. No new camera parameters are introduced.
+        /// Returns false for a null config or a non-finite world point.
+        /// </summary>
+        public static bool TryCreateFocusPose(Vector3 worldPoint, CameraSystemConfig config, out ObserverCameraPose pose)
+        {
+            pose = default(ObserverCameraPose);
+            if (config == null || !IsFinite(worldPoint))
+            {
+                return false;
+            }
+
+            var pivot = worldPoint + Vector3.up * config.ResidentFollowHeight;
+            pivot = new Vector3(
+                Mathf.Clamp(pivot.x, config.ObserverPivotMinX, config.ObserverPivotMaxX),
+                pivot.y,
+                Mathf.Clamp(pivot.z, config.ObserverPivotMinZ, config.ObserverPivotMaxZ));
+            if (!IsFinite(pivot))
+            {
+                return false;
+            }
+
+            pose = new ObserverCameraPose(
+                pivot,
+                WrapYaw(config.ResidentYaw),
+                ClampPitch(config.ResidentPitch, config.ObserverMinPitch, config.ObserverMaxPitch),
+                ClampDistance(config.ResidentDistance, config.ObserverMinDistance, config.ObserverMaxDistance));
+            return true;
+        }
+
+        /// <summary>
         /// Projects a horizontal displacement onto the plane perpendicular to a blocking wall normal.
         /// Collision response uses this to slide along building walls without crossing them.
         /// </summary>

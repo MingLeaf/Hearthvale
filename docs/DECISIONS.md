@@ -253,6 +253,15 @@
 - 策略：`RuntimeScenePolicy` 使用精确批准路径集合（无通配）——米拉运行时组件仅 `Village/Npcs/FarmerMira`；4 条 `NpcStaticResident` 精确路径；`NpcRosterView` 仅 `Village/DebugCanvas/NpcRosterPanel`；负向覆盖错路径/第 6 个 NPC/未批准类型。
 - 理由：以最小可达成本形成"五名 NPC 可被玩家查看"的村庄人口可玩性，同时不把四名新 NPC 引入行为/模拟/占用/碰撞复杂度；静态居民无 CC/Collider 因此不阻断米拉 21 锚点路线。
 
+## D-031 观察模式一次性相机对焦（NPC 名册范围修订）
+
+- 决策：在 `phase2-village-npc-roster` 内增加“观察模式点击 NPC 头像/条目一次性对焦”能力，不新建 Change。仅当 `CameraMode.Observer` 且 `Phase==StableObserver` 时生效；点击现有选中入口（`NpcRosterView` 条目/头像按钮）时，把该 NPC 世界位置 + 居民相机目标高度（`ResidentFollowHeight`）作为观察 Pivot，复用现有 `CameraSystemConfig`/`CameraRigController` 的 Resident yaw/pitch/distance 参数生成观察位姿，不新增相机参数、不新增相机模式状态机分支。
+- 一次性语义：对焦只在点击时快照一次，不跟随目标；目标（如米拉）此后移动时镜头保持不动。
+- 安全求解：`ObserverCameraMath.TryCreateFocusPose`（纯数学、EditMode 可测）先按地图边界 clamp X/Z 并保留目标高度；`CameraRigController.TryFocusObserver` 复用 `ResolveObserverPivot`（地图边界 + 地面高度）与最终位置碰撞校验，必要时在 `ObserverCollisionLiftMaxHeight` 内抬升找清晰位置；不存在安全解则保持最后安全位姿并返回失败原因（面板小字显示）。
+- 接线与依赖方向：`CameraSystemController.TryRequestObserverFocus(Vector3 worldPoint, out reason)` 为显式命令，相机系统只接收世界坐标、不反向依赖 `Hearthvale.Presentation.Npc`；`NpcRosterView` 新增 `CameraSystemController` 引用并在点击时按模式调用。Resident 点击只展开详情不改相机；进入/返回过渡期间点击忽略。
+- 恢复语义：聚焦位姿成功后成为“最后观察位姿”，退出观察再进入时恢复（与 D-026 一致）；全程 `Time.unscaledDeltaTime`，不触碰 `WorldClock`、Resident 相机、玩家或 NPC 行为；旧 `NpcNavigationPanel` 保持 CanvasGroup 隐藏、`RuntimeDebugUI` 保留。
+- 理由：在不引入新业务状态源、LLM 或 NPC 行为的前提下，让玩家在观察模式快速定位到单个 NPC，复用既有相机安全与恢复机制，保持依赖方向单向（UI→相机系统）与最小改动。
+
 ## 待决问题
 
 以下问题尚未形成已决架构，需由后续 OpenSpec Change 经人工审核：

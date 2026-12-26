@@ -2,7 +2,7 @@
 
 一款面向 Windows PC 的 Unity 单机 AI 沙盒社会模拟游戏。玩家可以作为村庄居民参与生活，也可以切到观察模式查看 NPC 的需求、记忆、关系、计划和行为，并向世界投放事件。
 
-> 当前状态：**Phase 2 的 NPC 运行时、观察相机修复、确定性日常作息、Needs/Utility 日常行为、五名 NPC 名册与中文面板已完成；`phase2-npc-needs-utility` 已于 2026-12-25、`phase2-village-npc-roster` 已于 2026-12-26 人工验收通过并归档**。米拉现按疲劳/社交双需求与 Utility 评分选择 Work（08:00–17:00）、TavernSocial（17:00–22:00，经 `anchor.tavern.entrance` approach 到空闲座位，满座回退入口）、HomeRest（22:00 后或社交提前恢复）与 LeaveRest（Work 时段高疲劳，≤4h）；暂停冻结、次日 08:00 回 Work 均已人工验收。该行为不依赖 LLM/Behavior Tree。五名 NPC 已在正式村庄（米拉为唯一模拟 agent，布兰/塞拉/欧文/托马斯为静态居民、无行为）；中文 NPC 面板可查看统一 NEEDS/ACTIVITY、头像与空对话历史；旧调试面板已隐藏；Behavior Tree、LLM、真实对话、存档仍未实现。工程继续使用 Unity `2022.3.62f3c1`、URP `14.0.12`、Input System `1.14.2` 与 AI Navigation `1.1.7`。
+> 当前状态：**Phase 2 的 NPC 运行时、观察相机修复、确定性日常作息、Needs/Utility 日常行为、五名 NPC 名册与中文面板已完成；`phase2-npc-needs-utility` 已于 2026-12-25、`phase2-village-npc-roster` 已于 2026-12-26 人工验收通过并归档**。米拉现按疲劳/社交双需求与 Utility 评分选择 Work（08:00–17:00）、TavernSocial（17:00–22:00，经 `anchor.tavern.entrance` approach 到空闲座位，满座回退入口）、HomeRest（22:00 后或社交提前恢复）与 LeaveRest（Work 时段高疲劳，≤4h）；暂停冻结、次日 08:00 回 Work 均已人工验收。该行为不依赖 LLM/Behavior Tree。五名 NPC 已在正式村庄（米拉为唯一模拟 agent，布兰/塞拉/欧文/托马斯为静态居民、无行为）；中文 NPC 面板可查看统一 NEEDS/ACTIVITY、头像与空对话历史，观察模式下点击某 NPC 头像/条目可把观察相机一次性对焦到该 NPC（复用居民取景、只对焦一次不跟随，Resident 点击只展开详情）；旧调试面板已隐藏；Behavior Tree、LLM、真实对话、存档仍未实现。工程继续使用 Unity `2022.3.62f3c1`、URP `14.0.12`、Input System `1.14.2` 与 AI Navigation `1.1.7`。
 
 ## 项目目标
 
@@ -112,7 +112,7 @@ Hearthvale/
 1. 使用 Unity Hub 安装或选择 Unity `2022.3.62f3c1`。
 2. 用该版本打开仓库根目录。
 3. 首次打开会重新生成 `Library/` 等本地缓存，这些目录不会进入 Git。
-4. 当前可打开 Village 正式场景，用 WASD 与 Left Shift 操作居民角色，验证昼夜运行时、暂停/恢复、`1x/2x/4x/10x`、Resident/Observer 双模式相机、NPC 导航 Debug UI（NEEDS/ACTIVITY 行，含 VIA）与米拉按疲劳/社交需求 + Utility 选择的活动（工作/酒馆/在家/请假，含座位占用与满座回退）；五名 NPC（米拉为唯一模拟 agent，布兰/塞拉/欧文/托马斯为静态居民无行为）、21 锚点、本地 NavMesh、双模式相机、Needs/Utility 活动与中文 NPC 名册面板（统一 NEEDS/ACTIVITY、头像、空对话历史、旧调试面板已隐藏）已实现并验收，Behavior Tree、LLM、真实对话、存档仍未实现。
+4. 当前可打开 Village 正式场景，用 WASD 与 Left Shift 操作居民角色，验证昼夜运行时、暂停/恢复、`1x/2x/4x/10x`、Resident/Observer 双模式相机、NPC 导航 Debug UI（NEEDS/ACTIVITY 行，含 VIA）与米拉按疲劳/社交需求 + Utility 选择的活动（工作/酒馆/在家/请假，含座位占用与满座回退）；五名 NPC（米拉为唯一模拟 agent，布兰/塞拉/欧文/托马斯为静态居民无行为）、21 锚点、本地 NavMesh、双模式相机、Needs/Utility 活动与中文 NPC 名册面板（统一 NEEDS/ACTIVITY、头像、空对话历史、旧调试面板已隐藏、观察模式点击 NPC 一次性对焦）已实现并验收，Behavior Tree、LLM、真实对话、存档仍未实现。
 5. 玩家视觉证据入口为 `Tools/Hearthvale/Capture Player Visual Evidence`；自动化运行帧与 GIF 位于 `docs/evidence/phase1-player-controller/`。
 
 ## 安全与版本控制

@@ -11,6 +11,7 @@ namespace Hearthvale.Presentation.CameraSystem
         private const float GroundProbeTop = 120f;
         private const float GroundProbeDistance = 240f;
         private const float ObserverLiftEpsilon = 0.001f;
+        private const float FocusLiftStep = 0.5f;
 
         [SerializeField] private UnityEngine.Camera targetCamera;
         [SerializeField] private Transform followTarget;
@@ -185,6 +186,67 @@ namespace Hearthvale.Presentation.CameraSystem
             _observerZoomTargetDistance = _observerPose.Distance;
             _observerZoomVelocity = 0f;
             _transitionFinishedReported = true;
+        }
+
+        /// <summary>
+        /// One-shot focus of the stable observer camera onto an external pose (built from a world
+        /// point plus the resident framing). Reuses the observer pivot resolution (map bounds +
+        /// ground height) and final-position collision validation, lifting within the configured
+        /// limit to find a clear camera position. Returns false and leaves the last safe pose
+        /// untouched when no clear position exists, so callers can surface the failure reason.
+        /// </summary>
+        public bool TryFocusObserver(ObserverCameraPose requestedPose, out string failureReason)
+        {
+            failureReason = null;
+            if (!_initialized)
+            {
+                failureReason = "camera rig is not initialized";
+                return false;
+            }
+
+            if (_phase != CameraTransitionPhase.StableObserver)
+            {
+                failureReason = "observer mode is not stable";
+                return false;
+            }
+
+            var pivot = ResolveObserverPivot(requestedPose.Pivot);
+            var targetPose = new ObserverCameraPose(pivot, requestedPose.Yaw, requestedPose.Pitch, requestedPose.Distance);
+            if (!ObserverCameraMath.IsFinite(targetPose.CameraPosition))
+            {
+                failureReason = "focus pose is not finite";
+                return false;
+            }
+
+            var lift = 0f;
+            var position = targetPose.CameraPosition;
+            var resolved = false;
+            while (lift <= config.ObserverCollisionLiftMaxHeight + ObserverLiftEpsilon)
+            {
+                position = targetPose.CameraPosition + Vector3.up * lift;
+                if (ObserverCameraMath.IsFinite(position) && IsCameraPositionClear(position))
+                {
+                    resolved = true;
+                    break;
+                }
+
+                lift += FocusLiftStep;
+            }
+
+            if (!resolved)
+            {
+                failureReason = "no clear observer position within lift limit at focus point";
+                return false;
+            }
+
+            _observerPose = targetPose;
+            _observerZoomTargetDistance = targetPose.Distance;
+            _observerZoomVelocity = 0f;
+            _observerLift = lift;
+            _observerLiftVelocity = 0f;
+            var rotation = CalculateObserverRotation(targetPose, position, lift);
+            SetCameraTransform(position, rotation);
+            return true;
         }
 
         public void ReleaseFadeMaterials()

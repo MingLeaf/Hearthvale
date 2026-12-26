@@ -9,6 +9,7 @@
 ## Goals / Non-Goals
 
 - 目标：GDD §5 的五名初始职业与中文身份在正式 Village 中可见；21 锚点全部室外可达且 Transform-only；玩家能用中文面板查看每名 NPC 的只读状态（米拉真实需求/活动，四名静态居民显示配置初值并标注 STATIC）；米拉既有行为与 21 锚点调试路线不回归；旧调试面板不再干扰玩家但不破坏现有自动化。
+- 目标（D11 范围修订）：在观察模式（StableObserver）下点击 NPC 头像/条目，一次性把观察相机对焦到该 NPC，取景复用 Resident 相机的 yaw/俯仰/距离/目标高度参数；只对焦一次、不跟随、不因目标移动而移动，Resident 点击只展开详情不动相机，过渡期间点击忽略。
 - 非目标：LLM、真实对话/对话行为、四名新 NPC 的 Needs/Utility/日程/移动、存档、设置页、玩家 HUD 重做、经济/委托、新活动类型、通用多 NPC 调度器、跨骨架 retarget、静态居民碰撞/NavMesh 参与、NavMesh 重烘焙（除非 21 锚点验证证明必须，且必须先停下报告）。
 
 ## Decisions
@@ -126,6 +127,16 @@
 - PlayMode：正式 Village 启动后 `NpcSimulationCoordinator.Agents` 仅含 1 名米拉、场景存在 4 名 `NpcStaticResident` 且位于各自锚点、位置/朝向在多个时间点不变、无 CharacterController/NpcMotor/NpcNavigationRuntime/无 Routine/无占用、`Animator.speed` 随暂停 0/1、旧面板不可见不可点但按钮仍可驱动、新面板默认可见并可由“村民”切换、显示五条目与详情、米拉 NEEDS/ACTIVITY 真实变化、四名显示配置初值（默认 10.00/60.00）+ STATIC/NOT ACTIVE、对话按钮点击后无状态变化且历史保持“暂无对话记录”、中文文本无 TMP 缺字警告。
 - 人工 Game View：五名 NPC 外观区分、21 锚点可达、旧面板不可见、新面板默认可见且中文/头像/详情/空历史可读、米拉行为不回归；截图或明确说明无法截图原因。
 
+### D11. 观察模式一次性对焦（范围修订）
+
+- **触发范围**：仅当相机系统 `CurrentMode==CameraMode.Observer` 且 `Phase==CameraTransitionPhase.StableObserver` 时生效。`NpcRosterView` 在点击条目/头像（现有选中入口 `Select(index)` 的按钮回调）时，先刷新详情，再检查相机模式；只有 Observer Stable 才向相机系统发出对焦命令。`Resident` 下点击只展开详情、不触碰相机；`EnteringObserver`/`ReturningResident` 过渡期间点击被忽略（相机系统 `TryRequestObserverFocus` 在非 StableObserver 时返回失败且不改变位姿，UI 不显示误导信息）。
+- **一次性取景（复用 Resident 参数，不新造）**：`ObserverCameraMath.TryCreateFocusPose(Vector3 worldPoint, CameraSystemConfig config, out ObserverCameraPose pose)` 是纯数学函数：`pivot = worldPoint + Vector3.up * config.ResidentFollowHeight`（居民相机目标高度），`yaw = WrapYaw(config.ResidentYaw)`，`pitch = ClampPitch(config.ResidentPitch, ObserverMinPitch, ObserverMaxPitch)`，`distance = ClampDistance(config.ResidentDistance, ObserverMinDistance, ObserverMaxDistance)`，并将 pivot 的 X/Z clamp 到地图边界（`ObserverPivotMinX/MaxX/MinZ/MaxZ`），保留目标高度 y。这样得到的位姿其 `CameraPosition - Pivot` 等于 `config.ResidentWorldOffset`，即观察相机与 Resident 相机对同一目标点使用完全相同的 yaw/俯仰/距离取景。对焦把点击时刻的 NPC 位置作为一次性 Pivot，因此不跟随：目标（米拉）此后移动时相机仍停在该 Pivot。
+- **安全求解（复用现有观察路径）**：`CameraRigController.TryFocusObserver(ObserverCameraPose requestedPose, out string failureReason)` 仅在 `StableObserver` 下工作：先用现有 `ResolveObserverPivot` 做地图边界 + 地面高度夹取（与逐帧观察一致，最终 pivot 落到地面以上合法高度；观察模式本身要求 `pivot.y >= ObserverMinHeight`，故取景中心不会低于该安全高度，yaw/俯仰/距离仍与 Resident 一致）；随后复用最终位姿碰撞校验（`IsCameraPositionClear`，与 `ClampCameraMotion` 同一判定）验证候选相机位置，必要时在 `ObserverCollisionLiftMaxHeight` 内按步抬升找到清晰位置并把抬升量记入 `_observerLift`。不存在安全解时 `TryFocusObserver` 返回 false 且**保持最后安全位姿**（不改 `_observerPose`/不移动相机）并给出失败原因。真实逐帧 tick 的 `RecoverObserverLift` 会在无遮挡时把抬升平滑回落、有遮挡时保持，与现有观察行为一致。全程使用 `Time.unscaledDeltaTime`，不触碰 `WorldClock`、Resident 相机、玩家或 NPC 行为。
+- **显式命令接线与依赖方向**：`CameraSystemController.TryRequestObserverFocus(Vector3 worldPoint, out string reason)` 校验初始化/模式/相位后调用 `ObserverCameraMath.TryCreateFocusPose` 与 `CameraRigController.TryFocusObserver`，成功时把 `_lastObserverPose = cameraRig.CurrentObserverPose`。相机系统只接收世界坐标，不反向依赖 `Hearthvale.Presentation.Npc`，也不引用任何 NPC 类型；由 UI 层（`NpcRosterView`，新增 `[SerializeField] CameraSystemController cameraSystem`）把选中 NPC 的世界位置（米拉 `coordinator.PrimaryAgent.transform.position`；静态居民 `staticResidents[i].transform.position`）传入。
+- **恢复语义（D-026 一致）**：对焦成功后 `_lastObserverPose` 更新为该聚焦位姿；切回 Resident 再进入 Observer 时，`RequestToggle` 用 `_lastObserverPose ?? CreateOverviewPose()` 作为进入目标，从而恢复最后聚焦位姿（抬升量在重新进入时按 tick 重新求解）。
+- **UI 反馈（不新增大按钮）**：`NpcRosterView` 新增小字 `focusStatusText`（详情区脚注），显示“观察聚焦：已对焦 <中文名>”或“观察聚焦失败：<原因>”；Resident/过渡期间不显示误导性失败。详情其它内容与只读来源保持不变。旧 `NpcNavigationPanel` 仍保持 CanvasGroup 隐藏，`RuntimeDebugUI` 保留。
+- **测试**：EditMode 覆盖 `TryCreateFocusPose` 的参数复用（`CameraPosition-Pivot == ResidentWorldOffset`）、地图边界 clamp、null/非有限输入失败；PlayMode 覆盖 Observer 点击切换（相机 Pivot 落到点击 NPC 的 XZ）、Resident 点击只展开不改相机、过渡中点击忽略、聚焦后不跟随（静态居民位置/相机在连续帧内不变）、退出再进入恢复聚焦位姿、聚焦相机位置不穿模（`OverlapSphere` 无批准障碍）。
+
 ## Risks / Trade-offs
 
 - [四名静态居民为纯视觉对象、无碰撞，玩家可穿过] → 本 Change 明确“只摆放不接行为”，碰撞交互不在范围；窗口 11 升级为完整 agent 时再统一引入实体碰撞与行为。
@@ -136,6 +147,7 @@
 - [旧面板 CanvasGroup 隐藏可能影响依赖可见性的测试] → 保持 GameObject 激活与组件启用，优先用现有直接按钮/组件测试；若个别测试失败按 D8 更新并记录，不删测试。
 - [新增静态居民/面板路径可能触发 RuntimeScenePolicy 的严格白名单] → 与 D9 同批改为精确路径集合与负向测试；不通过放宽任意 UI/MonoBehaviour 白名单来通过。
 - [静态居民 Animator 不消费权威模拟时间，仅镜像暂停] → 明确为装饰性 Idle；暂停冻结/恢复不补播；不把它当作模拟行为或需求证据。
+- [观察对焦取景与 Resident 高度略有差异] → 观察模式要求 `pivot.y >= ObserverMinHeight`，聚焦 pivot 会被地面/最小高度夹取到略高于 Resident 目标高度；yaw/俯仰/距离与 Resident 完全一致，人工验收以“视角方向一致”为准并在证据中说明该夹取。
 - [NavMesh 若因 21 锚点不合法而需要重烘焙] → 先停下报告，不自行重烘焙；本 Change 默认不修改 NavMesh 数据。
 
 ## Migration Plan

@@ -17,6 +17,7 @@
 
 - EditMode 26 跳过与 PlayMode 1 跳过均为既有 `[Explicit]`/Ignored 采集用例，非本 Change 引入。
 - 全量 PlayMode 正式采用值为 r2（78 passed / 0 failed / 1 skipped）；首跑的唯一失败是既有偶发相机/输入用例（见 §3），非本 Change 引入。
+- 说明：以上为 D11 观察对焦并入前的名册基线结果；D11 并入后以 CLI 全量为最终口径（EditMode 240/214/0/26、PlayMode 84/83/0/1），见文末『附：范围修订 D11』。
 
 ## 2. 本 Change 新增/相关用例
 
@@ -38,3 +39,18 @@
 - `openspec validate phase2-village-npc-roster --type change --strict` → `Change 'phase2-village-npc-roster' is valid`。
 - `openspec validate --all --strict` → `Totals: 13 passed, 0 failed (13 items)`。
 - `scripts/ai/check-repository.ps1 -SkipGit` → 所有 Assets 条目均有 `.meta`；无敏感文件。
+- （D11 归档后最终校验 2026-12-26）`openspec validate --all --strict` → `Totals: 13 passed, 0 failed (13 items)`（本机存档 `.ai-tools/test-results/openspec-validate-all-d11-final.txt`）。
+- `scripts/ai/check-repository.ps1` → PASS（meta/secret 审计，`.ai-tools/test-results/check-repository-d11-final.txt`）。
+- `git diff --check` → 仅 `Village.unity` 新增 FocusNote 对象的空字符串 YAML 字段（`m_Name: ` / `m_EditorClassIdentifier: ` / `m_text: `）存在尾随空格；该已提交文件已有 418 处同类 Unity YAML 序列化尾随空格，属 Unity 序列化固有格式、非真实空白缺陷（不手改场景 YAML，否则 Unity 下次序列化会重写产生 churn）。无其它问题。
+
+
+## 附：范围修订 D11 — 观察对焦测试结果（2026-12-26，以 CLI 为准）
+
+- 跑测方式：Editor 关闭后 CLI `-batchmode -runTests`（EditMode 带 `-nographics`，PlayMode 带图形），NUnit XML + SHA-256 落 `.ai-tools/test-results/`。此前 MCP 交互式 Editor 下的 JSON 仅作过程记录（非权威）。
+- 定向 EditMode `CameraSystemCoreTests`：12/12 通过（含 3 个新 `TryCreateFocusPose` 测试）。
+- 全量 EditMode（CLI）：240 total / 214 passed / 0 failed / 26 skipped（基线 237/211/0/26，+3 全新增测试通过）；XML `.ai-tools/test-results/phase2-village-npc-roster-cli-editmode.xml`，SHA-256 `B062C5539D322282686BCFB1E8A692960FC54B68649C614B0DD123CEFF99AA00`。
+- 定向 PlayMode `NpcRosterObserverFocusPlayModeTests`：5/5 通过（含于全量 PlayMode）。
+- 全量 PlayMode（CLI，正式采用 v2）：84 total / 83 passed / 0 failed / 1 skipped — Passed；XML `.ai-tools/test-results/phase2-village-npc-roster-cli-playmode-v2.xml`，SHA-256 `C6D6286240F9D607598231D11D34DAD56F96F232FC15DA8A984835735C07A085`。
+- 首跑 PlayMode（`phase2-village-npc-roster-cli-playmode.xml`）：82 passed / 1 failed（既有输入偶发 `CameraSystemInputHandoffPlayModeTests.HeldKeysFocusTextAndMouseInputTransferWithoutDuplicateControl`，隔离 `inputhandoff-isolation.xml` 1/1 通过、v2 全绿）/ 1 skipped，非本 Change 引起。此前 MCP 后台下两条相机越障失败（`ObserverCameraClearsFormalBuildingWall...`/`CaptureObserverCameraBuildingResponseFrames`）在 CLI 下均通过。
+- 本 Change 引起的失败 = 0。
+- 退出 Play Mode NRE：全新 Editor 未跑测试、手动进出 Play Mode 未复现（Editor-only Test Framework 残留，重启即消失，非项目代码）——详见 OBSERVER_FOCUS_REVISION.md §6。

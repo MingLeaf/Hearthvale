@@ -72,3 +72,23 @@ NPC 面板 SHALL 使用 Noto Sans SC Regular（SIL OFL 1.1）的 TMP 3.0.7 动�
 
 - **WHEN** 检查五张头像 PNG 与面板显示
 - **THEN** 每张均为 512×512、无缺失材质、统一背景/取景/光照，五名 NPC 外观可区分，且 PNG 与 `.meta` 均存在
+
+
+### Requirement: Observer mode selection requests a one-shot camera focus
+
+NPC 面板在观察模式下点击某 NPC 的头像或条目时，SHALL 向相机系统发出一次性对焦请求，把观察相机对焦到该 NPC 的世界位置；仅在相机处于观察模式且完成进入过渡（StableObserver）时生效。在 Resident 模式下点击头像或条目 MUST 只展开该 NPC 详情、不改变相机；在观察进入/返回过渡期间点击 MUST 被忽略、不改变相机位姿。面板 SHALL 可在详情处以小字显示当前聚焦状态或失败原因，且不得为此新增大型按钮或伪造相机状态。
+
+#### Scenario: Observer selection focuses the observation camera on the clicked NPC
+
+- **WHEN** 相机处于观察模式 StableObserver，玩家点击某 NPC 的头像或条目
+- **THEN** 观察相机一次性对焦到该 NPC 的世界位置（复用 Resident 取景参数），该 NPC 详情同时展开；点击另一 NPC 时相机切换到对应位置
+
+#### Scenario: Resident selection only expands details without moving the camera
+
+- **WHEN** 相机处于 Resident 模式，玩家点击某 NPC 的头像或条目
+- **THEN** 该 NPC 详情展开，但相机不切换到观察对焦位姿、Resident 跟随与玩家视角不受影响
+
+#### Scenario: Selection during observer transitions is ignored
+
+- **WHEN** 相机正处于进入或返回观察模式的过渡阶段，玩家点击某 NPC 的头像或条目
+- **THEN** 详情可按现有规则展开，但相机对焦请求被忽略、不改变进行中的过渡或最终位姿，也不显示误导性的成功状态

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Hearthvale.Agents;
 using Hearthvale.Presentation;
+using Hearthvale.Presentation.CameraSystem;
 using Hearthvale.Presentation.Navigation;
 using Hearthvale.Presentation.Npc;
 using Hearthvale.World;
@@ -556,6 +557,10 @@ namespace Hearthvale.Editor.Navigation
             history.font = fontAsset;
             history.text = "暂无对话记录";
 
+            var focusNote = EnsureText(body, "FocusNote", new Vector2(380f, -456f), new Vector2(360f, 20f), 12f, referenceText);
+            focusNote.font = fontAsset;
+            focusNote.text = string.Empty;
+
             EnsureTmpFallback(fontAsset);
 
             var view = panel.GetComponent<NpcRosterView>();
@@ -587,6 +592,12 @@ namespace Hearthvale.Editor.Navigation
             serialized.FindProperty("needsText").objectReferenceValue = needs;
             serialized.FindProperty("activityText").objectReferenceValue = activity;
             serialized.FindProperty("historyText").objectReferenceValue = history;
+            serialized.FindProperty("focusStatusText").objectReferenceValue = focusNote;
+            var cameraSystem = root.Find("Camera") != null ? root.Find("Camera").GetComponent<CameraSystemController>() : null;
+            if (cameraSystem != null)
+            {
+                serialized.FindProperty("cameraSystem").objectReferenceValue = cameraSystem;
+            }
             var dialogueProp = serialized.FindProperty("dialogueButtons");
             dialogueProp.arraySize = dialogueButtons.Length;
             for (var i = 0; i < dialogueButtons.Length; i++)
