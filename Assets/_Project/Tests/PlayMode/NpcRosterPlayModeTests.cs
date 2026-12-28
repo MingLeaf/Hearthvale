@@ -6,6 +6,7 @@ using Hearthvale.Core.WorldTime;
 using Hearthvale.Presentation;
 using Hearthvale.Presentation.Navigation;
 using Hearthvale.Presentation.Npc;
+using Hearthvale.LLM;
 using Hearthvale.World;
 using NUnit.Framework;
 using TMPro;
@@ -61,6 +62,9 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(group.blocksRaycasts, Is.False);
             Assert.That(legacy.GetComponent<NpcNavigationDebugView>().enabled, Is.True);
             Assert.That(context.Root.Find("DebugCanvas").GetComponent<RuntimeDebugUI>(), Is.Not.Null);
+            var rosterPanel = context.Root.Find("DebugCanvas/NpcRosterPanel");
+            Assert.That(rosterPanel, Is.Not.Null);
+            Assert.That(rosterPanel.GetComponent<NpcDialoguePanelController>(), Is.Not.Null);
 
             foreach (var pair in ResidentAnchorPaths)
             {
@@ -120,7 +124,9 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(panel, Is.Not.Null);
             Assert.That(panel.gameObject.activeSelf, Is.True);
             var view = panel.GetComponent<NpcRosterView>();
+            var controller = panel.GetComponent<NpcDialoguePanelController>();
             Assert.That(view, Is.Not.Null);
+            Assert.That(controller, Is.Not.Null);
             Assert.That(view.EntryCount, Is.EqualTo(5));
             
             var fontAsset = view.NeedsText.font;
@@ -157,43 +163,78 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(view.NeedsText.text, Does.Not.Contain("STATIC"));
             Assert.That(view.ActivityText.text, Does.Contain("ACTIVITY"));
 
-            Assert.That(view.HistoryText.text, Is.EqualTo("暂无对话记录"));
-            Assert.That(view.HistoryEntryCount, Is.EqualTo(0));
+            Assert.That(controller.HistoryText.text, Is.EqualTo("暂无对话记录"));
+            Assert.That(controller.HistoryEntryCount, Is.EqualTo(0));
             for (var i = 0; i < 4; i++)
             {
-                Assert.That(view.DialogueButton(i), Is.Not.Null);
-                Assert.That(view.DialogueButton(i).interactable, Is.False);
+                Assert.That(controller.DialogueButton(i), Is.Not.Null);
+                Assert.That(controller.DialogueButton(i).interactable, Is.True);
             }
         }
 
         [UnityTest]
-        public IEnumerator DialogueButtonsAndSelectionHaveNoSideEffects()
+        public IEnumerator DialogueButtonsProduceRepliesWithoutNpcBehaviorSideEffects()
         {
             DisableAllRoutineDriversExceptMira();
             DisableNewAgentCharacterControllers();
             var context = InspectVillage();
-            var view = context.Root.Find("DebugCanvas/NpcRosterPanel").GetComponent<NpcRosterView>();
-            view.Select(2);
+            var panel = context.Root.Find("DebugCanvas/NpcRosterPanel");
+            var view = panel.GetComponent<NpcRosterView>();
+            var controller = panel.GetComponent<NpcDialoguePanelController>();
+            Assert.That(view, Is.Not.Null);
+            Assert.That(controller, Is.Not.Null);
+
+            Assert.That(context.Session.SetPaused(true), Is.True);
             yield return null;
+
+            const int selectedIndex = 2;
+            const string selectedNpcId = "npc.merchant.sela";
+            view.Select(selectedIndex);
+            yield return null;
+
+            var selectedAgent = context.Coordinator.Agents[selectedIndex];
+            var driver = selectedAgent.GetComponent<NpcRoutineDriver>();
+            var navigation = selectedAgent.NavigationRuntime;
             var identity = view.IdentityText.text;
             var needs = view.NeedsText.text;
             var activity = view.ActivityText.text;
-            var history = view.HistoryText.text;
-            var agentPosition = context.Runtime.CurrentPosition;
+            var agentPosition = selectedAgent.transform.position;
+            var navigationState = navigation.State;
+            var navigationRevision = navigation.Revision;
+            var routineNeeds = driver.CurrentNeeds;
+            var routineActivity = driver.CurrentActivity;
+            var routinePhase = driver.CurrentPhase;
+            var clockSnapshot = context.Session.CurrentSnapshot;
 
-            for (var i = 0; i < 4; i++)
+            for (var index = 0; index < 4; index++)
             {
-                view.DialogueButton(i).onClick.Invoke();
+                var before = controller.HistoryEntryCount;
+                Assert.That(controller.DialogueButton(index).interactable, Is.True, "button " + index);
+                controller.DialogueButton(index).onClick.Invoke();
+                yield return WaitUntil(
+                    () => controller.HistoryEntryCount >= before + 2 &&
+                          controller.RuntimeForTests.GetPendingRequestId(selectedNpcId) == 0,
+                    2f);
+                Assert.That(controller.HistoryEntryCount, Is.GreaterThanOrEqualTo(before + 2), "reply " + index);
+                Assert.That(controller.HistoryText.text, Does.Contain("MOCK"), "source " + index);
+                Assert.That(controller.HistoryText.text, Does.Contain("MockLLMProvider"), "provider " + index);
             }
 
-            yield return null;
+            var conversation = controller.RuntimeForTests.GetConversation(selectedNpcId);
+            Assert.That(conversation.Messages.Count, Is.EqualTo(8));
+            Assert.That(conversation.Messages.Count(message => message.Speaker == DialogueSpeaker.Npc), Is.EqualTo(4));
+            Assert.That(conversation.Messages.Any(message => message.Intent == DialogueIntent.Leave), Is.True);
             Assert.That(view.IdentityText.text, Is.EqualTo(identity));
             Assert.That(view.NeedsText.text, Is.EqualTo(needs));
             Assert.That(view.ActivityText.text, Is.EqualTo(activity));
-            Assert.That(view.HistoryText.text, Is.EqualTo(history));
-            Assert.That(view.HistoryEntryCount, Is.EqualTo(0));
+            Assert.That(context.Session.CurrentSnapshot, Is.EqualTo(clockSnapshot));
             Assert.That(context.Coordinator.Agents.Count, Is.EqualTo(5));
-            Assert.That(HorizontalDistance(context.Runtime.CurrentPosition, agentPosition), Is.LessThan(0.0001f));
+            Assert.That(HorizontalDistance(selectedAgent.transform.position, agentPosition), Is.LessThan(0.0001f));
+            Assert.That(navigation.State, Is.EqualTo(navigationState));
+            Assert.That(navigation.Revision, Is.EqualTo(navigationRevision));
+            Assert.That(driver.CurrentNeeds, Is.EqualTo(routineNeeds));
+            Assert.That(driver.CurrentActivity, Is.EqualTo(routineActivity));
+            Assert.That(driver.CurrentPhase, Is.EqualTo(routinePhase));
         }
 
         [UnityTest]

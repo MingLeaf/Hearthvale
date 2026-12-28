@@ -1,0 +1,182 @@
+using System;
+using Hearthvale.Core.WorldTime;
+
+namespace Hearthvale.LLM
+{
+    public sealed class DialogueRuntime : IDisposable
+    {
+        private readonly LLMDialogueOptions _options;
+        private readonly DialogueConversationStore _store;
+        private readonly LLMDialogueScheduler _scheduler;
+        private readonly Guid _runtimeSessionId;
+        private readonly int _ownerThreadId;
+        private long _nextRequestId;
+        private int _discardedCompletionCount;
+        private bool _disposed;
+
+        public DialogueRuntime(
+            ILLMProvider provider,
+            LLMDialogueOptions options = null,
+            ILLMDelay delay = null,
+            Guid? runtimeSessionId = null)
+        {
+            _options = options ?? new LLMDialogueOptions();
+            if (!_options.TryValidate(out var error))
+            {
+                throw new ArgumentException(error, nameof(options));
+            }
+
+            _store = new DialogueConversationStore(_options);
+            _scheduler = new LLMDialogueScheduler(provider, _options, delay);
+            _runtimeSessionId = runtimeSessionId ?? Guid.NewGuid();
+            _ownerThreadId = Environment.CurrentManagedThreadId;
+        }
+
+        public Guid RuntimeSessionId => _runtimeSessionId;
+        public int DiscardedCompletionCount => _discardedCompletionCount;
+        internal DialogueConversationStore StoreForTests => _store;
+        internal LLMDialogueScheduler SchedulerForTests => _scheduler;
+
+        public DialogueSubmitStatus SubmitOption(
+            string npcId,
+            LLMNpcProfile profile,
+            DialogueOption option,
+            WorldTimeSnapshot timestamp)
+        {
+            EnsureOwnerThread();
+            if (_disposed)
+            {
+                return DialogueSubmitStatus.Disposed;
+            }
+
+            if (string.IsNullOrWhiteSpace(npcId) || !profile.IsValid)
+            {
+                return DialogueSubmitStatus.Invalid;
+            }
+
+            var previousPending = _store.GetPendingRequestId(npcId);
+            if (previousPending != 0)
+            {
+                _scheduler.Cancel(previousPending);
+            }
+
+            var requestId = ++_nextRequestId;
+            var providerId = _scheduler.ProviderId;
+            var providerKind = _scheduler.ProviderKind;
+            var playerUtterance = DialogueOptionPrompts.GetPlayerUtterance(option, profile.DisplayName);
+            var start = _store.BeginRequest(
+                npcId,
+                requestId,
+                option,
+                playerUtterance,
+                providerId,
+                providerKind,
+                timestamp);
+            var recentReplies = _store.GetRecentNpcReplies(npcId, _options.RecentDuplicateWindow);
+            var providerRequest = new LLMProviderRequest(profile, option, playerUtterance, 1, null);
+            var scheduled = new ScheduledDialogueRequest(
+                requestId,
+                _runtimeSessionId,
+                npcId,
+                start.Revision,
+                option,
+                providerRequest,
+                recentReplies);
+
+            var submitStatus = _scheduler.TrySubmit(scheduled);
+            if (submitStatus == DialogueSubmitStatus.Accepted)
+            {
+                return submitStatus;
+            }
+
+            var failureKind = submitStatus == DialogueSubmitStatus.QueueFull
+                ? DialogueFailureKind.QueueFull
+                : DialogueFailureKind.Disposed;
+            _store.FailPending(
+                npcId,
+                requestId,
+                start.Revision,
+                failureKind,
+                submitStatus.ToString(),
+                providerId,
+                providerKind,
+                timestamp,
+                out _);
+            return submitStatus;
+        }
+
+        public int DrainCompleted(int maxCompletions, WorldTimeSnapshot completionTimestamp)
+        {
+            EnsureOwnerThread();
+            if (_disposed || maxCompletions <= 0)
+            {
+                return 0;
+            }
+
+            var limit = Math.Min(maxCompletions, _options.MaxCompletionsDrainedPerFrame);
+            var processed = 0;
+            while (processed < limit && _scheduler.TryTakeCompletion(out var completion))
+            {
+                processed++;
+                if (completion == null || completion.Request == null ||
+                    completion.Request.RuntimeSessionId != _runtimeSessionId)
+                {
+                    _discardedCompletionCount++;
+                    continue;
+                }
+
+                if (!_store.TryCommitCompletion(completion, completionTimestamp, out _))
+                {
+                    _discardedCompletionCount++;
+                }
+            }
+
+            return processed;
+        }
+
+        public DialogueConversationSnapshot GetConversation(string npcId)
+        {
+            EnsureOwnerThread();
+            return _store.GetConversation(npcId);
+        }
+
+        public long GetConversationRevision(string npcId)
+        {
+            EnsureOwnerThread();
+            return _store.GetRevision(npcId);
+        }
+
+        public long GetPendingRequestId(string npcId)
+        {
+            EnsureOwnerThread();
+            return _store.GetPendingRequestId(npcId);
+        }
+
+        public int GetMessageCount(string npcId)
+        {
+            EnsureOwnerThread();
+            return _store.GetMessageCount(npcId);
+        }
+
+        public void Dispose()
+        {
+            EnsureOwnerThread();
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _scheduler.Dispose();
+            _store.Clear();
+        }
+
+        private void EnsureOwnerThread()
+        {
+            if (Environment.CurrentManagedThreadId != _ownerThreadId)
+            {
+                throw new InvalidOperationException("DialogueRuntime must be used from its owner thread.");
+            }
+        }
+    }
+}

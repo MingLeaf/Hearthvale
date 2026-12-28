@@ -272,6 +272,18 @@
 - 锚点净空统一为 `1 m` 站立净空：Entrance/InteractionPoint 不要求 2 m 障碍净空，WorkPoint 保留 2 m 障碍净空（由 `VillageNavigationValidator` 与 `VillageArtVillageValidator` 共用同一套按 Kind 判断）；建筑/道路 2 m 间距与 PlayerSpawn 2 m 不变。人工复核建筑使用启用非 Trigger BoxCollider 代理替换旧 MeshCollider（AuthorLayout 1173 Collider 保持禁用）；agentRadius 保持 0.40，不调整 radius、不重烘焙 NavMesh（锚点经最小挪出满足 1 m 站立净空后在现有 NavMesh 上）。
 - 动画：4 名新 NPC 各自 Idle/Walk/Run Locomotion Blend Tree，Speed 与真实水平速度驱动，不滑步；暂停冻结姿态。
 - 证据：EditMode 251/225/0/26、PlayMode 87/86/0/1、Navigation Validator `errors=0; anchors=21; bridges=2`、Art Validator PASS/0、Windows Build + smoke、`check-repository` PASS、OpenSpec strict 全绿；详见 `docs/evidence/phase2-npc-roster-behavior/`。
+## D-033 Hearthvale.LLM 纯 C# 边界、确定性 Mock 对话与异步调度
+
+- 状态：`phase3-llm-provider-dialogue` 已于 2026-12-28 实现、自动化验证、负责人人工 Game View 验收通过并归档（`openspec/changes/archive/2026-12-28-phase3-llm-provider-dialogue/`）。本决策替代 D-032 中名册面板“禁用对话占位/空历史”的当前行为描述；历史实现记录保留。
+- 程序集与依赖：新增 `Hearthvale.LLM`，`noEngineReferences=true` 且仅引用 `Hearthvale.Core`；不引用 Unity、Presentation、Agents、网络 SDK、JSON/SQLite 第三方包。`Hearthvale.Presentation` 与测试程序集单向引用 LLM；LLM 层承载 Provider 契约、确定性 `MockLLMProvider`、请求/结果/历史 DTO、结构化校验、调度器与内存对话运行时，不承载 MonoBehaviour。
+- 调度参数与生命周期：默认并发上限 `2`、排队上限 `8`、自请求接受起算 `5` 秒总超时（含排队与最多两次 Provider 调用）、非法输出最多自动修复 `1` 次；FIFO，超时/取消/Provider 完成竞争时首个终态获胜。Provider 在工作线程执行，后台仅写线程安全完成队列；所有者线程每帧最多排空 `4` 条，稳定帧不调用 Provider、不格式化。Dispose 幂等、取消未完成请求并丢弃迟到结果；不协作取消的 Provider 在 Task 真正退出前保留并发槽。
+- 结构化校验与修复：响应必须是仅含 `text` 与 `intent("continue"|"leave")` 的平面 JSON；原始上限 4,096 字符，清理后台词 1–200 个 Unicode 文本元素；仅清除一个匹配当前 NPC 名的 ASCII/全角冒号前缀；拒绝控制/换行、ASCII/中文括号、星号动作与最近 3 条同 NPC 成功台词的规范化完全重复。仅解析/校验失败允许一次修复重试；最终失败显示明确系统失败，不发布非法台词、不伪装正常模型回复，也不使用固定兜底冒充成功。
+- 来源与历史：Mock 结果的来源类型与 `MockLLMProvider` 标识必须在历史/UI 原样标注，外部 Provider 显示 `PROVIDER`，不得冒充真实 LLM。每稳定 `NpcId` 一份内存历史，默认最多 `64` 条，记录说话者、文本、意图、来源/Provider、权威时间快照与失败原因；UI 最多显示最近 3 个显示位置并提示更早条数；历史不持久化、不进入 Provider 上下文，不参与 Needs/Utility/日程/导航或认知状态。
+- 过期与并发隔离：请求携带会话实例 ID、NpcId、会话修订号与唯一请求 ID；完成仅在所有者线程且全部匹配当前 pending 时提交。同 NPC 连点 latest-wins 并记录可见取消；切 NPC 不重定向结果；重复/旧场景/旧修订完成丢弃，不写错 NPC。
+- Unity 接线与策略：`NpcDialoguePanelController` 挂载于 `Village/DebugCanvas/NpcRosterPanel`，由 `OnEnable` 负责初始“暂无对话记录”与四按钮 `interactable`，`NpcRosterView` 不再写历史或控制按钮；`RuntimeScenePolicy` 仅批准该精确路径。对话链路不改 `WorldClock`、`WorldRuntimeSession`、Player、Camera、Needs/Utility、日程、导航或 Transform；场景卸载 Dispose 并清空历史。
+- 验收：最终 EditMode `285 / 259 passed / 0 failed / 26 skipped`、PlayMode `94 / 93 passed / 0 failed / 1 skipped`、Navigation Validator `errors=0; anchors=21; bridges=2`、Art Validator PASS/0、Windows Development Build + smoke、`check-repository` PASS、OpenSpec strict `15 passed / 0 failed`（归档前）/`14 passed / 0 failed`（归档后 14 specs）。人工验收：负责人 2026-12-28 Game View 通过（四按钮可点、Mock 来源/意图、按 NPC 隔离、连点最新优先、不干扰 NPC、中文正常、旧面板隐藏；无人工截图，验收为人工 Game View 观察）；自动截图标注非人工验收。
+- 明确非范围：真实 DeepSeek/Ollama 或任意网络/API Key、自由文本输入、记忆/RAG/反思、好感度、委托/动作执行、存档、语音、Player HUD 重做、NPC 间对话与 Behavior Tree；上述内容须由后续独立 Change 设计。
+
 ## 待决问题
 
 以下问题尚未形成已决架构，需由后续 OpenSpec Change 经人工审核：

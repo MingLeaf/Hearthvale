@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using Hearthvale.Agents;
 using Hearthvale.Presentation.CameraSystem;
@@ -11,10 +10,9 @@ using UnityEngine.UI;
 namespace Hearthvale.Presentation.Npc
 {
     /// <summary>
-    /// Player-facing Chinese NPC roster panel (read-only). Shows five entries (Mira + four static
-    /// residents), and a detail view with identity, position/status, unified FATIGUE/SOCIAL needs,
-    /// ACTIVITY and a disabled conversation placeholder with an empty history. Reads only existing
-    /// runtime data sources; never writes world state.
+    /// Player-facing Chinese NPC roster panel. Shows five entries, read-only identity,
+    /// position/status, unified FATIGUE/SOCIAL needs, ACTIVITY and observer focus. Dialogue
+    /// history and dialogue button interaction are owned by NpcDialoguePanelController.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class NpcRosterView : MonoBehaviour
@@ -42,8 +40,6 @@ namespace Hearthvale.Presentation.Npc
         [SerializeField] private TMP_Text positionText;
         [SerializeField] private TMP_Text needsText;
         [SerializeField] private TMP_Text activityText;
-        [SerializeField] private TMP_Text historyText;
-        [SerializeField] private Button[] dialogueButtons = Array.Empty<Button>();
 
         [Header("Observer focus")]
         [SerializeField] private CameraSystemController cameraSystem;
@@ -60,11 +56,9 @@ namespace Hearthvale.Presentation.Npc
         private string _lastNeedsKey;
         private string _lastActivityKey;
         private bool _rosterLabelsResolved;
-        private readonly List<string> _history = new List<string>();
 
         public int EntryCount => entries != null ? entries.Length : 0;
         public int SelectedIndex => _selectedIndex;
-        public int HistoryEntryCount => _history.Count;
 
         internal int IdentityFormatCount { get; private set; }
         internal int PositionFormatCount { get; private set; }
@@ -78,20 +72,16 @@ namespace Hearthvale.Presentation.Npc
         internal TMP_Text PositionText => positionText;
         internal TMP_Text NeedsText => needsText;
         internal TMP_Text ActivityText => activityText;
-        internal TMP_Text HistoryText => historyText;
         internal TMP_Text FocusStatusText => focusStatusText;
 
         internal Button EntryButton(int index) => entries != null && index >= 0 && index < entries.Length && entries[index] != null ? entries[index].rowButton : null;
         internal Image EntryPortrait(int index) => entries != null && index >= 0 && index < entries.Length && entries[index] != null ? entries[index].portrait : null;
         internal TMP_Text EntryNameText(int index) => entries != null && index >= 0 && index < entries.Length && entries[index] != null ? entries[index].nameLabel : null;
         internal TMP_Text EntryJobText(int index) => entries != null && index >= 0 && index < entries.Length && entries[index] != null ? entries[index].jobLabel : null;
-        internal Button DialogueButton(int index) => dialogueButtons != null && index >= 0 && index < dialogueButtons.Length ? dialogueButtons[index] : null;
 
         private void OnEnable()
         {
             AttachListeners();
-            ConfigureDialogueButtons();
-            SetHistoryEmpty();
             Select(0);
         }
 
@@ -234,31 +224,6 @@ namespace Hearthvale.Presentation.Npc
             }
 
             _listenersAttached = true;
-        }
-
-        private void ConfigureDialogueButtons()
-        {
-            if (dialogueButtons == null)
-            {
-                return;
-            }
-
-            foreach (var button in dialogueButtons)
-            {
-                if (button != null)
-                {
-                    button.onClick.RemoveAllListeners();
-                    button.interactable = false;
-                }
-            }
-        }
-
-        private void SetHistoryEmpty()
-        {
-            if (historyText != null)
-            {
-                historyText.text = "暂无对话记录";
-            }
         }
 
         private bool RefreshRosterLabels()
@@ -421,7 +386,7 @@ namespace Hearthvale.Presentation.Npc
                    (absolute % 100).ToString("00", CultureInfo.InvariantCulture);
         }
 
-        private bool TryGetIdentity(int index, out string displayName, out NpcOccupation occupation,
+        internal bool TryGetIdentity(int index, out string displayName, out NpcOccupation occupation,
             out string npcId, out string error)
         {
             displayName = null;
@@ -461,7 +426,7 @@ namespace Hearthvale.Presentation.Npc
             return true;
         }
 
-        private static string JobZh(NpcOccupation occupation)
+        internal static string JobZh(NpcOccupation occupation)
         {
             switch (occupation)
             {

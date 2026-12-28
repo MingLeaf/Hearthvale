@@ -3,6 +3,7 @@
   "rootNamespace": "Hearthvale.Presentation",
   "references": [
     "Hearthvale.Core",
+    "Hearthvale.LLM",
     "Hearthvale.World",
     "UnityEngine.CoreModule",
     "Unity.RenderPipelines.Universal.Runtime",

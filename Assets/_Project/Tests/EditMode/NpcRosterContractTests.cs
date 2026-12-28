@@ -209,6 +209,38 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
+        public void NpcDialoguePanelIsBoundWithEnabledFixedOptionsAndEmptyHistory()
+        {
+            var root = _scene.GetRootGameObjects()[0].transform;
+            var panel = root.Find("DebugCanvas/NpcRosterPanel");
+            Assert.That(panel, Is.Not.Null);
+            var view = panel.GetComponent<NpcRosterView>();
+            var controller = panel.GetComponent<NpcDialoguePanelController>();
+            Assert.That(view, Is.Not.Null);
+            Assert.That(controller, Is.Not.Null);
+            Assert.That(controller.RosterViewForTests, Is.SameAs(view));
+            Assert.That(controller.WorldRuntimeForTests, Is.Not.Null);
+            Assert.That(controller.HistoryText, Is.Not.Null);
+            Assert.That(controller.HistoryText.text, Is.EqualTo("暂无对话记录"));
+            Assert.That(controller.DialogueButtonCount, Is.EqualTo(4));
+            Assert.That(controller.HistoryEntryCount, Is.EqualTo(0));
+
+            var expectedLabels = new[] { "打招呼", "闲聊", "询问", "告别" };
+            for (var index = 0; index < expectedLabels.Length; index++)
+            {
+                var button = controller.DialogueButton(index);
+                Assert.That(button, Is.Not.Null, "button " + index);
+                Assert.That(button.interactable, Is.True, "interactable " + index);
+                var label = button.GetComponentInChildren<TMP_Text>(true);
+                Assert.That(label, Is.Not.Null, "label " + index);
+                Assert.That(label.text, Is.EqualTo(expectedLabels[index]), "label " + index);
+            }
+
+            Assert.That(panel.GetComponentsInChildren<TMP_InputField>(true), Is.Empty,
+                "Dialogue controls must not add a free-text input.");
+        }
+
+        [Test]
         public void PortraitsAre512SquareWithMeta()
         {
             foreach (var row in ApprovedRoster)
@@ -282,7 +314,15 @@ namespace Hearthvale.Tests.EditMode
                 var rosterView = new GameObject("NpcRosterPanel", typeof(RectTransform));
                 rosterView.transform.SetParent(root.transform.Find("DebugCanvas"), false);
                 rosterView.AddComponent<NpcRosterView>();
+                rosterView.AddComponent<NpcDialoguePanelController>();
                 Assert.That(RuntimeScenePolicy.TryValidate(root, out var rosterErrors), Is.True, string.Join("\n", rosterErrors));
+
+                var wrongDialogue = new GameObject("WrongDialoguePanel");
+                wrongDialogue.transform.SetParent(root.transform, false);
+                wrongDialogue.AddComponent<NpcDialoguePanelController>();
+                Assert.That(RuntimeScenePolicy.TryValidate(root, out var wrongDialogueErrors), Is.False);
+                Assert.That(string.Join("\n", wrongDialogueErrors), Does.Contain("NpcDialoguePanelController"));
+                UnityEngine.Object.DestroyImmediate(wrongDialogue);
             }
             finally
             {

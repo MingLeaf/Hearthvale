@@ -7,6 +7,7 @@
     "Unity.RenderPipelines.Universal.Runtime",
     "Hearthvale.ProjectFoundation.Editor",
     "Hearthvale.Core",
+    "Hearthvale.LLM",
     "Hearthvale.World",
     "Hearthvale.Presentation",
     "UnityEngine.UI",

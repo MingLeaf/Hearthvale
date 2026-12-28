@@ -64,6 +64,7 @@ namespace Hearthvale.Presentation
                         "Village/Npcs/WoodcutterTomas"
                     } },
                 { typeof(NpcRosterView), new[] { "Village/DebugCanvas/NpcRosterPanel" } },
+                { typeof(NpcDialoguePanelController), new[] { "Village/DebugCanvas/NpcRosterPanel" } },
                 { typeof(LocationRegistryScene), new[] { "Village/Navigation" } },
                 { typeof(VillageNavMeshLoader), new[] { "Village/Navigation" } },
                 { typeof(NavMeshSurface), new[] { "Village/Navigation" } },

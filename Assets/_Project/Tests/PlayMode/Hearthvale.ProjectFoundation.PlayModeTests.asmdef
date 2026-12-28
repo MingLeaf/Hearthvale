@@ -6,6 +6,7 @@
     "UnityEditor.TestRunner",
     "Unity.RenderPipelines.Universal.Runtime",
     "Hearthvale.Core",
+    "Hearthvale.LLM",
     "Hearthvale.World",
     "Hearthvale.Presentation",
     "UnityEngine.UI",

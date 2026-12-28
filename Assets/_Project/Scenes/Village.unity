@@ -13266,7 +13266,7 @@ MonoBehaviour:
     m_PressedTrigger: Pressed
     m_SelectedTrigger: Selected
     m_DisabledTrigger: Disabled
-  m_Interactable: 0
+  m_Interactable: 1
   m_TargetGraphic: {fileID: 445452915}
   m_OnClick:
     m_PersistentCalls:
@@ -13523,7 +13523,7 @@ MonoBehaviour:
     m_PressedTrigger: Pressed
     m_SelectedTrigger: Selected
     m_DisabledTrigger: Disabled
-  m_Interactable: 0
+  m_Interactable: 1
   m_TargetGraphic: {fileID: 452295343}
   m_OnClick:
     m_PersistentCalls:
@@ -23829,6 +23829,7 @@ GameObject:
   - component: {fileID: 780529410}
   - component: {fileID: 780529412}
   - component: {fileID: 780529411}
+  - component: {fileID: 780529413}
   m_Layer: 0
   m_Name: NpcRosterPanel
   m_TagString: Untagged
@@ -23898,12 +23899,6 @@ MonoBehaviour:
   positionText: {fileID: 2147163248}
   needsText: {fileID: 1928310148}
   activityText: {fileID: 8593778}
-  historyText: {fileID: 460702186}
-  dialogueButtons:
-  - {fileID: 1350350862}
-  - {fileID: 445452914}
-  - {fileID: 452295342}
-  - {fileID: 1842194737}
   cameraSystem: {fileID: 532024773}
   focusStatusText: {fileID: 106466739}
 --- !u!222 &780529412
@@ -23914,6 +23909,26 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 780529409}
   m_CullTransparentMesh: 1
+--- !u!114 &780529413
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 780529409}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef53c12828fa43a42b02defec4809f2e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  rosterView: {fileID: 780529411}
+  worldRuntime: {fileID: 538684973}
+  historyText: {fileID: 460702186}
+  dialogueButtons:
+  - {fileID: 1350350862}
+  - {fileID: 445452914}
+  - {fileID: 452295342}
+  - {fileID: 1842194737}
 --- !u!1 &784176882
 GameObject:
   m_ObjectHideFlags: 0
@@ -43827,7 +43842,7 @@ MonoBehaviour:
     m_PressedTrigger: Pressed
     m_SelectedTrigger: Selected
     m_DisabledTrigger: Disabled
-  m_Interactable: 0
+  m_Interactable: 1
   m_TargetGraphic: {fileID: 1350350863}
   m_OnClick:
     m_PersistentCalls:
@@ -58923,7 +58938,7 @@ MonoBehaviour:
     m_PressedTrigger: Pressed
     m_SelectedTrigger: Selected
     m_DisabledTrigger: Disabled
-  m_Interactable: 0
+  m_Interactable: 1
   m_TargetGraphic: {fileID: 1842194738}
   m_OnClick:
     m_PersistentCalls:

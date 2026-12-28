@@ -65,7 +65,7 @@
 - `Player`：玩家命令、交互和模式状态。
 - `Agents`：需求、感知、Utility AI、目标、计划、Behavior Tree、动作执行。
 - `Cognition`：知识、记忆、检索、反思、信念、关系、上下文构建。
-- `LLM`：Provider 抽象、请求调度、结构化输出、限流与降级。
+- `LLM`（已落地为 `Hearthvale.LLM`）：Provider 抽象、确定性 Mock、请求调度、结构化输出校验/修复、每 NPC 内存历史与降级；`noEngineReferences`，仅依赖 Core。
 - `Economy`：库存、生产、交易和价格规则。
 - `Quests`：委托状态机、条件、承诺和结果。
 - `Persistence`：世界/NPC 认知快照、SQLite 仓库、迁移与恢复。
@@ -157,6 +157,15 @@
 - 超时、取消和限流不得导致主线程卡死。
 - 非法模型输出不得被执行。
 - 降级行为必须可在调试器或日志中识别，不得伪装为正常 LLM 结果。
+
+### 7.4 当前 LLM 层实现边界
+
+- 程序集与依赖：`Hearthvale.LLM` 为纯 C# 程序集，`noEngineReferences=true` 且仅引用 `Hearthvale.Core`；不引用 Unity、Presentation、Agents、网络 SDK、Newtonsoft.Json 或 SQLite。依赖方向为 `Core <- LLM`、`Core, World, Agents, LLM <- Presentation`，测试程序集单向引用；不因本轮对话预建 `Cognition` 程序集。
+- Provider 与 Mock 请求：`ILLMProvider` 请求只含 NPC 显示名、职业、固定选项/固定玩家台词、尝试序号与通用修复反馈；不携带历史、记忆、好感度、Needs 或位置。`MockLLMProvider` 确定性、离线、不读 API Key，来源类型为 Mock，并支持测试注入门控/延迟、异常、非法输出和脚本耗尽失败。
+- 调度参数与终态：默认并发上限 2、排队上限 8、自接受起算 5 秒总超时（覆盖排队与最多两次 Provider 调用）、修复最多 1 次；FIFO，超时/取消/Provider 完成竞争时首个终态获胜。Provider 在线程池执行，后台只写线程安全完成队列；所有者线程每帧最多排空 4 条，稳定帧不调用 Provider、不格式化。Dispose 幂等并丢弃迟到结果；不协作取消的 Provider 在 Task 真正退出前保留并发槽。
+- 响应校验与修复：严格平面 JSON `{text,intent("continue"|"leave")}`；原始上限 4,096 字符、台词 1–200 个 Unicode 文本元素、只清除一个匹配 NPC 名的 ASCII/全角冒号前缀、拒绝控制/换行、ASCII/中文括号与星号动作、拒绝与同 NPC 最近 3 条成功台词规范化后完全相同的文本。仅解析/校验失败触发一次修复；最终失败显示可见系统失败，不发布非法台词、不伪装正常回复、不使用固定兜底。
+- 历史与过期隔离：每 NPC 独立内存历史最多 64 条，记录说话者、文本、意图、来源 Provider/类型、权威世界时间快照与失败原因；场景重载清空且不持久化。请求携带会话 ID、NpcId、修订号、请求 ID，完成仅在全部匹配且未重复时提交；切 NPC 不重定向，旧场景/旧修订/重复完成丢弃。
+- Unity 主线程接线：`NpcDialoguePanelController` 是唯一适配器，挂载于 `Village/DebugCanvas/NpcRosterPanel`；`OnEnable` 负责初始“暂无对话记录”与四按钮 `interactable`，`NpcRosterView` 不写历史或控制按钮；`RuntimeScenePolicy` 仅批准该精确路径。对话链路不触碰 `WorldClock`、`WorldRuntimeSession`、Needs/Utility、日程、导航、锚点占用、Player 或 Camera。
 
 ## 8. 认知系统
 
@@ -276,9 +285,9 @@
 - 需求与 Utility 活动：米拉的日常行为由疲劳/社交双需求、Utility 评分与轻量活动状态机驱动（决策位于 `Hearthvale.Agents` 纯 C# 层，`noEngineReferences`）。四类活动 Work/TavernSocial/HomeRest/LeaveRest 使用配置时段、锚点候选与 `Utility = base + fatigue·w_f + social·w_s` 评分；固定 tie-break 顺序 Work→TavernSocial→HomeRest→LeaveRest；决策点仅限整点边界、活动自然结束或阈值/中断触发。`NpcActivityStateMachine`（Arrived/GoTo/Doing/Blocked/Interrupted）管理执行；`AnchorOccupancy` 为纯内存互斥占用（重复 claim 失败、非 owner 释放失败、释放/取消/失败/切换路径均释放）；TavernSocial 声明 `approachAnchorId=anchor.tavern.entrance` 两腿导航（座位在实际抵达时先到先得，不预占；`anchor.tavern.entrance` 为共享大厅不登记 owner，满座回退单腿直达入口；详见下文 phase2-npc-roster-behavior 条目）。`NpcRoutineDriver` 升级为需求/活动驱动，`NpcSimulationCoordinator` 拥有并重置共享占用实例；Blocked 每个决策点最多一次重提；调试 override 通过导航 `Revision`/目标失配检测。暂停冻结需求/移动，10x 长帧 `SimulationDeltaExceeded` 不吞掉不重试。NEEDS/ACTIVITY 调试行只读显示（含 VIA approach 锚点），不提供需求/活动命令按钮。
 - 导航鲁棒性（D11/D12）：停滞判定帧率无关——1.0 模拟秒窗口累计 `effectiveProgress / requestedDistance`，ratio < 0.1 才判 Stuck，转向帧与零请求帧不计入窗口；窗口在新命令/重算/取消/重试/Shutdown/失败时清零（每命令保留一次自动重算预算）。段预检从 NPC 实际 NavMesh 位置在当前路径段（`c_{i-1}→c_i`，`_cornerIndex>0`）上的正交投影起算（clamp t∈[0,1]），保持 0.20 m 采样、2.0 m `NavMesh.SamplePosition`、0.15 m 水平容差与 `TryEvaluateStanding(transform.position)` 不变；`_cornerIndex==0` 保持原行为。修复高帧率 1x Stuck 误报与 `seating_01→house_entrance` 7 拐角 `NavMeshBlocked` 误报，其余导航安全契约（19 锚点、双桥、玩家阻挡、10x 长帧）不变。- 动画：Animator `updateMode=Normal`、`cullingMode=AlwaysAnimate`、`applyRootMotion=false`；Moving 的 `Speed` 来自实际水平位移/已消费模拟秒，playback 由 `consumedSimulationSeconds / unscaledFrameSeconds` 得出；Idle/Arrived/Blocked/Cancelled 等停止移动状态 Speed 归零并正常播放 Idle（不冻结行走姿态）；世界暂停冻结 playback 保持姿态、恢复不补播；超限/初始化失败清移动动画。
 - 本地 NavMesh：项目自有碰撞代理烘焙（Walkable: Ground/Paths/Bridges；Blockers: Trees/LargeObstacles/Cliffs/Water/SafetyBoundary/5 个 Landmark Collision；ModifierBox: Buildings + water/water-bed → Not Walkable）；生成数据在 `Assets/_Project/Navigation/`（Git ignored），场景不序列化 navMeshData，运行时经 Resources 加载；Editor 烘焙命令 + 来源/几何指纹 + Validator（21 锚点 Complete、双桥各自双向、禁止区/作者 Collider 状态）+ 构建前缺失/过期检查；重建流程见 `docs/evidence/phase2-npc-runtime-navigation/LOCAL_NAVIGATION_REBUILD.md`。
-- 五名 NPC 名册（phase2-village-npc-roster，历史）：该 Change 曾将四名新 NPC 作为 `NpcStaticResident` 静态居民；此实现已被 `phase2-npc-roster-behavior` 取代（五人升级为完整 agent，`NpcStaticResident` 删除）。仍保留的长期约定：21 锚点（含 `anchor.tavern.keeper_post`/`anchor.tavern.keeper_door`）、中文 `NpcRosterView`（Noto Sans SC、5 张 512×512 头像、禁用对话占位、空历史、旧 `NpcNavigationPanel` CanvasGroup 隐藏）、`RuntimeScenePolicy` 精确路径集合，以及观察模式一次性对焦（`CameraSystemController.TryRequestObserverFocus`，只对焦一次不跟随，Resident 点击仅展开详情，过渡期间忽略）。
-- 五名完整 NPC 行为（phase2-npc-roster-behavior，2026-12-28 已归档）：正式 Village 恰有 5 名完整 agent（`Village/Npcs` 顺序：米拉、布兰、塞拉、欧文、托马斯），每人独立 `NpcRoutineConfigAsset`，共享 `NpcSimulationCoordinator` 与 `AnchorOccupancy`；`NpcStaticResident` 及其引用已删除。欧文 Work `16:00–02:30`/`anchor.tavern.keeper_post`、HomeRest `02:30–16:00`/`anchor.tavern.keeper_door`、`TavernSocial.enabled=false`；其余 4 人按 D2 表（家锚点 `farm.house_entrance`/`residence.east_a`/`east_b`/`east_c`/`tavern.keeper_door` 互不重复）。酒馆两座（`seating_01`/`seating_02`）在实际抵达时 `TryAcquire`，出发不预占；`anchor.tavern.entrance` 为共享大厅不登记 owner；目标在座位被占/释放/路线类失败时实时刷新，安全类失败（`SimulationDeltaExceeded` 等）保持 Blocked 不重发；无队列/预约/容量配置。导航运行时对正式 Routine 命令启用共享到达圈（`SharedArrivalRadiusMeters = 2.50 m`）与有界 NPC 绕行（每命令最多 3 次、同一 blocker 不连续重复；候选点须通过 `TryEvaluateStanding` 与三段 `TryCheckSegment`；只绕其他活跃 `NpcRuntimeAgent`，不绕过 Player/建筑/水域，不关 Collider、不写 Transform、不传送、不改锚点/NavMesh）；调试与 21 锚点路线不启用。锚点净空统一为 1 m 站立净空（Entrance/InteractionPoint 不要求 2 m，WorkPoint 保留 2 m 障碍净空），建筑使用人工复核 BoxCollider 代理（AuthorLayout 1173 Collider 保持禁用）；4 名新 NPC 各自 Idle/Walk/Run Locomotion Blend Tree。`NpcRosterView` 5 条目统一读真实 `NpcRoutineDriver` NEEDS/ACTIVITY，保留头像/中文/对话占位/空历史/观察对焦，旧面板隐藏；`NpcDefinitionAsset.InitialFatigue/InitialSocial` 保留但不再驱动面板。
-- 明确非范围：Behavior Tree、LLM、通用动态避障、对话、经济、记忆、持久化、回家/睡眠/抽象室内状态、室内场景/美术/门/传送、好感度、委托。Needs 已实现疲劳/社交双需求（不持久化）。
+- 五名 NPC 名册（phase2-village-npc-roster，历史）：该 Change 曾将四名新 NPC 作为 `NpcStaticResident` 静态居民；此实现已被 `phase2-npc-roster-behavior` 取代（五人升级为完整 agent，`NpcStaticResident` 删除）。仍保留的长期约定：21 锚点（含 `anchor.tavern.keeper_post`/`anchor.tavern.keeper_door`）、中文 `NpcRosterView`（Noto Sans SC、5 张 512×512 头像、旧 `NpcNavigationPanel` CanvasGroup 隐藏；当时保留的禁用对话占位/空历史已由 D-033 的 `Hearthvale.LLM` Mock 对话取代）、`RuntimeScenePolicy` 精确路径集合，以及观察模式一次性对焦（`CameraSystemController.TryRequestObserverFocus`，只对焦一次不跟随，Resident 点击仅展开详情，过渡期间忽略）。
+- 五名完整 NPC 行为（phase2-npc-roster-behavior，2026-12-28 已归档）：正式 Village 恰有 5 名完整 agent（`Village/Npcs` 顺序：米拉、布兰、塞拉、欧文、托马斯），每人独立 `NpcRoutineConfigAsset`，共享 `NpcSimulationCoordinator` 与 `AnchorOccupancy`；`NpcStaticResident` 及其引用已删除。欧文 Work `16:00–02:30`/`anchor.tavern.keeper_post`、HomeRest `02:30–16:00`/`anchor.tavern.keeper_door`、`TavernSocial.enabled=false`；其余 4 人按 D2 表（家锚点 `farm.house_entrance`/`residence.east_a`/`east_b`/`east_c`/`tavern.keeper_door` 互不重复）。酒馆两座（`seating_01`/`seating_02`）在实际抵达时 `TryAcquire`，出发不预占；`anchor.tavern.entrance` 为共享大厅不登记 owner；目标在座位被占/释放/路线类失败时实时刷新，安全类失败（`SimulationDeltaExceeded` 等）保持 Blocked 不重发；无队列/预约/容量配置。导航运行时对正式 Routine 命令启用共享到达圈（`SharedArrivalRadiusMeters = 2.50 m`）与有界 NPC 绕行（每命令最多 3 次、同一 blocker 不连续重复；候选点须通过 `TryEvaluateStanding` 与三段 `TryCheckSegment`；只绕其他活跃 `NpcRuntimeAgent`，不绕过 Player/建筑/水域，不关 Collider、不写 Transform、不传送、不改锚点/NavMesh）；调试与 21 锚点路线不启用。锚点净空统一为 1 m 站立净空（Entrance/InteractionPoint 不要求 2 m，WorkPoint 保留 2 m 障碍净空），建筑使用人工复核 BoxCollider 代理（AuthorLayout 1173 Collider 保持禁用）；4 名新 NPC 各自 Idle/Walk/Run Locomotion Blend Tree。`NpcRosterView` 5 条目统一读真实 `NpcRoutineDriver` NEEDS/ACTIVITY，保留头像/中文/观察对焦，旧面板隐藏；当时对话占位/空历史随后由 D-033 取代；`NpcDefinitionAsset.InitialFatigue/InitialSocial` 保留但不再驱动面板。
+- 该 phase2 Change 的明确非范围：Behavior Tree、LLM、通用动态避障、对话、经济、记忆、持久化、回家/睡眠/抽象室内状态、室内场景/美术/门/传送、好感度、委托；其中离线 Mock 对话已由后续 D-033 Change 单独实现。Needs 已实现疲劳/社交双需求（不持久化）。
 ## 11. 依赖与程序集策略
 
 - 所有依赖必须兼容 Unity 2022.3。
@@ -286,6 +295,7 @@
 - 新增依赖前需要说明用途、版本、许可证、原生库、平台兼容性和回滚方案。
 - URP `14.0.12` 与 Input System `1.14.2` 已由 Phase 1 工程基础 Change 锁定并验证；AI Navigation `1.1.7` 由 `phase2-npc-runtime-navigation` 锁定并验证（Unity Companion License，依赖 `com.unity.modules.ai 1.0.0`，registry 包）；Newtonsoft.Json、SQLite 的具体版本仍待对应 Change 锁定。
 - Assembly Definition 按真实模块边界逐步引入，避免循环依赖和空程序集。
+- 当前新增 `Hearthvale.LLM` 为 `noEngineReferences` 程序集并仅引用 `Hearthvale.Core`；`Hearthvale.Presentation` 单向引用它承载主线程对话适配，未引入第三方包、网络/API Key 或持久化依赖。
 - 禁止修改 `Assets/ThirdParty/` 中第三方源码；需要补丁时优先隔离适配层并记录原因。
 
 ## 12. 安全与隐私
