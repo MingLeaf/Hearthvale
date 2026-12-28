@@ -29,6 +29,8 @@ MonoBehaviour:
     targetAnchorIds:
     - anchor.farm.field_work
     fallbackAnchorId:
+    approachAnchorId:
+    enabled: 1
   - activity: 1
     startHour: 17
     endHour: 22
@@ -42,6 +44,7 @@ MonoBehaviour:
     - anchor.tavern.seating_02
     fallbackAnchorId: anchor.tavern.entrance
     approachAnchorId: anchor.tavern.entrance
+    enabled: 1
   - activity: 2
     startHour: 17
     endHour: 8
@@ -53,6 +56,8 @@ MonoBehaviour:
     targetAnchorIds:
     - anchor.farm.house_entrance
     fallbackAnchorId:
+    approachAnchorId:
+    enabled: 1
   - activity: 3
     startHour: 8
     endHour: 17
@@ -64,3 +69,5 @@ MonoBehaviour:
     targetAnchorIds:
     - anchor.farm.house_entrance
     fallbackAnchorId:
+    approachAnchorId:
+    enabled: 1

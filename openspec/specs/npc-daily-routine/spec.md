@@ -8,7 +8,7 @@
 
 ### Requirement: Mira follows a deterministic daily routine
 
-米拉 SHALL 按配置的可用时段、需求变化与确定性 Utility 评分选择日常活动，并通过现有室外导航执行。默认配置下 Day 1 `08:00` 选择 Work（`anchor.farm.field_work`），`17:00` 选择 TavernSocial（首选空闲酒馆座位）；若 `22:00` 仍在 TavernSocial，则因 TavernSocial 不可用切换 HomeRest（`anchor.farm.house_entrance`）；若社交恢复使其提前回家，则保持 HomeRest，Day 2 `08:00` 返回 Work。该行为 MUST 不依赖 LLM、Behavior Tree、玩家输入或调试按钮。
+米拉 SHALL 按配置的可用时段、需求变化与确定性 Utility 评分选择日常活动，并通过现有室外导航执行。默认配置下 Day 1 `08:00` 选择 Work（`anchor.farm.field_work`），`17:00` 选择 TavernSocial（首选 `seating_01`，抵达时先到先得，满座实时回退共享入口）；若 `22:00` 仍在 TavernSocial，则因 TavernSocial 不可用切换 HomeRest（`anchor.farm.house_entrance`）；若社交恢复使其提前回家，则保持 HomeRest，Day 2 `08:00` 返回 Work。该行为 MUST 不依赖 LLM、Behavior Tree、玩家输入或调试按钮。
 
 #### Scenario: Work period stays at the farm field
 
@@ -20,7 +20,7 @@
 
 - **GIVEN** 默认配置下米拉从 `08:00` 持续 Work 且权威时间到达 `17:00`
 - **WHEN** `17:00` 决策点评估可用活动
-- **THEN** TavernSocial 胜出，米拉按固定顺序选择空闲的 `anchor.tavern.seating_01` 或 `anchor.tavern.seating_02`，并先以 `anchor.tavern.entrance` 为 approach 第一腿、到达后再前往座位；两座均被占用时直接以单腿前往 `anchor.tavern.entrance` 回退
+- **THEN** TavernSocial 胜出，米拉以 `anchor.tavern.seating_01` 为首选目标（出发时不预占，抵达时先到先得；被占则实时改选 `seating_02`，两座均被占则实时改选共享 `anchor.tavern.entrance`，不等待整点）；并先以 `anchor.tavern.entrance` 为 approach 第一腿、到达后再前往座位；两座均被占用时直接以单腿前往 `anchor.tavern.entrance` 回退，入口可多人共享且不登记 owner
 
 #### Scenario: Next morning returns to work
 
@@ -67,7 +67,7 @@
 
 ### Requirement: Routine command submission is bounded by intent and context recovery
 
-活动驱动 SHALL 只在活动或目标发生变化、到达可触发后续执行、或合法决策点需要提交时调用现有导航命令。Doing 期间同一活动与目标持续时 MUST NOT 因整点边界重复提交；进入 Blocked 后不得帧间重试，但在下一个决策点即使胜出活动与目标不变也 SHALL 允许最多一次重新提交。上下文尚未就绪且命令未成功提交时，恢复后的首个 Update 对当前选择最多补发一次；路径、阻挡、卡住或超限失败 MUST 保持可读失败并等待下一个决策点。
+活动驱动 SHALL 只在活动或目标发生变化、到达可触发后续执行、或合法决策点需要提交时调用现有导航命令。Doing 期间同一活动与目标持续时 MUST NOT 因整点边界重复提交；进入 Blocked 后不得帧间重试，但在下一个决策点即使胜出活动与目标不变也 SHALL 允许最多一次重新提交（TavernSocial 的路线类失败可在活动内立即改选下一目标，安全类失败仍等待下一决策点，见 npc-needs-utility）。上下文尚未就绪且命令未成功提交时，恢复后的首个 Update 对当前选择最多补发一次；路径、阻挡、卡住或超限失败 MUST 保持可读失败并等待下一个决策点。
 
 #### Scenario: Stable intent does not repeat commands
 

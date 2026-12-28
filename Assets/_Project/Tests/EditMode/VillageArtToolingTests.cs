@@ -385,7 +385,7 @@ namespace Hearthvale.Tests.EditMode
                 duplicateNpc.name = "DuplicateFarmerMira";
             },
                 "NpcSimulationCoordinator must be unique",
-                "NpcRuntimeAgent must be unique",
+                "Village/Npcs must contain exactly five NpcRuntimeAgent",
                 "LocationRegistryScene must be unique",
                 "NavMeshSurface must be unique",
                 "VillageNavMeshLoader must be unique");
@@ -401,7 +401,7 @@ namespace Hearthvale.Tests.EditMode
                 npcs.name = "NpcsRenamed";
             },
                 "NpcSimulationCoordinator is at 'Village/NpcsRenamed' but must be at 'Village/Npcs'.",
-                "NpcRuntimeAgent is at 'Village/NpcsRenamed/FarmerMira' but must be at 'Village/Npcs/FarmerMira'.");
+                "NpcRuntimeAgent is at 'Village/NpcsRenamed/FarmerMira' but must be at one of");
         }
 
         [TestCase(false)]

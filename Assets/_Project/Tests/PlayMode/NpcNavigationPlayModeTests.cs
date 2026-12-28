@@ -18,6 +18,8 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 
+using static Hearthvale.Tests.PlayMode.NpcNavigationPlayModeTestSupport;
+
 namespace Hearthvale.Tests.PlayMode
 {
     public sealed class NpcNavigationPlayModeTests
@@ -44,6 +46,7 @@ namespace Hearthvale.Tests.PlayMode
             yield return UnloadVillageIfLoaded();
         }
 
+
         [UnityTest]
         public IEnumerator FormalVillageInitializesOneFarmerAtFarmFieldWork()
         {
@@ -63,7 +66,7 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(context.Animator.applyRootMotion, Is.False);
             Assert.That(context.DebugView, Is.Not.Null);
             Assert.That(context.DebugView.SelectedAnchorId, Is.Not.Null);
-            Assert.That(context.Root.GetComponentsInChildren<NpcRuntimeAgent>(true), Has.Length.EqualTo(1));
+            Assert.That(context.Root.GetComponentsInChildren<NpcRuntimeAgent>(true), Has.Length.EqualTo(5));
         }
 
         [UnityTest]
@@ -928,6 +931,8 @@ namespace Hearthvale.Tests.PlayMode
         public IEnumerator FullDebugTestRouteReachesTwentyOneAnchorsAndBothBridges()
         {
             var context = InspectVillage();
+            DisableAllRoutineDriversExceptMira();
+            DisableNewAgentCharacterControllers();
             context.Session.SetTimeScale(WorldTimeScale.Ten);
             var routineDriver = context.Agent.GetComponent<NpcRoutineDriver>();
             Assert.That(routineDriver, Is.Not.Null);
@@ -986,7 +991,10 @@ namespace Hearthvale.Tests.PlayMode
         [UnityTest]
         public IEnumerator FarmFieldWorkToMarketStall01ArrivesAcrossBridge2Landing()
         {
-            var context = InspectVillage();
+                        var context = InspectVillage();
+DisableAllRoutineDriversExceptMira();
+            DisableNewAgentCharacterControllers();
+
             context.Session.SetTimeScale(WorldTimeScale.Ten);
             var bridge2 = context.Root.Find("Environment/Collision/Bridges/bridge2").GetComponent<Collider>();
             Assert.That(bridge2, Is.Not.Null);
@@ -1023,7 +1031,10 @@ namespace Hearthvale.Tests.PlayMode
         [UnityTest]
         public IEnumerator CameraModeSwitchDoesNotResetNpcNavigationOrClock()
         {
-            var context = InspectVillage();
+                        var context = InspectVillage();
+DisableAllRoutineDriversExceptMira();
+            DisableNewAgentCharacterControllers();
+
             context.Session.SetTimeScale(WorldTimeScale.Ten);
             var target = AnchorId.Create("anchor.market.bonfire");
             Assert.That(context.Runtime.TryMoveTo(target), Is.True);

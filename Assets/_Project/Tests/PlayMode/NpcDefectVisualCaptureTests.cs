@@ -18,6 +18,8 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
+using static Hearthvale.Tests.PlayMode.NpcNavigationPlayModeTestSupport;
+
 namespace Hearthvale.Tests.PlayMode
 {
     public sealed class NpcDefectVisualCaptureTests : InputTestFixture
@@ -55,6 +57,8 @@ namespace Hearthvale.Tests.PlayMode
         public IEnumerator CaptureResidentCameraWithStationaryPlayerAndNearbyMovingNpc()
         {
             yield return LoadVillage();
+            DisableAllRoutineDriversExceptMira();
+            DisableNewAgentCharacterControllers();
             var context = ResolveContext();
             AssertResidentCameraFollowsPlayer(context);
 
@@ -107,6 +111,8 @@ namespace Hearthvale.Tests.PlayMode
         public IEnumerator CaptureResidentCameraWithPlayerAndNpcMovingTogether()
         {
             yield return LoadVillage();
+            DisableAllRoutineDriversExceptMira();
+            DisableNewAgentCharacterControllers();
             var context = ResolveContext();
             AssertResidentCameraFollowsPlayer(context);
             context.CameraSystem.InputReader.HandleApplicationFocus(true);
@@ -176,6 +182,8 @@ namespace Hearthvale.Tests.PlayMode
         public IEnumerator CaptureNpcFacingThroughStraightTurnAndArrival()
         {
             yield return LoadVillage();
+            DisableAllRoutineDriversExceptMira();
+            DisableNewAgentCharacterControllers();
             var context = ResolveContext();
             var visual = context.Root.Find("Npcs/FarmerMira/Visual");
             Assert.That(visual, Is.Not.Null);

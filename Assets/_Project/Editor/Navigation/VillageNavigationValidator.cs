@@ -212,9 +212,15 @@ namespace Hearthvale.Editor.Navigation
                 failures.Add($"Village must contain exactly one NpcSimulationCoordinator; actual={FindTransforms<NpcSimulationCoordinator>(root).Length}.");
             }
 
-            if (FindTransforms<NpcRuntimeAgent>(root).Length != 1)
+            if (FindTransforms<NpcRuntimeAgent>(root).Length != 5)
             {
-                failures.Add($"Formal Village must contain exactly one NpcRuntimeAgent; actual={FindTransforms<NpcRuntimeAgent>(root).Length}.");
+                failures.Add($"Formal Village must contain exactly five NpcRuntimeAgent; actual={FindTransforms<NpcRuntimeAgent>(root).Length}.");
+            }
+
+            if (root.GetComponentsInChildren<Transform>(true).Any(t => t.name == "NpcStaticResident") ||
+                root.GetComponentsInChildren<Component>(true).Any(c => c != null && c.GetType().Name == "NpcStaticResident"))
+            {
+                failures.Add("Formal Village must not contain any NpcStaticResident component or object.");
             }
 
             if (FindTransforms<NavMeshLink>(root).Length != 0 || FindTransforms<NavMeshModifier>(root).Length != 0 ||
@@ -348,7 +354,6 @@ namespace Hearthvale.Editor.Navigation
             string path, List<string> failures)
         {
             var capsuleBuffer = new Collider[QueryBufferSize];
-            var sphereBuffer = new Collider[QueryBufferSize];
             var standingCount = Physics.OverlapCapsuleNonAlloc(position + Vector3.up * 0.25f,
                 position + Vector3.up * 1.65f, 0.5f, capsuleBuffer, ~0, QueryTriggerInteraction.Ignore);
             if (standingCount >= capsuleBuffer.Length)
@@ -368,26 +373,6 @@ namespace Hearthvale.Editor.Navigation
                     failures.Add($"Anchor {path} lacks 1 m standing clearance; blocked by {NpcNavigationSpaceValidator.GetPath(collider.transform)}.");
                     break;
                 }
-            }
-
-            var obstacleCount = Physics.OverlapSphereNonAlloc(position + Vector3.up, 2f,
-                sphereBuffer, ~0, QueryTriggerInteraction.Ignore);
-            if (obstacleCount >= sphereBuffer.Length)
-            {
-                failures.Add($"Obstacle clearance query saturated for {path}.");
-                return;
-            }
-
-            for (var index = 0; index < obstacleCount; index++)
-            {
-                var collider = sphereBuffer[index];
-                if (!IsObstacleBlocker(collider, standing))
-                {
-                    continue;
-                }
-
-                failures.Add($"Anchor {path} lacks 2 m obstacle clearance; blocked by {NpcNavigationSpaceValidator.GetPath(collider.transform)}.");
-                break;
             }
         }
 

@@ -314,10 +314,25 @@ namespace Hearthvale.Tests.EditMode
                 .ToArray();
             Assert.That(buildingColliders.Length, Is.GreaterThan(0),
                 "Authored buildings should have project-owned collision proxies.");
-            Assert.That(buildingColliders, Is.All.TypeOf<MeshCollider>(),
-                "Authored buildings must use non-convex MeshCollider proxies, not AABB boxes.");
-            Assert.That(buildingColliders.Cast<MeshCollider>().All(collider => !collider.convex),
-                "Building MeshColliders must remain non-convex static geometry.");
+            Assert.That(buildingColliders.All(collider => collider is MeshCollider || collider is BoxCollider),
+                "Authored buildings must use non-convex MeshCollider proxies or reviewed manual BoxCollider replacements.");
+            Assert.That(buildingColliders.OfType<MeshCollider>().All(collider => !collider.convex && collider.sharedMesh != null),
+                "Building MeshColliders must remain non-convex static geometry with a valid mesh.");
+            foreach (var group in buildingColliders.GroupBy(collider => collider.transform))
+            {
+                var enabled = group.Where(collider => collider.enabled).ToArray();
+                Assert.That(enabled, Is.Not.Empty,
+                    "Every authored building proxy must expose at least one enabled Collider: " + group.Key.name);
+                Assert.That(enabled.All(collider => collider is BoxCollider ||
+                                                  (collider is MeshCollider mesh && !mesh.convex && mesh.sharedMesh != null)),
+                    "Every enabled building proxy Collider must be a non-convex MeshCollider or reviewed BoxCollider: " + group.Key.name);
+                foreach (var disabled in group.Where(collider => !collider.enabled))
+                {
+                    Assert.That(VillageReplacementSpatialInstaller.IsRetiredLegacyMeshProxy(disabled), Is.True,
+                        "A disabled building Collider is only allowed as a retired legacy MeshCollider replaced by enabled BoxColliders: " +
+                        disabled.GetType().Name + " on " + group.Key.name);
+                }
+            }
 
             foreach (var area in LandmarkAreas)
             {
@@ -347,6 +362,11 @@ namespace Hearthvale.Tests.EditMode
 
             foreach (var collider in projectColliders)
             {
+                if (VillageReplacementSpatialInstaller.IsRetiredLegacyMeshProxy(collider))
+                {
+                    continue;
+                }
+
                 var path = GetPath(collider.transform, root);
                 Assert.That(collider.enabled, Is.True, path + " must be enabled.");
                 Assert.That(collider.isTrigger, Is.False, path + " must not be a Trigger.");

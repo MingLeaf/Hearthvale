@@ -403,12 +403,22 @@ namespace Hearthvale.Tests.PlayMode
         {
             var buildingObject = root.Find("Landmarks/Farm/Collision/Buildings/Plane.022");
             Assert.That(buildingObject, Is.Not.Null);
-            building = buildingObject.GetComponent<Collider>();
-            Assert.That(building, Is.Not.Null);
-            var rayOrigin = new Vector3(building.bounds.center.x, 7f, building.bounds.min.z - 6f);
+            var enabledColliders = buildingObject.GetComponents<Collider>()
+                .Where(collider => collider.enabled && !collider.isTrigger)
+                .ToArray();
+            Assert.That(enabledColliders, Is.Not.Empty, "Formal Farm building proxy has no enabled blocker.");
+            var proxyBounds = enabledColliders[0].bounds;
+            for (var index = 1; index < enabledColliders.Length; index++)
+            {
+                proxyBounds.Encapsulate(enabledColliders[index].bounds);
+            }
+
+            var rayOrigin = new Vector3(proxyBounds.center.x, 7f, proxyBounds.min.z - 6f);
             Assert.That(Physics.Raycast(rayOrigin, Vector3.forward, out var wallHit, 60f, ~0, QueryTriggerInteraction.Ignore),
                 Is.True, "No real wall was found on the formal Farm building.");
-            Assert.That(wallHit.collider, Is.SameAs(building));
+            Assert.That(enabledColliders.Contains(wallHit.collider), Is.True,
+                "The detected wall must be an enabled Collider owned by the formal Farm building proxy.");
+            building = wallHit.collider;
             wallPoint = wallHit.point;
             inward = -new Vector3(wallHit.normal.x, 0f, wallHit.normal.z).normalized;
             var outward = -inward;

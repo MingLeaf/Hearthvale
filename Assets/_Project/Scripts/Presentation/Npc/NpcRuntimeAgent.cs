@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Hearthvale.Agents;
 using Hearthvale.World;
 using Hearthvale.Presentation.Navigation;
@@ -8,6 +9,8 @@ namespace Hearthvale.Presentation.Npc
     [DisallowMultipleComponent]
     public sealed class NpcRuntimeAgent : MonoBehaviour
     {
+        private static readonly List<NpcRuntimeAgent> ActiveAgents = new List<NpcRuntimeAgent>();
+
         [SerializeField] private NpcDefinitionAsset definitionAsset;
         [SerializeField] private CharacterController controller;
         [SerializeField] private NpcMotor motor;
@@ -26,6 +29,20 @@ namespace Hearthvale.Presentation.Npc
         public string DefinitionError => _definitionError;
         public bool HasResolvedDefinition => _definition != null;
         public bool HasEverPlacedAtInitialAnchor { get; private set; }
+        public static IReadOnlyList<NpcRuntimeAgent> Registry => ActiveAgents;
+
+        private void OnEnable()
+        {
+            if (!ActiveAgents.Contains(this))
+            {
+                ActiveAgents.Add(this);
+            }
+        }
+
+        private void OnDisable()
+        {
+            ActiveAgents.Remove(this);
+        }
 
         public bool TryResolveDefinition(out NpcDefinition definition, out string error)
         {

@@ -102,6 +102,38 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
+        public void NavigationStateMachineBoundsNpcDetoursPerRoutineCommand()
+        {
+            var machine = new NpcNavigationStateMachine(NpcId.Create("npc.farmer.mira"));
+            var farm = LocationId.Create("location.farm");
+            Assert.That(machine.TryBeginCommand(
+                AnchorId.Create("anchor.farm.house_entrance"), farm, false), Is.True);
+            Assert.That(machine.AllowsNpcDetour, Is.False);
+            Assert.That(machine.NpcDetoursRemaining, Is.Zero);
+            Assert.That(machine.TryConsumeNpcDetour(), Is.False);
+
+            Assert.That(machine.TryBeginCommand(
+                AnchorId.Create("anchor.farm.house_entrance"),
+                farm,
+                false,
+                allowsSharedArrival: true,
+                allowsNpcDetour: true), Is.True);
+            Assert.That(machine.AllowsSharedArrival, Is.True);
+            Assert.That(machine.AllowsNpcDetour, Is.True);
+            Assert.That(machine.NpcDetoursRemaining, Is.EqualTo(NpcSimulationPolicy.MaxNpcDetoursPerCommand));
+            for (var attempt = 0; attempt < NpcSimulationPolicy.MaxNpcDetoursPerCommand; attempt++)
+            {
+                Assert.That(machine.TryConsumeNpcDetour(), Is.True);
+            }
+
+            Assert.That(machine.NpcDetoursRemaining, Is.Zero);
+            Assert.That(machine.TryConsumeNpcDetour(), Is.False);
+            Assert.That(machine.TryCancel(), Is.True);
+            Assert.That(machine.TryRetry(), Is.True);
+            Assert.That(machine.NpcDetoursRemaining, Is.EqualTo(NpcSimulationPolicy.MaxNpcDetoursPerCommand));
+        }
+
+        [Test]
         public void NavigationStateMachineFailsWithoutInventingSuccess()
         {
             var machine = new NpcNavigationStateMachine(NpcId.Create("npc.farmer.mira"));

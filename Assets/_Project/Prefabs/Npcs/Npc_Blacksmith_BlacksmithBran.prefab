@@ -9,7 +9,11 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8753650200550432271}
-  - component: {fileID: 386728048311875307}
+  - component: {fileID: 5380011324863129804}
+  - component: {fileID: 4627814610298549737}
+  - component: {fileID: 7639640432077958203}
+  - component: {fileID: 2261385284572477847}
+  - component: {fileID: 1899349176071170375}
   m_Layer: 0
   m_Name: Npc_Blacksmith_BlacksmithBran
   m_TagString: Untagged
@@ -33,7 +37,33 @@ Transform:
   - {fileID: 1108089354435771916}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &386728048311875307
+--- !u!143 &5380011324863129804
+CharacterController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 175816060615550570}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Height: 1.8
+  m_Radius: 0.32
+  m_SlopeLimit: 45
+  m_StepOffset: 0.3
+  m_SkinWidth: 0.03
+  m_MinMoveDistance: 0
+  m_Center: {x: 0, y: 0.9, z: 0}
+--- !u!114 &4627814610298549737
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -42,12 +72,59 @@ MonoBehaviour:
   m_GameObject: {fileID: 175816060615550570}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: de81cd91553a56a46a10f5d84d9b77c2, type: 3}
+  m_Script: {fileID: 11500000, guid: 7bc7305cdca56af4ca2457014cde1e74, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  controller: {fileID: 5380011324863129804}
+--- !u!114 &7639640432077958203
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 175816060615550570}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c4c337396c234fa4989022dfea4693f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  animator: {fileID: 8144771191939506881}
+  speedDamping: 0.08
+--- !u!114 &2261385284572477847
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 175816060615550570}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e8c1fe91d13dbc479930f3b119c8f5b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  config: {fileID: 11400000, guid: f09abf058016c5e4ab393e85385fa77d, type: 2}
+  registryScene: {fileID: 0}
+  navMeshLoader: {fileID: 0}
+  worldRuntime: {fileID: 0}
+  motor: {fileID: 4627814610298549737}
+  animationDriver: {fileID: 7639640432077958203}
+--- !u!114 &1899349176071170375
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 175816060615550570}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 040243e5d846e464dadeb1d876bb6dd2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   definitionAsset: {fileID: 11400000, guid: 549dfe0bfd41cb245803cceff7ff8586, type: 2}
-  animator: {fileID: 8144771191939506881}
-  worldRuntime: {fileID: 0}
+  controller: {fileID: 5380011324863129804}
+  motor: {fileID: 4627814610298549737}
+  animationDriver: {fileID: 7639640432077958203}
+  navigationRuntime: {fileID: 2261385284572477847}
 --- !u!1 &5199147929577689043
 GameObject:
   m_ObjectHideFlags: 0
@@ -159,7 +236,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: f55e721044ebcfa4fb8a43076278ee5b, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: b3144a7e933d23342aa877d92038fd90, type: 2}
+      objectReference: {fileID: 9100000, guid: b73aff366f43c32478b639e2300e8df2, type: 2}
     - target: {fileID: 5866666021909216657, guid: f55e721044ebcfa4fb8a43076278ee5b, type: 3}
       propertyPath: m_CullingMode
       value: 0

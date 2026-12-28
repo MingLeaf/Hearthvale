@@ -153,7 +153,7 @@ namespace Hearthvale.Editor.Navigation
             var coordinator = EnsureNpcsRoot(root, prefab, config, worldRuntime, registry, loader);
             EnsureDebugPanel(root, coordinator, registry);
             HideLegacyDebugPanel(root);
-            VillageNpcRosterInstaller.InstallFromInstaller(root, coordinator, worldRuntime);
+            VillageNpcRosterInstaller.InstallFromInstaller(root, coordinator, worldRuntime, config, registry, loader);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
@@ -548,12 +548,15 @@ namespace Hearthvale.Editor.Navigation
         private static void EnsureAnchorTransformAt(Transform root, string path, Transform parent, Vector3 position, float yaw)
         {
             var existing = FindTransform(root, path);
-            if (existing == null)
+            if (existing != null)
             {
-                var gameObject = new GameObject(path.Substring(path.LastIndexOf('/') + 1));
-                gameObject.transform.SetParent(parent, false);
-                existing = gameObject.transform;
+                // The anchor already exists in the approved scene; do not reposition it.
+                return;
             }
+
+            var gameObject = new GameObject(path.Substring(path.LastIndexOf('/') + 1));
+            gameObject.transform.SetParent(parent, false);
+            existing = gameObject.transform;
 
             // Snap to the support surface (ground) so the anchor sits on valid NavMesh.
             if (Physics.Raycast(new Vector3(position.x, 12f, position.z), Vector3.down, out var hit, 40f, ~0, QueryTriggerInteraction.Ignore))

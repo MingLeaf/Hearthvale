@@ -31,7 +31,8 @@ namespace Hearthvale.Agents
         NavigationFailure = 4,
         ContextUnavailable = 5,
         ExternalDebugOverride = 6,
-        NoAvailableActivity = 7
+        NoAvailableActivity = 7,
+        TargetChanged = 8
     }
 
     public enum NpcActivityError
@@ -79,11 +80,16 @@ namespace Hearthvale.Agents
             float socialDeficitUtilityWeight,
             IReadOnlyList<string> targetAnchorIds,
             string fallbackAnchorId,
-            string approachAnchorId = null)
+            string approachAnchorId = null,
+            bool isEnabled = true,
+            int startMinute = 0,
+            int endMinute = 0)
         {
             Activity = activity;
             StartHour = startHour;
             EndHour = endHour;
+            StartMinute = startMinute;
+            EndMinute = endMinute;
             FatigueRatePerHour = fatigueRatePerHour;
             SocialRatePerHour = socialRatePerHour;
             BaseUtility = baseUtility;
@@ -92,11 +98,14 @@ namespace Hearthvale.Agents
             TargetAnchorIds = targetAnchorIds;
             FallbackAnchorId = fallbackAnchorId;
             ApproachAnchorId = approachAnchorId;
+            IsEnabled = isEnabled;
         }
 
         public NpcActivityKind Activity { get; }
         public int StartHour { get; }
         public int EndHour { get; }
+        public int StartMinute { get; }
+        public int EndMinute { get; }
         public float FatigueRatePerHour { get; }
         public float SocialRatePerHour { get; }
         public float BaseUtility { get; }
@@ -105,6 +114,7 @@ namespace Hearthvale.Agents
         public IReadOnlyList<string> TargetAnchorIds { get; }
         public string FallbackAnchorId { get; }
         public string ApproachAnchorId { get; }
+        public bool IsEnabled { get; }
     }
 
     public sealed class NpcNeedsUtilityDeclaration
@@ -140,6 +150,8 @@ namespace Hearthvale.Agents
             Activity = declaration.Activity;
             StartHour = declaration.StartHour;
             EndHour = declaration.EndHour;
+            StartMinute = declaration.StartMinute;
+            EndMinute = declaration.EndMinute;
             FatigueRatePerHour = declaration.FatigueRatePerHour;
             SocialRatePerHour = declaration.SocialRatePerHour;
             BaseUtility = declaration.BaseUtility;
@@ -148,11 +160,14 @@ namespace Hearthvale.Agents
             Targets = targets;
             FallbackTarget = fallbackTarget;
             ApproachTarget = approachTarget;
+            IsEnabled = declaration.IsEnabled;
         }
 
         public NpcActivityKind Activity { get; }
         public int StartHour { get; }
         public int EndHour { get; }
+        public int StartMinute { get; }
+        public int EndMinute { get; }
         public float FatigueRatePerHour { get; }
         public float SocialRatePerHour { get; }
         public float BaseUtility { get; }
@@ -161,6 +176,7 @@ namespace Hearthvale.Agents
         public AnchorId[] Targets { get; }
         public AnchorId? FallbackTarget { get; }
         public AnchorId? ApproachTarget { get; }
+        public bool IsEnabled { get; }
     }
 
     public sealed class NpcNeedsUtilityDefinition
@@ -322,7 +338,10 @@ namespace Hearthvale.Agents
             var failures = new List<string>();
             if (declaration.StartHour < 0 || declaration.StartHour > 23 ||
                 declaration.EndHour < 0 || declaration.EndHour > 23 ||
-                declaration.StartHour == declaration.EndHour)
+                declaration.StartMinute < 0 || declaration.StartMinute > 59 ||
+                declaration.EndMinute < 0 || declaration.EndMinute > 59 ||
+                ToMinuteOfDay(declaration.StartHour, declaration.StartMinute) ==
+                ToMinuteOfDay(declaration.EndHour, declaration.EndMinute))
             {
                 failures.Add($"Activity '{declaration.Activity}' has an invalid window.");
             }
@@ -486,6 +505,11 @@ namespace Hearthvale.Agents
                 failures.Add("LeaveRest window must be within the Work window.");
             }
 
+            if (!work.IsEnabled)
+            {
+                failures.Add("LeaveRest requires its owning Work activity to be enabled.");
+            }
+
             var recoveryHours = (100f - declaration.LeaveReturnFatigueThreshold) / Math.Abs(leave.FatigueRatePerHour);
             if (recoveryHours > declaration.MaxLeaveAbsenceHours)
             {
@@ -498,12 +522,12 @@ namespace Hearthvale.Agents
                 for (var index = 0; index < options.Length; index++)
                 {
                     var option = options[index];
-                    if (option == null || option.Activity == NpcActivityKind.LeaveRest)
+                    if (option == null || option.Activity == NpcActivityKind.LeaveRest || !option.IsEnabled)
                     {
                         continue;
                     }
 
-                    if (IsHourInWindow(option, hour))
+                    if (IsMinuteInWindow(option, hour * 60))
                     {
                         hasBaseActivity = true;
                         break;
@@ -533,27 +557,34 @@ namespace Hearthvale.Agents
             return false;
         }
 
-        internal static bool IsHourInWindow(NpcActivityOption option, int hour)
+        internal static bool IsMinuteInWindow(NpcActivityOption option, int minuteOfDay)
         {
-            if (option.StartHour < option.EndHour)
+            var start = ToMinuteOfDay(option.StartHour, option.StartMinute);
+            var end = ToMinuteOfDay(option.EndHour, option.EndMinute);
+            if (start < end)
             {
-                return hour >= option.StartHour && hour < option.EndHour;
+                return minuteOfDay >= start && minuteOfDay < end;
             }
 
-            return hour >= option.StartHour || hour < option.EndHour;
+            return minuteOfDay >= start || minuteOfDay < end;
         }
 
         private static bool IsWindowWithin(NpcActivityOption inner, NpcActivityOption outer)
         {
-            for (var hour = 0; hour < 24; hour++)
+            for (var minute = 0; minute < 24 * 60; minute++)
             {
-                if (IsHourInWindow(inner, hour) && !IsHourInWindow(outer, hour))
+                if (IsMinuteInWindow(inner, minute) && !IsMinuteInWindow(outer, minute))
                 {
                     return false;
                 }
             }
 
             return true;
+        }
+
+        internal static int ToMinuteOfDay(int hour, int minute)
+        {
+            return hour * 60 + minute;
         }
 
         private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);

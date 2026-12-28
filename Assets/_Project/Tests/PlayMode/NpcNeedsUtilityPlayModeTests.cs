@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections;
 using Hearthvale.Agents;
 using Hearthvale.Core.WorldTime;
@@ -25,6 +26,7 @@ namespace Hearthvale.Tests.PlayMode
         [UnityTest]
         public IEnumerator FormalVillageRunsNeedsUtilityDayLoop()
         {
+            DisableAllRoutineDriversExceptMira();
             var context = InspectVillage();
             var driver = context.Agent.GetComponent<NpcRoutineDriver>();
             var needsText = context.Panel.Find("Needs")?.GetComponent<TMP_Text>();
@@ -77,6 +79,7 @@ namespace Hearthvale.Tests.PlayMode
         [UnityTest]
         public IEnumerator HighFatigueStartingDayReturnsToWorkSameDay()
         {
+            DisableAllRoutineDriversExceptMira();
             var context = InspectVillage();
             var driver = context.Agent.GetComponent<NpcRoutineDriver>();
             var config = UnityEngine.Object.Instantiate(driver.RoutineConfigForTests);
@@ -98,6 +101,7 @@ namespace Hearthvale.Tests.PlayMode
         [UnityTest]
         public IEnumerator TavernEntranceApproachCanReachBothSeats()
         {
+            DisableAllRoutineDriversExceptMira(); DisableNewAgentCharacterControllers();
             var context = InspectVillage();
             var driver = context.Agent.GetComponent<NpcRoutineDriver>();
             Assert.That(driver, Is.Not.Null);
@@ -122,6 +126,7 @@ namespace Hearthvale.Tests.PlayMode
         [UnityTest]
         public IEnumerator FullTavernSeatingFallsBackToEntrance()
         {
+            DisableAllRoutineDriversExceptMira(); DisableNewAgentCharacterControllers();
             var context = InspectVillage();
             var driver = context.Agent.GetComponent<NpcRoutineDriver>();
             Assert.That(driver.IsBound, Is.True, driver.RoutineError);
@@ -144,6 +149,7 @@ namespace Hearthvale.Tests.PlayMode
         [UnityTest]
         public IEnumerator PauseFreezesNeedsAndMovementWithoutFailure()
         {
+            DisableAllRoutineDriversExceptMira(); DisableNewAgentCharacterControllers();
             var context = InspectVillage();
             var driver = context.Agent.GetComponent<NpcRoutineDriver>();
             context.Session.SetTimeScale(WorldTimeScale.Ten);
@@ -164,6 +170,7 @@ namespace Hearthvale.Tests.PlayMode
         [UnityTest]
         public IEnumerator ExternalDebugOverrideIsDetectedAndRecoversAtNextDecisionPoint()
         {
+            DisableAllRoutineDriversExceptMira(); DisableNewAgentCharacterControllers();
             var context = InspectVillage();
             var driver = context.Agent.GetComponent<NpcRoutineDriver>();
             var revisionBefore = context.Runtime.Revision;
@@ -185,6 +192,7 @@ namespace Hearthvale.Tests.PlayMode
         [UnityTest]
         public IEnumerator LongFrameAtNeedsUtilityMovementFailsSafely()
         {
+            DisableAllRoutineDriversExceptMira(); DisableNewAgentCharacterControllers();
             var context = InspectVillage();
             context.Session.SetTimeScale(WorldTimeScale.Ten);
             yield return WaitUntil(() => context.Session.CurrentSnapshot.Hour >= 17, 70f);
@@ -209,6 +217,158 @@ namespace Hearthvale.Tests.PlayMode
         {
             return (day - 1) * 1440L + hour * 60L;
         }
+
+        [UnityTest]
+        public IEnumerator BranCompletesWorkTavernFallbackAndHomeCycle()
+        {
+            EnableOnlyRoutineDriver("BlacksmithBran");
+            DisableAgentCharacterControllersExcept("BlacksmithBran");
+            var context = InspectVillage();
+            var bran = context.Coordinator.Agents.FirstOrDefault(a => a != null && a.name == "BlacksmithBran");
+            Assert.That(bran, Is.Not.Null);
+            var branRuntime = bran.NavigationRuntime;
+            var branDriver = bran.GetComponent<NpcRoutineDriver>();
+            Assert.That(branDriver.IsBound, Is.True, branDriver.RoutineError);
+            Assert.That(branDriver.CurrentActivity, Is.EqualTo(NpcActivityKind.Work));
+            Assert.That(branDriver.CurrentTarget.Value.Value, Is.EqualTo("anchor.smithy.anvil_work"));
+
+            // Seats are exclusive and claimed on arrival. With both occupied, Bran must still
+            // enter the shared tavern hall area rather than being redirected to HomeRest.
+            var occupancy = context.Coordinator.AnchorOccupancy;
+            Assert.That(occupancy.TryAcquire(AnchorId.Create("anchor.tavern.seating_01"), NpcId.Create("npc.test.seat1")), Is.True);
+            Assert.That(occupancy.TryAcquire(AnchorId.Create("anchor.tavern.seating_02"), NpcId.Create("npc.test.seat2")), Is.True);
+
+            context.Session.SetTimeScale(WorldTimeScale.Ten);
+            yield return WaitUntil(() => context.Session.CurrentSnapshot.Hour >= 17, 90f);
+            yield return WaitUntil(() => branDriver.CurrentActivity == NpcActivityKind.TavernSocial &&
+                                         branDriver.CurrentPhase == NpcActivityPhase.Doing, 60f);
+            Assert.That(branDriver.RoutineError, Is.Null, branDriver.RoutineError);
+            Assert.That(branDriver.CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.entrance"));
+            Assert.That(branRuntime.State, Is.EqualTo(NpcNavigationState.Arrived));
+            Assert.That(branRuntime.TargetAnchorId.Value.Value, Is.EqualTo("anchor.tavern.entrance"));
+            Assert.That(occupancy.TryGetOwner(AnchorId.Create("anchor.tavern.entrance"), out _), Is.False,
+                "Shared entrance must not gain an exclusive owner.");
+
+            yield return WaitUntil(() => context.Session.CurrentSnapshot.Hour >= 22, 60f);
+            yield return WaitUntil(() => branDriver.CurrentActivity == NpcActivityKind.HomeRest &&
+                                         branDriver.CurrentPhase == NpcActivityPhase.Doing, 60f);
+            Assert.That(branDriver.RoutineError, Is.Null, branDriver.RoutineError);
+            Assert.That(branDriver.CurrentTarget.Value.Value, Is.EqualTo("anchor.residence.east_a.entrance"));
+            Assert.That(branRuntime.State, Is.EqualTo(NpcNavigationState.Arrived));
+
+            yield return WaitUntil(() => context.Session.CurrentSnapshot.Day >= 2 &&
+                                         context.Session.CurrentSnapshot.Hour >= 8, 110f);
+            yield return WaitUntil(() => branDriver.CurrentActivity == NpcActivityKind.Work &&
+                                         branDriver.CurrentPhase == NpcActivityPhase.Doing, 60f);
+            Assert.That(branDriver.RoutineError, Is.Null, branDriver.RoutineError);
+            Assert.That(branDriver.CurrentTarget.Value.Value, Is.EqualTo("anchor.smithy.anvil_work"));
+            Assert.That(branRuntime.State, Is.EqualTo(NpcNavigationState.Arrived));
+        }
+
+        [UnityTest]
+        public IEnumerator OwenWorksSixteenToTwoThirtyAndRestsOtherwise()
+        {
+            EnableOnlyRoutineDriver("TavernKeeperOwen");
+            DisableAgentCharacterControllersExcept("TavernKeeperOwen");
+            var context = InspectVillage();
+            var owen = context.Coordinator.Agents.FirstOrDefault(a => a != null && a.name == "TavernKeeperOwen");
+            Assert.That(owen, Is.Not.Null);
+            var owenRuntime = owen.NavigationRuntime;
+            var owenDriver = owen.GetComponent<NpcRoutineDriver>();
+            Assert.That(owenDriver.IsBound, Is.True, owenDriver.RoutineError);
+            Assert.That(owenDriver.CurrentActivity, Is.EqualTo(NpcActivityKind.HomeRest));
+            Assert.That(owenDriver.CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.keeper_door"));
+
+            context.Session.SetTimeScale(WorldTimeScale.Ten);
+            yield return WaitUntil(() => context.Session.CurrentSnapshot.Hour >= 16, 90f);
+            yield return WaitUntil(() => owenDriver.CurrentActivity == NpcActivityKind.Work &&
+                                         owenDriver.CurrentPhase == NpcActivityPhase.Doing, 60f);
+            Assert.That(owenDriver.RoutineError, Is.Null, owenDriver.RoutineError);
+            Assert.That(owenDriver.CurrentActivity, Is.EqualTo(NpcActivityKind.Work));
+            Assert.That(owenDriver.CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.keeper_post"));
+            Assert.That(owenRuntime.State, Is.EqualTo(NpcNavigationState.Arrived));
+
+            yield return WaitUntil(() => context.Session.CurrentSnapshot.Day >= 2 &&
+                                         (context.Session.CurrentSnapshot.Hour > 2 ||
+                                          (context.Session.CurrentSnapshot.Hour == 2 &&
+                                           context.Session.CurrentSnapshot.Minute >= 30)), 140f);
+            yield return WaitUntil(() => owenDriver.CurrentActivity == NpcActivityKind.HomeRest &&
+                                         owenDriver.CurrentPhase == NpcActivityPhase.Doing, 60f);
+            Assert.That(owenDriver.RoutineError, Is.Null, owenDriver.RoutineError);
+            Assert.That(owenDriver.CurrentActivity, Is.EqualTo(NpcActivityKind.HomeRest));
+            Assert.That(owenDriver.CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.keeper_door"));
+            Assert.That(owenRuntime.State, Is.EqualTo(NpcNavigationState.Arrived));
+        }
+
+        [UnityTest]
+        public IEnumerator FiveNpcTavernContentionInvariantsHold()
+        {
+            var context = InspectVillage();
+            var occupancy = context.Coordinator.AnchorOccupancy;
+            var clients = context.Coordinator.Agents.Where(a => a != null && a.name != "TavernKeeperOwen").ToArray();
+            Assert.That(clients.Length, Is.EqualTo(4));
+            var clientDrivers = clients.Select(client => client.GetComponent<NpcRoutineDriver>()).ToArray();
+            Assert.That(clientDrivers.All(driver => driver != null && driver.IsBound), Is.True);
+
+            context.Session.SetTimeScale(WorldTimeScale.Ten);
+            yield return WaitUntil(() => context.Session.CurrentSnapshot.Hour >= 17 &&
+                                         clientDrivers.All(driver =>
+                                             driver.CurrentActivity == NpcActivityKind.TavernSocial &&
+                                             driver.CurrentPhase == NpcActivityPhase.Doing), 150f);
+
+            Assert.That(clientDrivers.All(driver => driver.RoutineError == null), Is.True,
+                string.Join(" | ", clientDrivers.Select(driver => driver.RoutineError)));
+            Assert.That(clientDrivers.All(driver => driver.CurrentActivity == NpcActivityKind.TavernSocial), Is.True);
+            Assert.That(clientDrivers.All(driver => driver.CurrentPhase == NpcActivityPhase.Doing), Is.True,
+                string.Join(" | ", clientDrivers.Select(driver =>
+                    $"{driver.name}:{driver.CurrentPhase}:{driver.CurrentTarget}:{driver.RoutineError}")));
+
+            var seatOne = AnchorId.Create("anchor.tavern.seating_01");
+            var seatTwo = AnchorId.Create("anchor.tavern.seating_02");
+            var entrance = AnchorId.Create("anchor.tavern.entrance");
+            Assert.That(occupancy.TryGetOwner(seatOne, out var seatOneOwner), Is.True);
+            Assert.That(occupancy.TryGetOwner(seatTwo, out var seatTwoOwner), Is.True);
+            Assert.That(seatOneOwner, Is.Not.EqualTo(seatTwoOwner), "The two seats require distinct owners.");
+            Assert.That(clients.Any(client => client.TryResolveDefinition(out var definition, out _) &&
+                                              definition.Id == seatOneOwner), Is.True);
+            Assert.That(clients.Any(client => client.TryResolveDefinition(out var definition, out _) &&
+                                              definition.Id == seatTwoOwner), Is.True);
+            Assert.That(occupancy.TryGetOwner(entrance, out _), Is.False,
+                "The tavern entrance/hall is shared and has no exclusive owner.");
+
+            var seatTargets = clientDrivers.Count(driver =>
+                driver.CurrentTarget.HasValue && (driver.CurrentTarget.Value == seatOne || driver.CurrentTarget.Value == seatTwo));
+            var entranceTargets = clientDrivers.Count(driver =>
+                driver.CurrentTarget.HasValue && driver.CurrentTarget.Value == entrance);
+            Assert.That(seatTargets, Is.EqualTo(2), "Exactly two guests occupy the two exclusive seats.");
+            Assert.That(entranceTargets, Is.EqualTo(2), "The remaining two guests stand in the shared entrance area.");
+            Assert.That(clientDrivers.Any(driver => driver.CurrentActivity == NpcActivityKind.HomeRest), Is.False,
+                "Contention must not force a fourth guest to HomeRest.");
+            Assert.That(clients.Any(client => client.NavigationRuntime.NpcDetoursRemaining <
+                                              NpcSimulationPolicy.MaxNpcDetoursPerCommand), Is.True,
+                "The real 5-NPC run must exercise bounded NPC detours around the occupied tavern route.");
+            Assert.That(clients.All(client => client.NavigationRuntime.NpcDetoursRemaining >= 0), Is.True,
+                "NPC detour attempts must never become negative.");
+
+            var submittedRevisions = clientDrivers.Select(driver => driver.SubmittedRevision).ToArray();
+            var runtimeRevisions = clients.Select(client => client.NavigationRuntime.Revision).ToArray();
+            var stableTargets = clientDrivers.Select(driver => driver.CurrentTarget).ToArray();
+            var nextHourBoundary = (Math.Floor(context.Session.CurrentSnapshot.TotalGameSeconds / WorldTimeConstants.SecondsPerHour) + 1d) *
+                                   WorldTimeConstants.SecondsPerHour;
+            yield return WaitUntil(() => context.Session.CurrentSnapshot.TotalGameSeconds >= nextHourBoundary, 30f);
+            yield return null;
+            yield return null;
+            for (var index = 0; index < clients.Length; index++)
+            {
+                Assert.That(clientDrivers[index].CurrentTarget, Is.EqualTo(stableTargets[index]),
+                    "An unchanged hour boundary must not retarget a settled tavern guest.");
+                Assert.That(clientDrivers[index].SubmittedRevision, Is.EqualTo(submittedRevisions[index]),
+                    "An unchanged hour boundary must not resubmit navigation for a settled tavern guest.");
+                Assert.That(clients[index].NavigationRuntime.Revision, Is.EqualTo(runtimeRevisions[index]),
+                    "No extra navigation command may occur at the stable hour boundary.");
+            }
+        }
+
     }
 }
 

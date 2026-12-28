@@ -55,6 +55,10 @@ namespace Hearthvale.Agents
         public const float MaxSupportSlopeDegrees = 45f;
         public const float ArrivalDistanceMeters = 0.15f;
         public const float ArrivalFacingToleranceDegrees = 8f;
+        public const float SharedArrivalRadiusMeters = 2.50f;
+        public const float NpcDetourClearanceMarginMeters = 0.25f;
+        public const float NpcDetourLookaheadMeters = 3.00f;
+        public const int MaxNpcDetoursPerCommand = 3;
         public const double StuckWindowSimulationSeconds = 1.0;
         public const int MaxAutomaticReplansPerCommand = 1;
         public const double StuckProgressRatioThreshold = 0.1;
@@ -211,8 +215,16 @@ namespace Hearthvale.Agents
         public LocationId? TargetLocationId { get; private set; }
         public long Revision { get; private set; }
         public int AutomaticReplansRemaining { get; private set; }
+        public bool AllowsSharedArrival { get; private set; }
+        public bool AllowsNpcDetour { get; private set; }
+        public int NpcDetoursRemaining { get; private set; }
 
-        public bool TryBeginCommand(AnchorId anchorId, LocationId locationId, bool alreadyAtTarget)
+        public bool TryBeginCommand(
+            AnchorId anchorId,
+            LocationId locationId,
+            bool alreadyAtTarget,
+            bool allowsSharedArrival = false,
+            bool allowsNpcDetour = false)
         {
             if (anchorId.IsEmpty || locationId.IsEmpty)
             {
@@ -224,6 +236,9 @@ namespace Hearthvale.Agents
             TargetLocationId = locationId;
             Failure = NpcNavigationFailure.None;
             AutomaticReplansRemaining = _maxAutomaticReplans;
+            AllowsSharedArrival = allowsSharedArrival;
+            AllowsNpcDetour = allowsNpcDetour;
+            NpcDetoursRemaining = allowsNpcDetour ? NpcSimulationPolicy.MaxNpcDetoursPerCommand : 0;
             State = alreadyAtTarget ? NpcNavigationState.Arrived : NpcNavigationState.PathPending;
             return true;
         }
@@ -293,6 +308,18 @@ namespace Hearthvale.Agents
             return true;
         }
 
+        public bool TryConsumeNpcDetour()
+        {
+            if (NpcDetoursRemaining <= 0 ||
+                (State != NpcNavigationState.Moving && State != NpcNavigationState.PathPending))
+            {
+                return false;
+            }
+
+            NpcDetoursRemaining--;
+            return true;
+        }
+
         public bool TryRetry()
         {
             if (!TargetAnchorId.HasValue ||
@@ -305,6 +332,7 @@ namespace Hearthvale.Agents
             State = NpcNavigationState.PathPending;
             Failure = NpcNavigationFailure.None;
             AutomaticReplansRemaining = _maxAutomaticReplans;
+            NpcDetoursRemaining = AllowsNpcDetour ? NpcSimulationPolicy.MaxNpcDetoursPerCommand : 0;
             return true;
         }
 
@@ -316,6 +344,9 @@ namespace Hearthvale.Agents
             TargetAnchorId = null;
             TargetLocationId = null;
             AutomaticReplansRemaining = 0;
+            AllowsSharedArrival = false;
+            AllowsNpcDetour = false;
+            NpcDetoursRemaining = 0;
         }
     }
 }

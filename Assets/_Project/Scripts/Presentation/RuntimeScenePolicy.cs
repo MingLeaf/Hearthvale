@@ -33,15 +33,35 @@ namespace Hearthvale.Presentation
                 { typeof(CameraOcclusionFade), new[] { "Village/Camera/VillageCamera" } },
                 { typeof(RuntimeModeUI), new[] { "Village/DebugCanvas/ModePanel" } },
                 { typeof(NpcSimulationCoordinator), new[] { "Village/Npcs" } },
-                { typeof(NpcRuntimeAgent), new[] { "Village/Npcs/FarmerMira" } },
-                { typeof(NpcMotor), new[] { "Village/Npcs/FarmerMira" } },
-                { typeof(NpcAnimationDriver), new[] { "Village/Npcs/FarmerMira" } },
-                { typeof(NpcNavigationRuntime), new[] { "Village/Npcs/FarmerMira" } },
-                { typeof(NpcRoutineDriver), new[] { "Village/Npcs/FarmerMira" } },
-                { typeof(NpcStaticResident), new[]
+                { typeof(NpcRuntimeAgent), new[]
                     {
-                        "Village/Npcs/BlacksmithBran", "Village/Npcs/MerchantSela",
-                        "Village/Npcs/TavernKeeperOwen", "Village/Npcs/WoodcutterTomas"
+                        "Village/Npcs/FarmerMira", "Village/Npcs/BlacksmithBran",
+                        "Village/Npcs/MerchantSela", "Village/Npcs/TavernKeeperOwen",
+                        "Village/Npcs/WoodcutterTomas"
+                    } },
+                { typeof(NpcMotor), new[]
+                    {
+                        "Village/Npcs/FarmerMira", "Village/Npcs/BlacksmithBran",
+                        "Village/Npcs/MerchantSela", "Village/Npcs/TavernKeeperOwen",
+                        "Village/Npcs/WoodcutterTomas"
+                    } },
+                { typeof(NpcAnimationDriver), new[]
+                    {
+                        "Village/Npcs/FarmerMira", "Village/Npcs/BlacksmithBran",
+                        "Village/Npcs/MerchantSela", "Village/Npcs/TavernKeeperOwen",
+                        "Village/Npcs/WoodcutterTomas"
+                    } },
+                { typeof(NpcNavigationRuntime), new[]
+                    {
+                        "Village/Npcs/FarmerMira", "Village/Npcs/BlacksmithBran",
+                        "Village/Npcs/MerchantSela", "Village/Npcs/TavernKeeperOwen",
+                        "Village/Npcs/WoodcutterTomas"
+                    } },
+                { typeof(NpcRoutineDriver), new[]
+                    {
+                        "Village/Npcs/FarmerMira", "Village/Npcs/BlacksmithBran",
+                        "Village/Npcs/MerchantSela", "Village/Npcs/TavernKeeperOwen",
+                        "Village/Npcs/WoodcutterTomas"
                     } },
                 { typeof(NpcRosterView), new[] { "Village/DebugCanvas/NpcRosterPanel" } },
                 { typeof(LocationRegistryScene), new[] { "Village/Navigation" } },

@@ -243,7 +243,7 @@
 - 调试 UI：旧 ROUTINE 行替换为只读 NEEDS/ACTIVITY 两行（含 VIA approach 锚点），不提供需求/活动命令按钮。
 - 明确不引入：LLM、Behavior Tree 库、持久化、经济、对话、委托、其余四名 NPC。
 - 验收：EditMode `230 / 204 passed / 0 failed / 26 skipped`；PlayMode `73 / 72 passed / 0 failed / 1 skipped`；OpenSpec strict `13 passed / 0 failed`；Windows Development Build + smoke 通过。2026-12-25 老大人工 Game View 验收通过（无人工截图，验收为人工 Game View 观察）。
-## D-030 Phase 2 五名 NPC 名册、21 锚点与静态居民
+## D-030 Phase 2 五名 NPC 名册、21 锚点与静态居民（已被 D-032 取代）
 
 - 决策：正式 Village 一次性接入五名 NPC。米拉（`npc.farmer.mira`/Farmer）为唯一模拟 agent（`NpcRuntimeAgent` + Needs/Utility/日程/移动）；布兰（Blacksmith/`anchor.smithy.anvil_work`）、塞拉（Merchant/`anchor.market.stall_02`）、欧文（TavernKeeper/`anchor.tavern.keeper_post`）、托马斯（Woodcutter/`anchor.woodland.edge_work`）为轻量静态居民 `NpcStaticResident`——仅 `Visual`（Animator 循环 Idle）+ `NpcDefinitionAsset`（身份、初始疲劳/社交初值）；**无 CharacterController/Motor/AnimationDriver/NavRuntime/Routine，不进入 Coordinator、不参与模拟/Needs/Utility/日程/占座/移动，不写 Transform，只读 session 暂停态设 `Animator.speed` 0/1**。四名新 NPC 的行为留待后续窗口升级为完整 agent。
 - 锚点：在既有 19 锚点基础上新增 `anchor.tavern.keeper_post`（酒馆老板上班位）与 `anchor.tavern.keeper_door`（住处门口）两个仅 Transform 的室外锚点，总数 21；Validator `errors=0; anchors=21; bridges=2`；未重烘焙 NavMesh。
@@ -262,6 +262,16 @@
 - 恢复语义：聚焦位姿成功后成为“最后观察位姿”，退出观察再进入时恢复（与 D-026 一致）；全程 `Time.unscaledDeltaTime`，不触碰 `WorldClock`、Resident 相机、玩家或 NPC 行为；旧 `NpcNavigationPanel` 保持 CanvasGroup 隐藏、`RuntimeDebugUI` 保留。
 - 理由：在不引入新业务状态源、LLM 或 NPC 行为的前提下，让玩家在观察模式快速定位到单个 NPC，复用既有相机安全与恢复机制，保持依赖方向单向（UI→相机系统）与最小改动。
 
+## D-032 五名完整 NPC 行为：先到先得共享大厅、有界绕行、1m 净空统一与 BoxCollider 代理
+
+- 状态：`phase2-npc-roster-behavior` 已实现、自动化与老大 2026-12-28 人工 Game View 验收通过并归档（`openspec/changes/archive/2026-12-28-phase2-npc-roster-behavior/`）。本决策取代 D-030 中“四名静态居民无行为”与“锚点 2m 障碍净空”的旧表述。
+- 五名完整 agent：布兰（铁匠）、塞拉（商人）、欧文（酒馆老板）、托马斯（樵夫）升级为完整 agent（`CharacterController` + `NpcRuntimeAgent` + `NpcMotor` + `NpcAnimationDriver` + `NpcNavigationRuntime` + `NpcRoutineDriver`）；`NpcStaticResident` 及引用删除；`Village/Npcs` 顺序固定为米拉、布兰、塞拉、欧文、托马斯；每人独立 `NpcRoutineConfigAsset`；5 个家锚点互不重复（`farm.house_entrance`/`residence.east_a`/`east_b`/`east_c`/`tavern.keeper_door`）。
+- 欧文班次：Work `16:00–02:30`/`anchor.tavern.keeper_post`，HomeRest `02:30–16:00`/`anchor.tavern.keeper_door`，`TavernSocial.enabled=false`（配置级禁用，避免上班时段被抢）；活动窗口支持分钟精度（`startMinute`/`endMinute`），`ValidateActivitySemantics` 要求 24 个整点每个至少一个 enabled 基础候选且 `LeaveRest ⊆ enabled Work`。已知限制：欧文 social 长期为 0 且无恢复途径，本轮无行为后果。
+- 酒馆先到先得 + 共享大厅：两座（`seating_01`/`seating_02`）各仅一个 owner，但只在**实际抵达时** `TryAcquire`，出发/提交导航前不预占；多个客人可同时把同一座位作为目标，先到者成功，其余在下一帧实时改选（座位被占/释放/路线类失败时不等整点）；`anchor.tavern.entrance` 是共享大厅，不登记 owner，可同时容纳多名 TavernSocial 客人；入口也失败则重新评分其他活动。不新增队列、预约、等待状态或容量配置。安全类失败（`SimulationDeltaExceeded`、非法 delta、上下文/Player 阻挡）保持 Blocked 不即时重发。`NpcRosterView` 5 条目统一显示真实 `NpcRoutineDriver` NEEDS/ACTIVITY（无 STATIC 分支），保留头像/中文/禁用对话占位/空历史/观察对焦；旧面板隐藏。
+- 有界 NPC 绕行（方案 A）：仅正式 Routine 命令启用；只绕其他活跃 `NpcRuntimeAgent` 的 CharacterController；左右候选点须通过 `TryEvaluateStanding` 与三段 `TryCheckSegment`；每命令最多 3 次，同一 blocker 不连续重复，每次绕行重置 stuck window；不绕过 Player/建筑/水域，不关 Collider、不写 Transform、不传送、不重烘焙、不改锚点；调试与 21 锚点路线不启用。共享到达圈 `SharedArrivalRadiusMeters = 2.50 m` 仅用于共享 `tavern.entrance` 目标；实测需先绕守岗欧文再绕座位旁 Tomas，故上限为 3 而非 1。
+- 锚点净空统一为 `1 m` 站立净空：Entrance/InteractionPoint 不要求 2 m 障碍净空，WorkPoint 保留 2 m 障碍净空（由 `VillageNavigationValidator` 与 `VillageArtVillageValidator` 共用同一套按 Kind 判断）；建筑/道路 2 m 间距与 PlayerSpawn 2 m 不变。人工复核建筑使用启用非 Trigger BoxCollider 代理替换旧 MeshCollider（AuthorLayout 1173 Collider 保持禁用）；agentRadius 保持 0.40，不调整 radius、不重烘焙 NavMesh（锚点经最小挪出满足 1 m 站立净空后在现有 NavMesh 上）。
+- 动画：4 名新 NPC 各自 Idle/Walk/Run Locomotion Blend Tree，Speed 与真实水平速度驱动，不滑步；暂停冻结姿态。
+- 证据：EditMode 251/225/0/26、PlayMode 87/86/0/1、Navigation Validator `errors=0; anchors=21; bridges=2`、Art Validator PASS/0、Windows Build + smoke、`check-repository` PASS、OpenSpec strict 全绿；详见 `docs/evidence/phase2-npc-roster-behavior/`。
 ## 待决问题
 
 以下问题尚未形成已决架构，需由后续 OpenSpec Change 经人工审核：

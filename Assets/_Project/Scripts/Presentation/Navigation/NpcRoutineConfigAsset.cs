@@ -16,6 +16,8 @@ namespace Hearthvale.Presentation.Navigation
             public NpcActivityKind activity;
             [Range(0, 23)] public int startHour;
             [Range(0, 23)] public int endHour;
+            [Range(0, 59)] public int startMinute;
+            [Range(0, 59)] public int endMinute;
             public float fatigueRatePerHour;
             public float socialRatePerHour;
             public float baseUtility;
@@ -24,6 +26,7 @@ namespace Hearthvale.Presentation.Navigation
             public List<string> targetAnchorIds = new List<string>();
             public string fallbackAnchorId;
             public string approachAnchorId;
+            public bool enabled = true;
         }
 
         [SerializeField] private float initialFatigue = 10f;
@@ -77,7 +80,10 @@ namespace Hearthvale.Presentation.Navigation
                     activity.socialDeficitUtilityWeight,
                     activity.targetAnchorIds,
                     activity.fallbackAnchorId,
-                    activity.approachAnchorId);
+                    activity.approachAnchorId,
+                    activity.enabled,
+                    activity.startMinute,
+                    activity.endMinute);
             }
 
             var declaration = new NpcNeedsUtilityDeclaration(

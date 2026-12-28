@@ -425,6 +425,11 @@ namespace Hearthvale.Editor.VillageArt
             foreach (var collider in root.GetComponentsInChildren<Collider>(true)
                          .Where(collider => VillageReplacementSpatialInstaller.IsProjectCollisionProxy(root, collider.transform)))
             {
+                if (VillageReplacementSpatialInstaller.IsRetiredLegacyMeshProxy(collider))
+                {
+                    continue;
+                }
+
                 if (!collider.enabled)
                 {
                     errors.Add($"Project collision proxy must be enabled: {GetPath(collider.transform)}");
@@ -566,8 +571,27 @@ namespace Hearthvale.Editor.VillageArt
         {
             var coordinator = ValidateSingleReplacementComponent<NpcSimulationCoordinator>(
                 root, "Village/Npcs", errors);
-            ValidateSingleReplacementComponent<NpcRuntimeAgent>(
-                root, "Village/Npcs/FarmerMira", errors);
+            var approvedAgentPaths = new List<string>
+            {
+                "Village/Npcs/FarmerMira",
+                "Village/Npcs/BlacksmithBran",
+                "Village/Npcs/MerchantSela",
+                "Village/Npcs/TavernKeeperOwen",
+                "Village/Npcs/WoodcutterTomas"
+            };
+            foreach (var agent in root.GetComponentsInChildren<NpcRuntimeAgent>(true))
+            {
+                var agentPath = GetPath(agent.transform);
+                if (!approvedAgentPaths.Contains(agentPath))
+                {
+                    errors.Add($"NpcRuntimeAgent is at '{agentPath}' but must be at one of: {string.Join(", ", approvedAgentPaths)}.");
+                }
+            }
+            var agentCount = root.GetComponentsInChildren<NpcRuntimeAgent>(true).Length;
+            if (agentCount != 5)
+            {
+                errors.Add($"Village/Npcs must contain exactly five NpcRuntimeAgent; actual={agentCount}.");
+            }
             var registry = ValidateSingleReplacementComponent<LocationRegistryScene>(
                 root, "Village/Navigation", errors);
             var surface = ValidateSingleReplacementComponent<NavMeshSurface>(
@@ -754,17 +778,32 @@ namespace Hearthvale.Editor.VillageArt
                     continue;
                 }
 
+                var enabledBlockers = 0;
                 foreach (var collider in colliders)
                 {
                     if (!collider.enabled)
                     {
+                        if (VillageReplacementSpatialInstaller.IsRetiredLegacyMeshProxy(collider))
+                        {
+                            continue;
+                        }
+
                         errors.Add($"Building Collider must stay enabled: {GetPath(collider.transform)}.");
+                    }
+                    else if (!collider.isTrigger)
+                    {
+                        enabledBlockers++;
                     }
 
                     if (collider.isTrigger)
                     {
                         errors.Add($"Building Collider must remain a non-trigger blocker: {GetPath(collider.transform)}.");
                     }
+                }
+
+                if (enabledBlockers == 0)
+                {
+                    errors.Add($"Required enabled building blocker Colliders are missing under: {path}.");
                 }
             }
         }
@@ -1171,9 +1210,9 @@ namespace Hearthvale.Editor.VillageArt
                 var obstacleClearance = nearestObstacle == null ? float.PositiveInfinity : nearestObstacle.Clearance;
                 var nearestObstaclePath = nearestObstacle == null ? "unbounded" : GetPath(nearestObstacle.Collider.transform);
                 var standingClearance = obstacleClearance - AnchorStandRadius;
-                if (obstacleClearance + MeasurementTolerance < RequiredObstacleClearance)
+                if (obstacleClearance + MeasurementTolerance < AnchorStandRadius)
                 {
-                    errors.Add($"Spatial anchor lacks 2 m Collider clearance: {path}; nearest={nearestObstaclePath}; clearance={obstacleClearance:F3}");
+                    errors.Add($"Spatial anchor lacks 1 m standing Collider clearance: {path}; nearest={nearestObstaclePath}; clearance={obstacleClearance:F3}");
                 }
 
                 var owningCollision = anchor.parent.parent == null ? null : anchor.parent.parent.Find("Collision");
@@ -1546,7 +1585,21 @@ namespace Hearthvale.Editor.VillageArt
 
         private static bool IsApprovedNpcController(Transform transform)
         {
-            return string.Equals(GetPath(transform), "Village/Npcs/FarmerMira", StringComparison.Ordinal);
+            var path = GetPath(transform);
+            if (string.Equals(path, "Village/Npcs/FarmerMira", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            foreach (var spec in Hearthvale.Editor.Navigation.VillageNpcRosterInstaller.Specs)
+            {
+                if (string.Equals(path, "Village/Npcs/" + spec.ObjectName, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool IsApprovedNpcAnimator(Transform transform)

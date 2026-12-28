@@ -12,7 +12,8 @@ namespace Hearthvale.Agents
             AnchorId targetAnchorId,
             AnchorId? approachAnchorId,
             NpcActivityDecisionReason reason,
-            bool requiresNavigation)
+            bool requiresNavigation,
+            bool allowsSharedArrival)
         {
             DecisionVersion = decisionVersion;
             TotalGameSeconds = totalGameSeconds;
@@ -21,6 +22,7 @@ namespace Hearthvale.Agents
             ApproachAnchorId = approachAnchorId;
             Reason = reason;
             RequiresNavigation = requiresNavigation;
+            AllowsSharedArrival = allowsSharedArrival;
         }
 
         public long DecisionVersion { get; }
@@ -30,6 +32,7 @@ namespace Hearthvale.Agents
         public AnchorId? ApproachAnchorId { get; }
         public NpcActivityDecisionReason Reason { get; }
         public bool RequiresNavigation { get; }
+        public bool AllowsSharedArrival { get; }
     }
 
     public sealed class NpcActivityStateMachine
@@ -73,6 +76,10 @@ namespace Hearthvale.Agents
             Phase != NpcActivityPhase.GoTo
                 ? (AnchorId?)null
                 : (_currentApproach.HasValue && !_approachReached ? _currentApproach : _currentTarget);
+        public bool CurrentLegAllowsSharedArrival =>
+            _currentActivity != null &&
+            CurrentLegTarget.HasValue &&
+            IsSharedTavernTarget(_currentActivity, CurrentLegTarget.Value);
         public NpcNeeds Needs => _needs;
         public double CurrentTotalGameSeconds => _currentTotalGameSeconds;
         public long DecisionVersion => _decisionVersion;
@@ -188,14 +195,34 @@ namespace Hearthvale.Agents
             Error = NpcActivityError.None;
         }
 
-        public void NotifyArrived(AnchorId targetAnchorId)
+        public bool NotifyArrived(AnchorId targetAnchorId, List<NpcActivityDecision> decisions = null)
         {
-            if (_currentTarget.HasValue && _currentTarget.Value == targetAnchorId &&
-                (!_currentApproach.HasValue || _approachReached))
+            if (!_currentTarget.HasValue || _currentTarget.Value != targetAnchorId ||
+                (_currentApproach.HasValue && !_approachReached))
             {
-                Phase = NpcActivityPhase.Doing;
-                Error = NpcActivityError.None;
+                return false;
             }
+
+            if (IsDeferredTavernTarget(_currentActivity, targetAnchorId) &&
+                !_occupancy.TryAcquire(targetAnchorId, _npcId))
+            {
+                // The seat is claimed on arrival, not when the route starts. If another NPC
+                // reached it first, immediately evaluate the next target instead of waiting
+                // for the next hour boundary.
+                Phase = NpcActivityPhase.GoTo;
+                Error = NpcActivityError.None;
+                if (!TryRefreshDynamicTarget(decisions))
+                {
+                    Phase = NpcActivityPhase.Blocked;
+                    Error = NpcActivityError.NoAvailableActivity;
+                }
+
+                return false;
+            }
+
+            Phase = NpcActivityPhase.Doing;
+            Error = NpcActivityError.None;
+            return true;
         }
 
         public bool NotifyApproachArrived(AnchorId approachAnchorId)
@@ -233,6 +260,120 @@ namespace Hearthvale.Agents
             Error = NpcActivityError.ExternalDebugOverride;
         }
 
+        public bool TryRefreshDynamicTarget(List<NpcActivityDecision> decisions = null)
+        {
+            if (_currentActivity == null || _currentActivity.Activity != NpcActivityKind.TavernSocial ||
+                !_currentTarget.HasValue ||
+                (Phase != NpcActivityPhase.GoTo && Phase != NpcActivityPhase.Doing))
+            {
+                return false;
+            }
+
+            var currentTarget = _currentTarget.Value;
+            if (IsDeferredTavernTarget(_currentActivity, currentTarget) && Phase == NpcActivityPhase.Doing)
+            {
+                _occupancy.TryAcquire(currentTarget, _npcId);
+            }
+
+            if (!TryResolveTarget(_currentActivity, out var preferredTarget, out var usedFallback) ||
+                preferredTarget == currentTarget)
+            {
+                return false;
+            }
+
+            var previousLeg = CurrentLegTarget;
+            var previousPhase = Phase;
+            ReleaseCurrentTarget();
+            _currentTarget = preferredTarget;
+
+            if (previousPhase == NpcActivityPhase.Doing || _approachReached)
+            {
+                _approachReached = true;
+                _currentApproach = null;
+            }
+            else
+            {
+                _currentApproach = usedFallback ? null : _currentActivity.ApproachTarget;
+            }
+
+            Phase = NpcActivityPhase.GoTo;
+            Error = NpcActivityError.None;
+            var currentLeg = CurrentLegTarget;
+            if (previousPhase != NpcActivityPhase.GoTo || previousLeg != currentLeg)
+            {
+                EmitDecision(
+                    NpcActivityDecisionReason.TargetChanged,
+                    _currentActivity,
+                    preferredTarget,
+                    _approachReached ? null : _currentApproach,
+                    decisions);
+            }
+
+            return true;
+        }
+
+        public bool TryRecoverAfterNavigationFailure(List<NpcActivityDecision> decisions = null)
+        {
+            if (Phase != NpcActivityPhase.Blocked ||
+                Error != NpcActivityError.NavigationFailure ||
+                _currentActivity == null ||
+                _currentActivity.Activity != NpcActivityKind.TavernSocial)
+            {
+                return false;
+            }
+
+            var failedTarget = _currentTarget;
+            var failedDuringApproach = _currentApproach.HasValue && !_approachReached;
+            if (!failedDuringApproach && failedTarget.HasValue &&
+                TryResolveNextTavernTarget(failedTarget.Value, out var nextTarget, out var usedFallback))
+            {
+                _currentTarget = nextTarget;
+                _currentApproach = usedFallback || _approachReached
+                    ? null
+                    : _currentActivity.ApproachTarget;
+                Phase = NpcActivityPhase.GoTo;
+                Error = NpcActivityError.None;
+                EmitDecision(
+                    NpcActivityDecisionReason.NavigationFailure,
+                    _currentActivity,
+                    nextTarget,
+                    _currentApproach,
+                    decisions);
+                return true;
+            }
+
+            if (TrySelectActivity(
+                    _currentTotalGameSeconds,
+                    out var selectedActivity,
+                    out var selectedTarget,
+                    out var selectedApproach,
+                    NpcActivityKind.TavernSocial) &&
+                TryAcquireTargetForDecision(selectedActivity, selectedTarget))
+            {
+                _currentActivity = selectedActivity;
+                _currentTarget = selectedTarget;
+                _currentApproach = selectedApproach;
+                _approachReached = false;
+                Phase = NpcActivityPhase.GoTo;
+                Error = NpcActivityError.None;
+                EmitDecision(
+                    NpcActivityDecisionReason.NavigationFailure,
+                    selectedActivity,
+                    selectedTarget,
+                    selectedApproach,
+                    decisions);
+                return true;
+            }
+
+            _currentActivity = null;
+            _currentTarget = null;
+            _currentApproach = null;
+            _approachReached = false;
+            Phase = NpcActivityPhase.Blocked;
+            Error = NpcActivityError.NoAvailableActivity;
+            return false;
+        }
+
         private void EvaluateDecision(
             NpcActivityDecisionReason reason,
             List<NpcActivityDecision> decisions)
@@ -267,40 +408,35 @@ namespace Hearthvale.Agents
             if (!sameActivityAndTarget)
             {
                 ReleaseCurrentTarget();
-                if (!_occupancy.TryAcquire(selectedTarget, _npcId))
-                {
-                    _currentActivity = null;
-                    _currentTarget = null;
-                    _currentApproach = null;
-                    _approachReached = false;
-                    Phase = NpcActivityPhase.Blocked;
-                    Error = NpcActivityError.NoAvailableActivity;
-                    return;
-                }
-
-                _currentActivity = selectedActivity;
-                _currentTarget = selectedTarget;
-                _currentApproach = selectedApproach;
-                _approachReached = false;
             }
+
+            if (!TryAcquireTargetForDecision(selectedActivity, selectedTarget))
+            {
+                _currentActivity = null;
+                _currentTarget = null;
+                _currentApproach = null;
+                _approachReached = false;
+                Phase = NpcActivityPhase.Blocked;
+                Error = NpcActivityError.NoAvailableActivity;
+                return;
+            }
+
+            _currentActivity = selectedActivity;
+            _currentTarget = selectedTarget;
+            _currentApproach = selectedApproach;
+            _approachReached = false;
 
             Phase = NpcActivityPhase.GoTo;
             Error = NpcActivityError.None;
-            decisions?.Add(new NpcActivityDecision(
-                _decisionVersion,
-                _currentTotalGameSeconds,
-                selectedActivity.Activity,
-                selectedTarget,
-                selectedApproach,
-                reason,
-                requiresNavigation: true));
+            EmitDecision(reason, selectedActivity, selectedTarget, selectedApproach, decisions, incrementVersion: false);
         }
 
         private bool TrySelectActivity(
             double totalGameSeconds,
             out NpcActivityOption selectedActivity,
             out AnchorId selectedTarget,
-            out AnchorId? selectedApproach)
+            out AnchorId? selectedApproach,
+            NpcActivityKind? excludedActivity = null)
         {
             selectedActivity = null;
             selectedTarget = default;
@@ -310,7 +446,9 @@ namespace Hearthvale.Agents
 
             foreach (var activity in _definition.Activities)
             {
-                if (!IsWindowActive(totalGameSeconds, activity) ||
+                if (!activity.IsEnabled ||
+                    (excludedActivity.HasValue && activity.Activity == excludedActivity.Value) ||
+                    !IsWindowActive(totalGameSeconds, activity) ||
                     !IsActivityAvailable(totalGameSeconds, activity) ||
                     !TryResolveTarget(activity, out var target, out var usedFallback))
                 {
@@ -374,7 +512,9 @@ namespace Hearthvale.Agents
                 }
             }
 
-            if (activity.FallbackTarget.HasValue && _occupancy.IsAvailable(activity.FallbackTarget.Value, _npcId))
+            if (activity.FallbackTarget.HasValue &&
+                (IsSharedTavernTarget(activity, activity.FallbackTarget.Value) ||
+                 _occupancy.IsAvailable(activity.FallbackTarget.Value, _npcId)))
             {
                 target = activity.FallbackTarget.Value;
                 usedFallback = true;
@@ -384,6 +524,99 @@ namespace Hearthvale.Agents
             target = default;
             usedFallback = false;
             return false;
+        }
+
+        private bool TryResolveNextTavernTarget(
+            AnchorId failedTarget,
+            out AnchorId nextTarget,
+            out bool usedFallback)
+        {
+            nextTarget = default;
+            usedFallback = false;
+            var failedIndex = -1;
+            for (var index = 0; index < _currentActivity.Targets.Length; index++)
+            {
+                if (_currentActivity.Targets[index] == failedTarget)
+                {
+                    failedIndex = index;
+                    break;
+                }
+            }
+
+            if (failedIndex >= 0)
+            {
+                for (var index = failedIndex + 1; index < _currentActivity.Targets.Length; index++)
+                {
+                    var candidate = _currentActivity.Targets[index];
+                    if (_occupancy.IsAvailable(candidate, _npcId))
+                    {
+                        nextTarget = candidate;
+                        return true;
+                    }
+                }
+
+                if (_currentActivity.FallbackTarget.HasValue &&
+                    (IsSharedTavernTarget(_currentActivity, _currentActivity.FallbackTarget.Value) ||
+                     _occupancy.IsAvailable(_currentActivity.FallbackTarget.Value, _npcId)))
+                {
+                    nextTarget = _currentActivity.FallbackTarget.Value;
+                    usedFallback = true;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool TryAcquireTargetForDecision(NpcActivityOption activity, AnchorId target)
+        {
+            if (IsSharedTavernTarget(activity, target) || IsDeferredTavernTarget(activity, target))
+            {
+                return true;
+            }
+
+            return _occupancy.TryAcquire(target, _npcId);
+        }
+
+        private void EmitDecision(
+            NpcActivityDecisionReason reason,
+            NpcActivityOption activity,
+            AnchorId target,
+            AnchorId? approach,
+            List<NpcActivityDecision> decisions,
+            bool incrementVersion = true)
+        {
+            if (incrementVersion)
+            {
+                _decisionVersion++;
+            }
+
+            LastDecisionReason = reason;
+            var legTarget = approach ?? target;
+            decisions?.Add(new NpcActivityDecision(
+                _decisionVersion,
+                _currentTotalGameSeconds,
+                activity.Activity,
+                target,
+                approach,
+                reason,
+                requiresNavigation: true,
+                allowsSharedArrival: IsSharedTavernTarget(activity, legTarget)));
+        }
+
+        private static bool IsSharedTavernTarget(NpcActivityOption activity, AnchorId target)
+        {
+            return activity != null &&
+                   activity.Activity == NpcActivityKind.TavernSocial &&
+                   activity.FallbackTarget.HasValue &&
+                   activity.FallbackTarget.Value == target;
+        }
+
+        private static bool IsDeferredTavernTarget(NpcActivityOption activity, AnchorId target)
+        {
+            return activity != null &&
+                   activity.Activity == NpcActivityKind.TavernSocial &&
+                   !IsSharedTavernTarget(activity, target);
         }
 
         private float CalculateScore(NpcActivityOption activity)
@@ -445,8 +678,8 @@ namespace Hearthvale.Agents
         private static bool IsWindowActive(double totalGameSeconds, NpcActivityOption activity)
         {
             var secondsIntoDay = GetSecondsIntoDay(totalGameSeconds);
-            var start = activity.StartHour * SecondsPerHour;
-            var end = activity.EndHour * SecondsPerHour;
+            var start = GetStartSeconds(activity);
+            var end = GetEndSeconds(activity);
             return start < end
                 ? secondsIntoDay >= start && secondsIntoDay < end
                 : secondsIntoDay >= start || secondsIntoDay < end;
@@ -456,13 +689,23 @@ namespace Hearthvale.Agents
         {
             var day = Math.Floor(totalGameSeconds / SecondsPerDay);
             var secondsIntoDay = GetSecondsIntoDay(totalGameSeconds);
-            var end = activity.EndHour * SecondsPerHour;
+            var end = GetEndSeconds(activity);
             if (secondsIntoDay < end)
             {
                 return day * SecondsPerDay + end;
             }
 
             return (day + 1d) * SecondsPerDay + end;
+        }
+
+        private static double GetStartSeconds(NpcActivityOption activity)
+        {
+            return (activity.StartHour * 60 + activity.StartMinute) * 60d;
+        }
+
+        private static double GetEndSeconds(NpcActivityOption activity)
+        {
+            return (activity.EndHour * 60 + activity.EndMinute) * 60d;
         }
 
         private static double GetNextHourBoundary(double totalGameSeconds)

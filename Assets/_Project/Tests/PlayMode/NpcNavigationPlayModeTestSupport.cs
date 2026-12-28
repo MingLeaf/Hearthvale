@@ -14,6 +14,64 @@ namespace Hearthvale.Tests.PlayMode
         private const string VillageScenePath = "Assets/_Project/Scenes/Village.unity";
         private const string TestHostSceneName = "NpcNavigationTestHost";
 
+        internal static void DisableAllRoutineDriversExceptMira()
+        {
+            var coordinator = UnityEngine.Object.FindFirstObjectByType<NpcSimulationCoordinator>();
+            if (coordinator == null) return;
+            for (var i = 1; i < coordinator.Agents.Count; i++)
+            {
+                var driver = coordinator.Agents[i]?.GetComponent<NpcRoutineDriver>();
+                if (driver != null) driver.enabled = false;
+            }
+        }
+
+        internal static void EnableOnlyRoutineDriver(string agentName)
+        {
+            var coordinator = UnityEngine.Object.FindFirstObjectByType<NpcSimulationCoordinator>();
+            if (coordinator == null) return;
+            for (var i = 0; i < coordinator.Agents.Count; i++)
+            {
+                var agent = coordinator.Agents[i];
+                var driver = agent?.GetComponent<NpcRoutineDriver>();
+                if (driver != null) driver.enabled = agent.name == agentName;
+            }
+        }
+
+        internal static void DisableAgentCharacterControllersExcept(string agentName)
+        {
+            var coordinator = UnityEngine.Object.FindFirstObjectByType<NpcSimulationCoordinator>();
+            if (coordinator == null) return;
+            for (var i = 0; i < coordinator.Agents.Count; i++)
+            {
+                var agent = coordinator.Agents[i];
+                if (agent == null || agent.name == agentName) continue;
+                var cc = agent.GetComponent<CharacterController>();
+                if (cc != null) cc.enabled = false;
+            }
+        }
+
+        internal static void RestoreAllRoutineDrivers()
+        {
+            var coordinator = UnityEngine.Object.FindFirstObjectByType<NpcSimulationCoordinator>();
+            if (coordinator == null) return;
+            for (var i = 0; i < coordinator.Agents.Count; i++)
+            {
+                var driver = coordinator.Agents[i]?.GetComponent<NpcRoutineDriver>();
+                if (driver != null) driver.enabled = true;
+            }
+        }
+
+        internal static void DisableNewAgentCharacterControllers()
+        {
+            var coordinator = UnityEngine.Object.FindFirstObjectByType<NpcSimulationCoordinator>();
+            if (coordinator == null) return;
+            for (var i = 1; i < coordinator.Agents.Count; i++)
+            {
+                var cc = coordinator.Agents[i]?.GetComponent<CharacterController>();
+                if (cc != null) cc.enabled = false;
+            }
+        }
+
         public static VillageNpcContext InspectVillage()
         {
             var scene = SceneManager.GetSceneByPath(VillageScenePath);

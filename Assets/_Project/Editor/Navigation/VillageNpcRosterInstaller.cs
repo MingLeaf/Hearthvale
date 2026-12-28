@@ -16,7 +16,7 @@ using UnityEngine.UI;
 namespace Hearthvale.Editor.Navigation
 {
     /// <summary>
-    /// Installs the four lightweight static residents, their definitions/prefabs/materials/Idle controllers,
+    /// Installs the four full agents, their definitions/prefabs/materials/locomotion controllers,
     /// the Chinese NPC roster panel (with Noto Sans SC TMP font) and keeps the legacy debug panel hidden.
     /// </summary>
     public static class VillageNpcRosterInstaller
@@ -119,7 +119,7 @@ namespace Hearthvale.Editor.Navigation
             }
         };
 
-        [MenuItem("Tools/Hearthvale/Phase 2/Install NPC Roster (Static Residents + Panel)")]
+        [MenuItem("Tools/Hearthvale/Phase 2/Install NPC Roster (Full Agents + Panel)")]
         public static void InstallFromMenu()
         {
             var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(VillageNpcInstaller.VillageScenePath, UnityEditor.SceneManagement.OpenSceneMode.Single);
@@ -127,10 +127,13 @@ namespace Hearthvale.Editor.Navigation
             var npcs = root.Find("Npcs");
             var coordinator = npcs.GetComponent<NpcSimulationCoordinator>();
             var worldRuntime = root.Find("WorldRuntime").GetComponent<WorldBootstrap>();
-            InstallFromInstaller(root, coordinator, worldRuntime);
+            var navigationConfig = AssetDatabase.LoadAssetAtPath<NpcNavigationConfig>("Assets/_Project/Configs/NpcNavigationConfig.asset");
+            var locationRegistry = root.GetComponentInChildren<LocationRegistryScene>(true);
+            var navMeshLoader = root.GetComponentInChildren<VillageNavMeshLoader>(true);
+            InstallFromInstaller(root, coordinator, worldRuntime, navigationConfig, locationRegistry, navMeshLoader);
         }
 
-        public static void InstallFromInstaller(Transform root, NpcSimulationCoordinator coordinator, WorldBootstrap worldRuntime)
+        public static void InstallFromInstaller(Transform root, NpcSimulationCoordinator coordinator, WorldBootstrap worldRuntime, NpcNavigationConfig navigationConfig, LocationRegistryScene locationRegistry, VillageNavMeshLoader navMeshLoader)
         {
             var fontAsset = EnsureFontAsset();
             var referenceText = FindReferenceText(root);
@@ -149,10 +152,10 @@ namespace Hearthvale.Editor.Navigation
             for (var i = 0; i < Specs.Length; i++)
             {
                 var spec = Specs[i];
-                var controller = CreateOrUpdateIdleController(spec);
+                var controller = CreateOrUpdateLocomotionController(spec);
                 var materials = CreateOrUpdateMaterials(spec);
                 definitions[i] = CreateOrUpdateDefinition(spec);
-                prefabs[i] = CreateOrUpdateStaticPrefab(spec, definitions[i], materials, controller);
+                prefabs[i] = CreateOrUpdateAgentPrefab(spec, definitions[i], materials, controller, navigationConfig);
             }
 
             var npcsRoot = root.Find("Npcs");
@@ -161,40 +164,139 @@ namespace Hearthvale.Editor.Navigation
                 throw new InvalidOperationException("Village/Npcs is missing.");
             }
 
-            var residents = new NpcStaticResident[Specs.Length];
             for (var i = 0; i < Specs.Length; i++)
             {
                 var spec = Specs[i];
-                var anchor = FindTransform(root, spec.AnchorPath);
-                if (anchor == null)
+                var agentInstance = EnsureAgentInstance(npcsRoot, prefabs[i], spec, coordinator, worldRuntime, locationRegistry, navMeshLoader, navigationConfig);
+                if (agentInstance == null)
                 {
-                    throw new InvalidOperationException("Anchor missing for static resident: " + spec.AnchorPath);
+                    throw new InvalidOperationException("Failed to ensure agent instance: " + spec.ObjectName);
                 }
-
-                var existing = npcsRoot.Find(spec.ObjectName);
-                var instance = existing != null
-                    ? existing.gameObject
-                    : (GameObject)PrefabUtility.InstantiatePrefab(prefabs[i]);
-                instance.name = spec.ObjectName;
-                instance.transform.SetParent(npcsRoot, false);
-                instance.transform.SetPositionAndRotation(anchor.position, anchor.rotation);
-
-                var resident = instance.GetComponent<NpcStaticResident>();
-                if (resident == null)
-                {
-                    resident = instance.AddComponent<NpcStaticResident>();
-                }
-
-                var animator = instance.GetComponentInChildren<Animator>(true);
-                resident.Configure(definitions[i], animator, worldRuntime);
-                EditorUtility.SetDirty(resident);
-                residents[i] = resident;
             }
 
-            EnsureRosterPanel(root, coordinator, residents, fontAsset, referenceText);
+            EnsureRosterPanel(root, coordinator, fontAsset, referenceText);
+            SetCoordinatorAgents(coordinator, npcsRoot);
             AssetDatabase.SaveAssets();
             EditorUtility.SetDirty(coordinator);
-            Debug.Log("[VillageNpcRosterInstaller] Installed 4 static residents and NPC roster panel.");
+            Debug.Log("[VillageNpcRosterInstaller] Installed 4 full agent residents, 5-agent coordinator and NPC roster panel.");
+        }
+
+        private static GameObject EnsureAgentInstance(Transform npcsRoot, GameObject prefab, StaticResidentSpec spec,
+            NpcSimulationCoordinator coordinator,
+            WorldBootstrap worldRuntime, LocationRegistryScene locationRegistry,
+            VillageNavMeshLoader navMeshLoader, NpcNavigationConfig navigationConfig)
+        {
+            var existing = npcsRoot.Find(spec.ObjectName);
+            GameObject instance;
+            var newlyCreated = false;
+            if (existing == null)
+            {
+                instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                instance.name = spec.ObjectName;
+                instance.transform.SetParent(npcsRoot, false);
+                newlyCreated = true;
+            }
+            else
+            {
+                instance = existing.gameObject;
+                var prefabRoot = PrefabUtility.GetCorrespondingObjectFromSource(instance);
+                if (prefabRoot == null || prefabRoot.name != prefab.name)
+                {
+                    var position = instance.transform.position;
+                    var rotation = instance.transform.rotation;
+                    UnityEngine.Object.DestroyImmediate(instance);
+                    instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                    instance.name = spec.ObjectName;
+                    instance.transform.SetParent(npcsRoot, false);
+                    instance.transform.SetPositionAndRotation(position, rotation);
+                    newlyCreated = true;
+                }
+            }
+
+            // Agents are anchored to their initial work anchor: always align the instance so
+            // PrefabInstance overrides, the registry and the definition stay consistent.
+            var anchorTransform = FindAnchorTransform(npcsRoot.root, spec.AnchorPath);
+            if (anchorTransform != null)
+            {
+                instance.transform.SetPositionAndRotation(anchorTransform.position, anchorTransform.rotation);
+            }
+
+            var agent = instance.GetComponent<NpcRuntimeAgent>();
+            var runtime = instance.GetComponent<NpcNavigationRuntime>();
+            if (agent == null || runtime == null)
+            {
+                throw new InvalidOperationException(spec.ObjectName + " lacks NpcRuntimeAgent/NpcNavigationRuntime.");
+            }
+
+            SetReferenceField(runtime, "config", navigationConfig);
+            SetReferenceField(runtime, "registryScene", locationRegistry);
+            SetReferenceField(runtime, "navMeshLoader", navMeshLoader);
+            SetReferenceField(runtime, "worldRuntime", worldRuntime);
+            SetReferenceField(runtime, "motor", agent.Motor);
+            SetReferenceField(runtime, "animationDriver", agent.AnimationDriver);
+
+            EnsureRoutineDriver(instance, spec, coordinator, worldRuntime, locationRegistry);
+
+            return instance;
+        }
+
+        private static void EnsureRoutineDriver(GameObject instance, StaticResidentSpec spec,
+            NpcSimulationCoordinator coordinator, WorldBootstrap worldRuntime, LocationRegistryScene locationRegistry)
+        {
+            var routineConfigPath = "Assets/_Project/Configs/Npcs/NpcRoutine_" + spec.MaterialPrefix + "_" + spec.ObjectName.Substring(spec.MaterialPrefix.Length) + ".asset";
+            var routineConfig = AssetDatabase.LoadAssetAtPath<NpcRoutineConfigAsset>(routineConfigPath);
+            if (routineConfig == null)
+            {
+                throw new InvalidOperationException("NpcRoutineConfigAsset is missing: " + routineConfigPath);
+            }
+
+            var driver = instance.GetComponent<NpcRoutineDriver>();
+            if (driver == null)
+            {
+                driver = instance.AddComponent<NpcRoutineDriver>();
+            }
+
+            SetReferenceField(driver, "routineConfig", routineConfig);
+            SetReferenceField(driver, "agent", instance.GetComponent<NpcRuntimeAgent>());
+            SetReferenceField(driver, "locationRegistry", locationRegistry);
+            SetReferenceField(driver, "worldRuntime", worldRuntime);
+            SetReferenceField(driver, "simulationCoordinator", coordinator);
+        }
+
+        private static Transform FindAnchorTransform(Transform root, string anchorPath)
+        {
+            var parts = anchorPath.Split('/');
+            var current = root;
+            foreach (var part in parts)
+            {
+                current = current.Find(part);
+                if (current == null) return null;
+            }
+            return current;
+        }
+
+        private static void SetCoordinatorAgents(NpcSimulationCoordinator coordinator, Transform npcsRoot)
+        {
+            var agentOrder = new[] { "FarmerMira", "BlacksmithBran", "MerchantSela", "TavernKeeperOwen", "WoodcutterTomas" };
+            var serialized = new SerializedObject(coordinator);
+            var agents = serialized.FindProperty("npcAgents");
+            agents.arraySize = agentOrder.Length;
+            for (var i = 0; i < agentOrder.Length; i++)
+            {
+                var child = npcsRoot.Find(agentOrder[i]);
+                if (child == null)
+                {
+                    throw new InvalidOperationException("Village/Npcs/" + agentOrder[i] + " is missing.");
+                }
+                var agent = child.GetComponent<NpcRuntimeAgent>();
+                if (agent == null)
+                {
+                    throw new InvalidOperationException(agentOrder[i] + " lacks NpcRuntimeAgent.");
+                }
+                agents.GetArrayElementAtIndex(i).objectReferenceValue = agent;
+            }
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(coordinator);
         }
 
         private static TMP_FontAsset EnsureFontAsset()
@@ -316,45 +418,182 @@ namespace Hearthvale.Editor.Navigation
             return materials;
         }
 
-        private static AnimatorController CreateOrUpdateIdleController(StaticResidentSpec spec)
+        [MenuItem("Tools/Hearthvale/Phase 2/Refresh NPC Locomotion Controllers")]
+        public static void RefreshLocomotionControllers()
+        {
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (!scene.IsValid() || !string.Equals(scene.path, VillageNpcInstaller.VillageScenePath, StringComparison.Ordinal))
+            {
+                scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
+                    VillageNpcInstaller.VillageScenePath, UnityEditor.SceneManagement.OpenSceneMode.Single);
+            }
+
+            var npcs = scene.GetRootGameObjects()[0].transform.Find("Npcs");
+            if (npcs == null)
+            {
+                throw new InvalidOperationException("Village/Npcs is missing.");
+            }
+
+            foreach (var spec in Specs)
+            {
+                var controller = CreateOrUpdateLocomotionController(spec);
+                var prefabPath = "Assets/_Project/Prefabs/Npcs/Npc_" + spec.MaterialPrefix + "_" + spec.ObjectName + ".prefab";
+                var prefab = PrefabUtility.LoadPrefabContents(prefabPath);
+                try
+                {
+                    var animator = prefab.GetComponentInChildren<Animator>(true);
+                    if (animator == null)
+                    {
+                        throw new InvalidOperationException(spec.ObjectName + " prefab has no Animator.");
+                    }
+
+                    animator.runtimeAnimatorController = controller;
+                    PrefabUtility.SaveAsPrefabAsset(prefab, prefabPath);
+                }
+                finally
+                {
+                    PrefabUtility.UnloadPrefabContents(prefab);
+                }
+
+                var instance = npcs.Find(spec.ObjectName);
+                var instanceAnimator = instance != null ? instance.GetComponentInChildren<Animator>(true) : null;
+                if (instanceAnimator == null)
+                {
+                    throw new InvalidOperationException(spec.ObjectName + " scene instance has no Animator.");
+                }
+
+                instanceAnimator.runtimeAnimatorController = controller;
+                EditorUtility.SetDirty(instanceAnimator);
+            }
+
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+            UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[VillageNpcRosterInstaller] Refreshed 4 NPC locomotion controllers.");
+        }
+
+        private static AnimatorController CreateOrUpdateLocomotionController(StaticResidentSpec spec)
         {
             EnsureFolder("Assets/_Project/Animations/Npc");
             var modelPath = "Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/" + spec.ModelFile + ".fbx";
-            var sourceIdle = AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<AnimationClip>()
-                .FirstOrDefault(c => !c.name.StartsWith("__preview__", StringComparison.Ordinal) && c.name.EndsWith("|Idle", StringComparison.Ordinal));
-            if (sourceIdle == null)
+            var sourceClips = AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<AnimationClip>()
+                .Where(c => !c.name.StartsWith("__preview__", StringComparison.Ordinal))
+                .ToArray();
+            var sourceIdle = sourceClips.FirstOrDefault(c => c.name.EndsWith("|Idle", StringComparison.Ordinal));
+            var sourceWalk = sourceClips.FirstOrDefault(c => c.name.EndsWith("|Walk", StringComparison.Ordinal));
+            var sourceRun = sourceClips.FirstOrDefault(c => c.name.EndsWith("|Run", StringComparison.Ordinal));
+            if (sourceIdle == null || sourceWalk == null)
             {
-                throw new InvalidOperationException(spec.ModelFile + " has no |Idle clip.");
+                throw new InvalidOperationException(spec.ModelFile + " requires |Idle and |Walk clips.");
             }
 
-            var clipPath = "Assets/_Project/Animations/Npc/" + spec.MaterialPrefix + "_Idle.anim";
-            var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
-            if (clip == null)
+            var idlePath = "Assets/_Project/Animations/Npc/" + spec.MaterialPrefix + "_Idle.anim";
+            var walkPath = "Assets/_Project/Animations/Npc/" + spec.MaterialPrefix + "_Walk.anim";
+            var runPath = "Assets/_Project/Animations/Npc/" + spec.MaterialPrefix + "_Run.anim";
+            var idle = CreateOrReplaceLoopedClip(sourceIdle, idlePath, spec.MaterialPrefix + "_Idle");
+            var walk = CreateOrReplaceLoopedClip(sourceWalk, walkPath, spec.MaterialPrefix + "_Walk");
+            var run = sourceRun == null ? null : CreateOrReplaceLoopedClip(sourceRun, runPath, spec.MaterialPrefix + "_Run");
+
+            var controllerPath = "Assets/_Project/Animations/Npc/" + spec.MaterialPrefix + "Locomotion.controller";
+            var existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
+            if (IsApprovedLocomotionController(existing, idle, walk, run))
             {
-                clip = UnityEngine.Object.Instantiate(sourceIdle);
-                clip.name = spec.MaterialPrefix + "_Idle";
-                AssetDatabase.CreateAsset(clip, clipPath);
+                return existing;
             }
 
-            var settings = AnimationUtility.GetAnimationClipSettings(clip);
-            settings.loopTime = true;
-            AnimationUtility.SetAnimationClipSettings(clip, settings);
-            EditorUtility.SetDirty(clip);
-
-            var controllerPath = "Assets/_Project/Animations/Npc/" + spec.MaterialPrefix + "Idle.controller";
-            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
-            if (controller == null)
+            if (existing != null)
             {
-                controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
-                controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
-                var stateMachine = controller.layers[0].stateMachine;
-                var state = stateMachine.AddState("Idle");
-                state.motion = clip;
-                stateMachine.defaultState = state;
-                EditorUtility.SetDirty(controller);
+                AssetDatabase.DeleteAsset(controllerPath);
             }
 
+            var controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
+            controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
+            var stateMachine = controller.layers[0].stateMachine;
+            var state = stateMachine.AddState("Locomotion");
+            var blendTree = new BlendTree
+            {
+                name = spec.MaterialPrefix + " Locomotion Blend Tree",
+                blendType = BlendTreeType.Simple1D,
+                blendParameter = "Speed",
+                useAutomaticThresholds = false
+            };
+            blendTree.AddChild(idle, 0f);
+            blendTree.AddChild(walk, NpcSimulationPolicy.WalkSpeedMetersPerSecond);
+            if (run != null)
+            {
+                blendTree.AddChild(run, 4.8f);
+            }
+
+            AssetDatabase.AddObjectToAsset(blendTree, controller);
+            state.motion = blendTree;
+            stateMachine.defaultState = state;
+            EditorUtility.SetDirty(controller);
             return controller;
+        }
+
+        private static AnimationClip CreateOrReplaceLoopedClip(AnimationClip source, string path, string clipName)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+            AnimationClip target;
+            if (existing == null)
+            {
+                target = UnityEngine.Object.Instantiate(source);
+                target.name = clipName;
+                AssetDatabase.CreateAsset(target, path);
+            }
+            else
+            {
+                EditorUtility.CopySerialized(source, existing);
+                existing.name = clipName;
+                target = existing;
+            }
+
+            var settings = AnimationUtility.GetAnimationClipSettings(target);
+            settings.loopTime = true;
+            AnimationUtility.SetAnimationClipSettings(target, settings);
+            EditorUtility.SetDirty(target);
+            return target;
+        }
+
+        private static bool IsApprovedLocomotionController(AnimatorController controller, AnimationClip idle,
+            AnimationClip walk, AnimationClip run)
+        {
+            if (controller == null || controller.parameters == null || controller.parameters.Length != 1 ||
+                controller.layers == null || controller.layers.Length != 1)
+            {
+                return false;
+            }
+
+            var parameter = controller.parameters[0];
+            if (!string.Equals(parameter.name, "Speed", StringComparison.Ordinal) ||
+                parameter.type != AnimatorControllerParameterType.Float)
+            {
+                return false;
+            }
+
+            var stateMachine = controller.layers[0].stateMachine;
+            if (stateMachine == null || stateMachine.states == null || stateMachine.states.Length != 1)
+            {
+                return false;
+            }
+
+            var state = stateMachine.states[0].state;
+            if (state == null || stateMachine.defaultState != state ||
+                !string.Equals(state.name, "Locomotion", StringComparison.Ordinal) || state.motion is not BlendTree blendTree)
+            {
+                return false;
+            }
+
+            var children = blendTree.children;
+            var expectedCount = run == null ? 2 : 3;
+            return string.Equals(blendTree.blendParameter, "Speed", StringComparison.Ordinal) &&
+                   blendTree.blendType == BlendTreeType.Simple1D &&
+                   !blendTree.useAutomaticThresholds &&
+                   children != null && children.Length == expectedCount &&
+                   children[0].motion == idle && Mathf.Abs(children[0].threshold) <= 0.0001f &&
+                   children[1].motion == walk &&
+                   Mathf.Abs(children[1].threshold - NpcSimulationPolicy.WalkSpeedMetersPerSecond) <= 0.0001f &&
+                   (run == null || (children[2].motion == run && Mathf.Abs(children[2].threshold - 4.8f) <= 0.0001f));
         }
 
         private static NpcDefinitionAsset CreateOrUpdateDefinition(StaticResidentSpec spec)
@@ -380,8 +619,8 @@ namespace Hearthvale.Editor.Navigation
             return definition;
         }
 
-        private static GameObject CreateOrUpdateStaticPrefab(StaticResidentSpec spec, NpcDefinitionAsset definition,
-            IReadOnlyList<Material> materials, RuntimeAnimatorController controller)
+        private static GameObject CreateOrUpdateAgentPrefab(StaticResidentSpec spec, NpcDefinitionAsset definition,
+            IReadOnlyList<Material> materials, RuntimeAnimatorController controller, NpcNavigationConfig navigationConfig)
         {
             EnsureFolder("Assets/_Project/Prefabs/Npcs");
             var modelPath = "Assets/ThirdParty/Quaternius/UltimateAnimatedCharacterPack/Models/" + spec.ModelFile + ".fbx";
@@ -441,9 +680,30 @@ namespace Hearthvale.Editor.Navigation
             animator.updateMode = AnimatorUpdateMode.Normal;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
-            var resident = root.AddComponent<NpcStaticResident>();
-            SetReference(resident, "definitionAsset", definition);
-            SetReference(resident, "animator", animator);
+            var characterController = root.AddComponent<CharacterController>();
+            characterController.height = 1.8f;
+            characterController.radius = 0.32f;
+            characterController.center = new Vector3(0f, 0.9f, 0f);
+            characterController.stepOffset = 0.3f;
+            characterController.slopeLimit = 45f;
+            characterController.skinWidth = 0.03f;
+            characterController.minMoveDistance = 0f;
+
+            var motor = root.AddComponent<NpcMotor>();
+            var animationDriver = root.AddComponent<NpcAnimationDriver>();
+            var runtime = root.AddComponent<NpcNavigationRuntime>();
+            var agent = root.AddComponent<NpcRuntimeAgent>();
+
+            SetReferenceField(motor, "controller", characterController);
+            SetReferenceField(animationDriver, "animator", animator);
+            SetReferenceField(runtime, "config", navigationConfig);
+            SetReferenceField(runtime, "motor", motor);
+            SetReferenceField(runtime, "animationDriver", animationDriver);
+            SetReferenceField(agent, "definitionAsset", definition);
+            SetReferenceField(agent, "controller", characterController);
+            SetReferenceField(agent, "motor", motor);
+            SetReferenceField(agent, "animationDriver", animationDriver);
+            SetReferenceField(agent, "navigationRuntime", runtime);
 
             var prefabPath = "Assets/_Project/Prefabs/Npcs/Npc_" + spec.MaterialPrefix + "_" + spec.ObjectName + ".prefab";
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath, out var success);
@@ -456,8 +716,22 @@ namespace Hearthvale.Editor.Navigation
             return prefab;
         }
 
+
+        private static void SetReferenceField(UnityEngine.Object target, string propertyName, UnityEngine.Object value)
+        {
+            var serialized = new SerializedObject(target);
+            var property = serialized.FindProperty(propertyName);
+            if (property == null)
+            {
+                throw new InvalidOperationException(target.GetType().Name + "." + propertyName + " is not serialized.");
+            }
+
+            property.objectReferenceValue = value;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         private static void EnsureRosterPanel(Transform root, NpcSimulationCoordinator coordinator,
-            NpcStaticResident[] residents, TMP_FontAsset fontAsset, TMP_Text referenceText)
+            TMP_FontAsset fontAsset, TMP_Text referenceText)
         {
             var debugCanvas = FindTransform(root, "Village/DebugCanvas") as RectTransform;
             if (debugCanvas == null)
@@ -566,12 +840,6 @@ namespace Hearthvale.Editor.Navigation
             var view = panel.GetComponent<NpcRosterView>();
             SetReference(view, "coordinator", coordinator);
             var serialized = new SerializedObject(view);
-            var residentsProp = serialized.FindProperty("staticResidents");
-            residentsProp.arraySize = residents.Length;
-            for (var i = 0; i < residents.Length; i++)
-            {
-                residentsProp.GetArrayElementAtIndex(i).objectReferenceValue = residents[i];
-            }
 
             var entriesProp = serialized.FindProperty("entries");
             entriesProp.arraySize = entries.Length;

@@ -28,6 +28,7 @@ namespace Hearthvale.Presentation.Navigation
         private bool _hasSupplementalSubmission;
         private string _routineError;
         private bool _callbackFailed;
+        private bool _processingDecisions;
         private long _submittedRevision;
         private AnchorId? _submittedAnchorId;
 
@@ -84,12 +85,14 @@ namespace Hearthvale.Presentation.Navigation
 
             _decisions.Clear();
             var snapshot = _boundSession.CurrentSnapshot;
+            _stateMachine.TryRefreshDynamicTarget(_decisions);
             if (!_stateMachine.TryAdvanceTo(snapshot.TotalGameSeconds, _decisions))
             {
                 RecordUnavailable("NPC activity state cannot advance to the authoritative snapshot.");
                 return;
             }
 
+            _stateMachine.TryRefreshDynamicTarget(_decisions);
             ProcessDecisions();
             ObserveNavigationRuntime();
         }
@@ -215,6 +218,7 @@ namespace Hearthvale.Presentation.Navigation
                 }
 
                 _decisions.Clear();
+                _stateMachine.TryRefreshDynamicTarget(_decisions);
                 if (!_stateMachine.TryAdvanceTo(changed.Snapshot.TotalGameSeconds, _decisions))
                 {
                     _routineError = "NPC activity state cannot advance to the hour boundary.";
@@ -222,6 +226,7 @@ namespace Hearthvale.Presentation.Navigation
                     return;
                 }
 
+                _stateMachine.TryRefreshDynamicTarget(_decisions);
                 ProcessDecisions();
             }
             catch (Exception exception)
@@ -233,18 +238,30 @@ namespace Hearthvale.Presentation.Navigation
 
         private void ProcessDecisions()
         {
-            for (var index = 0; index < _decisions.Count; index++)
+            if (_processingDecisions)
             {
-                var decision = _decisions[index];
-                if (!decision.RequiresNavigation)
-                {
-                    continue;
-                }
-
-                SubmitDecision(decision, isSupplemental: false);
+                return;
             }
 
-            _decisions.Clear();
+            _processingDecisions = true;
+            try
+            {
+                for (var index = 0; index < _decisions.Count; index++)
+                {
+                    var decision = _decisions[index];
+                    if (!decision.RequiresNavigation)
+                    {
+                        continue;
+                    }
+
+                    SubmitDecision(decision, isSupplemental: false);
+                }
+            }
+            finally
+            {
+                _processingDecisions = false;
+                _decisions.Clear();
+            }
         }
 
         private void SubmitDecision(NpcActivityDecision decision, bool isSupplemental)
@@ -290,7 +307,7 @@ namespace Hearthvale.Presentation.Navigation
             }
 
             var legAnchor = decision.ApproachAnchorId ?? decision.TargetAnchorId;
-            var submitted = runtime.TryMoveTo(legAnchor);
+            var submitted = runtime.TryMoveTo(legAnchor, decision.AllowsSharedArrival, allowsNpcDetour: true);
             if (submitted)
             {
                 _submittedRevision = runtime.Revision;
@@ -355,7 +372,14 @@ namespace Hearthvale.Presentation.Navigation
                 if (runtime.State == NpcNavigationState.Failed)
                 {
                     _routineError = "NPC activity navigation command failed: " + runtime.Failure;
+                    var failure = runtime.Failure;
                     _stateMachine.NotifyNavigationFailed();
+                    if (IsRecoverableTavernRouteFailure(failure) &&
+                        _stateMachine.TryRecoverAfterNavigationFailure(_decisions))
+                    {
+                        ProcessDecisions();
+                    }
+
                     return;
                 }
 
@@ -375,6 +399,13 @@ namespace Hearthvale.Presentation.Navigation
 
             if (_stateMachine.NotifyApproachArrived(arrived))
             {
+                _stateMachine.TryRefreshDynamicTarget(_decisions);
+                if (_decisions.Count > 0)
+                {
+                    ProcessDecisions();
+                    return;
+                }
+
                 if (_stateMachine.CurrentTarget.HasValue)
                 {
                     SubmitFinalLeg(_stateMachine.CurrentTarget.Value);
@@ -383,7 +414,11 @@ namespace Hearthvale.Presentation.Navigation
                 return;
             }
 
-            _stateMachine.NotifyArrived(arrived);
+            _stateMachine.NotifyArrived(arrived, _decisions);
+            if (_decisions.Count > 0)
+            {
+                ProcessDecisions();
+            }
         }
 
         private void SubmitFinalLeg(AnchorId target)
@@ -403,7 +438,11 @@ namespace Hearthvale.Presentation.Navigation
                 return;
             }
 
-            var submitted = runtime.TryMoveTo(target);
+            var allowsSharedArrival = _stateMachine != null &&
+                                      _stateMachine.CurrentLegTarget.HasValue &&
+                                      _stateMachine.CurrentLegTarget.Value == target &&
+                                      _stateMachine.CurrentLegAllowsSharedArrival;
+            var submitted = runtime.TryMoveTo(target, allowsSharedArrival, allowsNpcDetour: true);
             if (submitted)
             {
                 _submittedRevision = runtime.Revision;
@@ -435,6 +474,17 @@ namespace Hearthvale.Presentation.Navigation
                    failure == NpcNavigationFailure.NavMeshUnavailable ||
                    failure == NpcNavigationFailure.RegistryUnavailable ||
                    failure == NpcNavigationFailure.InvalidConfiguration;
+        }
+
+        private static bool IsRecoverableTavernRouteFailure(NpcNavigationFailure failure)
+        {
+            return failure == NpcNavigationFailure.PartialPath ||
+                   failure == NpcNavigationFailure.InvalidPath ||
+                   failure == NpcNavigationFailure.PathDeviation ||
+                   failure == NpcNavigationFailure.NavMeshBlocked ||
+                   failure == NpcNavigationFailure.BlockedByObstacle ||
+                   failure == NpcNavigationFailure.Stuck ||
+                   failure == NpcNavigationFailure.TargetOffNavMesh;
         }
 
         private void Unbind()

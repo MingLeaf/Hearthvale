@@ -24,6 +24,7 @@ namespace Hearthvale.Tests.EditMode
         private const string ConfigPath = "Assets/_Project/Configs/NpcNavigationConfig.asset";
         private const string DefinitionPath = "Assets/_Project/Configs/Npcs/Npc_Farmer_Mira.asset";
         private const string RoutineConfigPath = "Assets/_Project/Configs/Npcs/NpcRoutine_Farmer_Mira.asset";
+        private const string OwenRoutineConfigPath = "Assets/_Project/Configs/Npcs/NpcRoutine_TavernKeeper_Owen.asset";
         private const string VillageScenePath = "Assets/_Project/Scenes/Village.unity";
 
         private Scene _scene;
@@ -174,7 +175,7 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(agent, Is.Not.Null);
             var driver = agent.GetComponent<NpcRoutineDriver>();
             Assert.That(driver, Is.Not.Null);
-            Assert.That(root.GetComponentsInChildren<NpcRoutineDriver>(true), Has.Length.EqualTo(1));
+            Assert.That(root.GetComponentsInChildren<NpcRoutineDriver>(true), Has.Length.EqualTo(5));
             var needsTextField = root.Find("DebugCanvas/NpcNavigationPanel/Needs");
             var activityTextField = root.Find("DebugCanvas/NpcNavigationPanel/Activity");
             Assert.That(needsTextField, Is.Not.Null);
@@ -195,11 +196,17 @@ namespace Hearthvale.Tests.EditMode
             float socialWeight,
             string targets,
             string fallback,
-            string approach = null)
+            string approach = null,
+            int startMinute = 0,
+            int endMinute = 0,
+            bool enabled = true)
         {
             Assert.That(definition.TryGetActivity(kind, out var activity), Is.True);
             Assert.That(activity.StartHour, Is.EqualTo(startHour));
             Assert.That(activity.EndHour, Is.EqualTo(endHour));
+            Assert.That(activity.StartMinute, Is.EqualTo(startMinute));
+            Assert.That(activity.EndMinute, Is.EqualTo(endMinute));
+            Assert.That(activity.IsEnabled, Is.EqualTo(enabled));
             Assert.That(activity.FatigueRatePerHour, Is.EqualTo(fatigueRate).Within(0.0001f));
             Assert.That(activity.SocialRatePerHour, Is.EqualTo(socialRate).Within(0.0001f));
             Assert.That(activity.BaseUtility, Is.EqualTo(baseUtility).Within(0.0001f));
@@ -209,6 +216,23 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(actualTargets, Is.EqualTo(targets));
             Assert.That(activity.FallbackTarget?.Value, Is.EqualTo(fallback));
             Assert.That(activity.ApproachTarget?.Value, Is.EqualTo(approach));
+        }
+
+        [Test]
+        public void OwenRoutineConfigUsesSixteenToTwoThirtyAndDisablesSocial()
+        {
+            var routineConfig = AssetDatabase.LoadAssetAtPath<NpcRoutineConfigAsset>(OwenRoutineConfigPath);
+            Assert.That(routineConfig, Is.Not.Null);
+            Assert.That(routineConfig.TryCreateDefinition(out var definition, out var error), Is.True, error);
+            AssertActivity(definition, NpcActivityKind.Work, 16, 2, 8f, -7f, 60f, -20f, -10f,
+                "anchor.tavern.keeper_post", null, null, 0, 30);
+            AssertActivity(definition, NpcActivityKind.TavernSocial, 17, 22, 0f, 20f, 20f, 0f, 100f,
+                "anchor.tavern.seating_01,anchor.tavern.seating_02", "anchor.tavern.entrance",
+                "anchor.tavern.entrance", 0, 0, enabled: false);
+            AssertActivity(definition, NpcActivityKind.HomeRest, 2, 16, -3.5f, 0f, 25f, 15f, 0f,
+                "anchor.tavern.keeper_door", null, null, 30, 0);
+            AssertActivity(definition, NpcActivityKind.LeaveRest, 16, 2, -20f, 0f, 25f, 100f, 0f,
+                "anchor.tavern.keeper_door", null, null, 0, 30);
         }
 
         [Test]
@@ -267,8 +291,8 @@ namespace Hearthvale.Tests.EditMode
         {
             var root = _scene.GetRootGameObjects().Single().transform;
             Assert.That(root.GetComponentsInChildren<NpcSimulationCoordinator>(true), Has.Length.EqualTo(1));
-            Assert.That(root.GetComponentsInChildren<NpcRuntimeAgent>(true), Has.Length.EqualTo(1));
-            Assert.That(root.GetComponentsInChildren<NpcNavigationRuntime>(true), Has.Length.EqualTo(1));
+            Assert.That(root.GetComponentsInChildren<NpcRuntimeAgent>(true), Has.Length.EqualTo(5));
+            Assert.That(root.GetComponentsInChildren<NpcNavigationRuntime>(true), Has.Length.EqualTo(5));
             Assert.That(root.GetComponentsInChildren<LocationRegistryScene>(true), Has.Length.EqualTo(1));
             Assert.That(root.GetComponentsInChildren<VillageNavMeshLoader>(true), Has.Length.EqualTo(1));
             Assert.That(root.GetComponentsInChildren<NavMeshSurface>(true), Has.Length.EqualTo(1));

@@ -30,7 +30,10 @@ namespace Hearthvale.Tests.PlayMode
         [UnityTest]
         public IEnumerator HighFrameRateOneTimesArrivalDoesNotReportStuck()
         {
-            var context = InspectVillage();
+                        var context = InspectVillage();
+DisableAllRoutineDriversExceptMira();
+            DisableNewAgentCharacterControllers();
+
             var routineDriver = context.Agent.GetComponent<NpcRoutineDriver>();
             Assert.That(routineDriver, Is.Not.Null);
             routineDriver.enabled = false;
@@ -66,6 +69,8 @@ namespace Hearthvale.Tests.PlayMode
         [UnityTest]
         public IEnumerator TurningOnlyFramesDoNotAccumulateStuck()
         {
+            DisableAllRoutineDriversExceptMira();
+            DisableNewAgentCharacterControllers();
             // Turning-frame exclusion is verified by the runtime's structural exclusion: the turning
             // branch continues before the stuck window is touched (see MoveAlongPath). This PlayMode
             // test asserts the whole run never fills the 1.0 s window and arrives without Stuck.
@@ -105,7 +110,10 @@ namespace Hearthvale.Tests.PlayMode
         [UnityTest]
         public IEnumerator Seating01ToHouseEntrancePassesSegmentPrecheck()
         {
-            var context = InspectVillage();
+                        var context = InspectVillage();
+DisableAllRoutineDriversExceptMira();
+            DisableNewAgentCharacterControllers();
+
             var routineDriver = context.Agent.GetComponent<NpcRoutineDriver>();
             Assert.That(routineDriver, Is.Not.Null);
             routineDriver.enabled = false;
@@ -150,7 +158,10 @@ namespace Hearthvale.Tests.PlayMode
         [UnityTest]
         public IEnumerator RealPlayerBlockingStillFailsBounded()
         {
-            var context = InspectVillage();
+                        var context = InspectVillage();
+DisableAllRoutineDriversExceptMira();
+            DisableNewAgentCharacterControllers();
+
             var player = context.Root.Find("Player");
             var playerController = player.GetComponent<CharacterController>();
             var target = context.Root.Find("Landmarks/Farm/Anchors/FarmHouseEntrance");

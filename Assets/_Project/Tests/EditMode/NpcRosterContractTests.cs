@@ -102,7 +102,7 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
-        public void StaticResidentPrefabsAreVisualOnlyAndLoopIdle()
+        public void ResidentPrefabsUseLocomotionBlendTree()
         {
             foreach (var (prefix, objectName) in StaticResidents)
             {
@@ -110,16 +110,14 @@ namespace Hearthvale.Tests.EditMode
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
                 Assert.That(prefab, Is.Not.Null, prefabPath);
 
-                var resident = prefab.GetComponent<NpcStaticResident>();
-                Assert.That(resident, Is.Not.Null, "Root must hold NpcStaticResident: " + prefabPath);
-                Assert.That(resident.DefinitionAsset, Is.Not.Null);
-                Assert.That(prefab.GetComponentsInChildren<NpcRuntimeAgent>(true), Is.Empty);
-                Assert.That(prefab.GetComponentsInChildren<NpcMotor>(true), Is.Empty);
-                Assert.That(prefab.GetComponentsInChildren<NpcAnimationDriver>(true), Is.Empty);
-                Assert.That(prefab.GetComponentsInChildren<NpcNavigationRuntime>(true), Is.Empty);
-                Assert.That(prefab.GetComponentsInChildren<NpcRoutineDriver>(true), Is.Empty);
-                Assert.That(prefab.GetComponentsInChildren<CharacterController>(true), Is.Empty);
-                Assert.That(prefab.GetComponentsInChildren<Collider>(true), Is.Empty);
+                Assert.That(prefab.GetComponent("NpcStaticResident"), Is.Null, "NpcStaticResident must be retired: " + prefabPath);
+                Assert.That(prefab.GetComponentsInChildren<NpcRuntimeAgent>(true), Is.Not.Empty, prefabPath);
+                Assert.That(prefab.GetComponentsInChildren<NpcMotor>(true), Is.Not.Empty, prefabPath);
+                Assert.That(prefab.GetComponentsInChildren<NpcAnimationDriver>(true), Is.Not.Empty, prefabPath);
+                Assert.That(prefab.GetComponentsInChildren<NpcNavigationRuntime>(true), Is.Not.Empty, prefabPath);
+                // NpcRoutineDriver is added per instance, not on the prefab.
+                Assert.That(prefab.GetComponentsInChildren<CharacterController>(true), Is.Not.Empty, prefabPath);
+                Assert.That(prefab.GetComponentsInChildren<Collider>(true), Is.Not.Empty, prefabPath);
 
                 var visual = prefab.transform.Find("Visual");
                 Assert.That(visual, Is.Not.Null, "Visual child missing: " + prefabPath);
@@ -131,10 +129,23 @@ namespace Hearthvale.Tests.EditMode
                 var controller = animator.runtimeAnimatorController as AnimatorController;
                 Assert.That(controller, Is.Not.Null);
                 Assert.That(controller.layers[0].stateMachine.states.Length, Is.EqualTo(1));
-                Assert.That(controller.layers[0].stateMachine.states[0].state.motion, Is.TypeOf<AnimationClip>());
-                var idle = (AnimationClip)controller.layers[0].stateMachine.states[0].state.motion;
-                Assert.That(AnimationUtility.GetAnimationClipSettings(idle).loopTime, Is.True);
                 Assert.That(controller.parameters.Any(p => p.name == "Speed" && p.type == AnimatorControllerParameterType.Float), Is.True);
+                var blendTree = controller.layers[0].stateMachine.states[0].state.motion as BlendTree;
+                Assert.That(blendTree, Is.Not.Null, "Resident prefabs must use a locomotion blend tree: " + prefabPath);
+                Assert.That(blendTree.blendParameter, Is.EqualTo("Speed"));
+                Assert.That(blendTree.children.Length, Is.GreaterThanOrEqualTo(2));
+                var idle = blendTree.children[0].motion as AnimationClip;
+                var walk = blendTree.children[1].motion as AnimationClip;
+                Assert.That(idle, Is.Not.Null, "Locomotion blend tree needs an idle clip: " + prefabPath);
+                Assert.That(walk, Is.Not.Null, "Locomotion blend tree needs a walk clip: " + prefabPath);
+                Assert.That(AnimationUtility.GetAnimationClipSettings(idle).loopTime, Is.True);
+                Assert.That(AnimationUtility.GetAnimationClipSettings(walk).loopTime, Is.True);
+                for (var index = 2; index < blendTree.children.Length; index++)
+                {
+                    var run = blendTree.children[index].motion as AnimationClip;
+                    Assert.That(run, Is.Not.Null);
+                    Assert.That(AnimationUtility.GetAnimationClipSettings(run).loopTime, Is.True);
+                }
 
                 var renderer = prefab.GetComponentInChildren<SkinnedMeshRenderer>(true);
                 Assert.That(renderer, Is.Not.Null);
@@ -155,29 +166,28 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(npcs, Is.Not.Null);
             var coordinator = npcs.GetComponent<NpcSimulationCoordinator>();
             Assert.That(coordinator, Is.Not.Null);
-            Assert.That(coordinator.Agents.Count, Is.EqualTo(1));
+            Assert.That(coordinator.Agents.Count, Is.EqualTo(5));
             Assert.That(coordinator.Agents[0].name, Is.EqualTo("FarmerMira"));
 
-            Assert.That(root.GetComponentsInChildren<NpcRuntimeAgent>(true), Has.Length.EqualTo(1));
-            Assert.That(root.GetComponentsInChildren<NpcStaticResident>(true), Has.Length.EqualTo(4));
-            Assert.That(root.GetComponentsInChildren<NpcRoutineDriver>(true), Has.Length.EqualTo(1));
+            Assert.That(root.GetComponentsInChildren<NpcRuntimeAgent>(true), Has.Length.EqualTo(5));
+            Assert.That(root.GetComponentsInChildren<Component>(true).Count(c => c != null && c.GetType().Name == "NpcStaticResident"), Is.EqualTo(0));
+            Assert.That(root.GetComponentsInChildren<NpcRoutineDriver>(true), Has.Length.EqualTo(5));
 
             foreach (var (prefix, objectName) in StaticResidents)
             {
                 var instance = npcs.Find(objectName);
                 Assert.That(instance, Is.Not.Null, objectName);
-                var resident = instance.GetComponent<NpcStaticResident>();
-                Assert.That(resident, Is.Not.Null);
-                Assert.That(instance.GetComponent<CharacterController>(), Is.Null);
-                Assert.That(instance.GetComponentInChildren<Collider>(true), Is.Null);
-                Assert.That(instance.GetComponentInChildren<NpcNavigationRuntime>(true), Is.Null);
-                Assert.That(instance.GetComponentInChildren<NpcRoutineDriver>(true), Is.Null);
+                Assert.That(instance.GetComponent("NpcStaticResident"), Is.Null);
+                Assert.That(instance.GetComponent<CharacterController>(), Is.Not.Null);
+                Assert.That(instance.GetComponent<NpcMotor>(), Is.Not.Null);
+                Assert.That(instance.GetComponent<NpcAnimationDriver>(), Is.Not.Null);
+                Assert.That(instance.GetComponent<NpcNavigationRuntime>(), Is.Not.Null);
+                Assert.That(instance.GetComponent<NpcRoutineDriver>(), Is.Not.Null);
                 var expected = ApprovedRoster.Single(row => row.ObjectName == objectName);
                 var anchorPath = FindAnchorPath(root, expected.AnchorId);
                 Assert.That(anchorPath, Is.Not.Null, expected.AnchorId);
-                Assert.That(Vector3.Distance(instance.position, anchorPath.position), Is.LessThan(0.01f), objectName);
-                Assert.That(resident.InitialFatigue, Is.EqualTo(10f).Within(0.0001f));
-                Assert.That(resident.InitialSocial, Is.EqualTo(60f).Within(0.0001f));
+                var dist = Vector3.Distance(instance.position, anchorPath.position);
+                Assert.That(dist, Is.LessThan(0.01f), objectName + " inst=" + instance.position + " anchor=" + anchorPath.position);
             }
 
             var panel = root.Find("DebugCanvas/NpcRosterPanel");
@@ -186,8 +196,7 @@ namespace Hearthvale.Tests.EditMode
             var view = panel.GetComponent<NpcRosterView>();
             Assert.That(view, Is.Not.Null);
             Assert.That(view.EntryCount, Is.EqualTo(5));
-            Assert.That(view.StaticResidentCount, Is.EqualTo(4));
-
+            
             var legacy = root.Find("DebugCanvas/NpcNavigationPanel");
             Assert.That(legacy, Is.Not.Null);
             Assert.That(legacy.gameObject.activeSelf, Is.True);
@@ -251,16 +260,16 @@ namespace Hearthvale.Tests.EditMode
 
                 var wrongPath = new GameObject("WrongResident");
                 wrongPath.transform.SetParent(root.transform, false);
-                wrongPath.AddComponent<NpcStaticResident>();
+                wrongPath.AddComponent<NpcRuntimeAgent>();
                 Assert.That(RuntimeScenePolicy.TryValidate(root, out var wrongErrors), Is.False);
-                Assert.That(string.Join("\n", wrongErrors), Does.Contain("NpcStaticResident"));
+                Assert.That(string.Join("\n", wrongErrors), Does.Contain("NpcRuntimeAgent"));
                 UnityEngine.Object.DestroyImmediate(wrongPath);
 
                 var sixth = new GameObject("SixthNpc");
                 sixth.transform.SetParent(root.transform.Find("Npcs"), false);
-                sixth.AddComponent<NpcStaticResident>();
+                sixth.AddComponent<NpcRuntimeAgent>();
                 Assert.That(RuntimeScenePolicy.TryValidate(root, out var sixthErrors), Is.False);
-                Assert.That(string.Join("\n", sixthErrors), Does.Contain("NpcStaticResident"));
+                Assert.That(string.Join("\n", sixthErrors), Does.Contain("NpcRuntimeAgent"));
                 UnityEngine.Object.DestroyImmediate(sixth);
 
                 var unapproved = new GameObject("UnapprovedBehaviour");
@@ -298,9 +307,13 @@ namespace Hearthvale.Tests.EditMode
             npcs.AddComponent<NpcSimulationCoordinator>();
             foreach (var (_, objectName) in StaticResidents)
             {
-                var resident = new GameObject(objectName);
-                resident.transform.SetParent(npcs.transform, false);
-                resident.AddComponent<NpcStaticResident>();
+                var agentObj = new GameObject(objectName);
+                agentObj.transform.SetParent(npcs.transform, false);
+                agentObj.AddComponent<NpcRuntimeAgent>();
+                agentObj.AddComponent<NpcMotor>();
+                agentObj.AddComponent<NpcAnimationDriver>();
+                agentObj.AddComponent<NpcNavigationRuntime>();
+                agentObj.AddComponent<NpcRoutineDriver>();
             }
 
             return root;

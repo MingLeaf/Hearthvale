@@ -9,6 +9,7 @@ namespace Hearthvale.Tests.EditMode
     public sealed class NpcNeedsUtilityDomainTests
     {
         private const double SecondsPerHour = 3600d;
+        private const double SecondsPerMinute = 60d;
         private const double SecondsPerDay = 86400d;
         private const double DayOneEightAm = 8d * SecondsPerHour;
 
@@ -320,7 +321,7 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
-        public void TavernSeatingUsesOrderAndFallsBackToEntrance()
+        public void TavernSeatingUsesOrderAndFallsBackToSharedEntrance()
         {
             var occupancy = new AnchorOccupancy();
             var mira = NpcId.Create("npc.test.mira");
@@ -339,24 +340,31 @@ namespace Hearthvale.Tests.EditMode
                 CreateDefinition(CreateDeclaration()),
                 occupancy);
             fallback.TryInitialize(17d * SecondsPerHour, _decisions);
+            Assert.That(fallback.CurrentActivity, Is.EqualTo(NpcActivityKind.TavernSocial));
             Assert.That(fallback.CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.entrance"));
-            fallback.Shutdown();
-            Assert.That(occupancy.TryAcquire(AnchorId.Create("anchor.tavern.entrance"), other), Is.True);
-            var home = AnchorId.Create("anchor.farm.house_entrance");
+            fallback.NotifyCommandSubmitted();
+            Assert.That(fallback.NotifyArrived(AnchorId.Create("anchor.tavern.entrance")), Is.True);
+            Assert.That(fallback.Phase, Is.EqualTo(NpcActivityPhase.Doing));
 
-            var fallbackToHome = new NpcActivityStateMachine(
-                mira,
+            // tavern.entrance is a shared hall area. Even a synthetic legacy claim on that
+            // anchor must not turn it into an exclusive resource or push a guest to HomeRest.
+            Assert.That(occupancy.TryAcquire(AnchorId.Create("anchor.tavern.entrance"), other), Is.True);
+            var secondGuest = new NpcActivityStateMachine(
+                NpcId.Create("npc.test.second_guest"),
                 CreateDefinition(CreateDeclaration()),
                 occupancy);
-            fallbackToHome.TryInitialize(17d * SecondsPerHour, _decisions);
-            Assert.That(fallbackToHome.CurrentActivity, Is.EqualTo(NpcActivityKind.HomeRest));
-            Assert.That(fallbackToHome.CurrentTarget.Value, Is.EqualTo(home));
-            Assert.That(occupancy.IsAvailable(home, mira), Is.True);
-            fallbackToHome.Shutdown();
+            secondGuest.TryInitialize(17d * SecondsPerHour, _decisions);
+            Assert.That(secondGuest.CurrentActivity, Is.EqualTo(NpcActivityKind.TavernSocial));
+            Assert.That(secondGuest.CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.entrance"));
+            secondGuest.NotifyCommandSubmitted();
+            Assert.That(secondGuest.NotifyArrived(AnchorId.Create("anchor.tavern.entrance")), Is.True);
+            Assert.That(secondGuest.Phase, Is.EqualTo(NpcActivityPhase.Doing));
+            Assert.That(occupancy.TryGetOwner(AnchorId.Create("anchor.tavern.entrance"), out var entranceOwner), Is.True);
+            Assert.That(entranceOwner, Is.EqualTo(other), "The shared hall path must not overwrite unrelated occupancy state.");
         }
 
         [Test]
-        public void TavernSocialApproachProducesTwoLegDecisionAndLocksSeatBeforeFirstLeg()
+        public void TavernSocialApproachProducesTwoLegDecisionWithoutLockingSeatBeforeArrival()
         {
             _decisions.Clear();
             var machine = CreateMachine(CreateDeclaration(tavernApproachAnchorId: "anchor.tavern.entrance"), out var occupancy);
@@ -367,8 +375,9 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(decision.TargetAnchorId.Value, Is.EqualTo("anchor.tavern.seating_01"));
             Assert.That(decision.ApproachAnchorId.HasValue, Is.True);
             Assert.That(decision.ApproachAnchorId.Value.Value, Is.EqualTo("anchor.tavern.entrance"));
-            Assert.That(occupancy.TryGetOwner(AnchorId.Create("anchor.tavern.seating_01"), out var owner), Is.True);
-            Assert.That(owner.Value, Is.EqualTo("npc.test.mira"));
+            Assert.That(decision.AllowsSharedArrival, Is.True);
+            Assert.That(occupancy.TryGetOwner(AnchorId.Create("anchor.tavern.seating_01"), out _), Is.False,
+                "A seat must not be reserved before the first NPC actually arrives.");
             Assert.That(machine.CurrentApproach.Value.Value, Is.EqualTo("anchor.tavern.entrance"));
             Assert.That(machine.CurrentLegTarget.Value.Value, Is.EqualTo("anchor.tavern.entrance"));
 
@@ -376,31 +385,42 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(machine.NotifyApproachArrived(AnchorId.Create("anchor.tavern.entrance")), Is.True);
             Assert.That(machine.Phase, Is.EqualTo(NpcActivityPhase.GoTo));
             Assert.That(machine.CurrentLegTarget.Value.Value, Is.EqualTo("anchor.tavern.seating_01"));
+            Assert.That(machine.CurrentLegAllowsSharedArrival, Is.False);
+            Assert.That(occupancy.TryGetOwner(AnchorId.Create("anchor.tavern.seating_01"), out _), Is.False);
 
             machine.NotifyCommandSubmitted();
-            machine.NotifyArrived(AnchorId.Create("anchor.tavern.seating_01"));
+            Assert.That(machine.NotifyArrived(AnchorId.Create("anchor.tavern.seating_01")), Is.True);
             Assert.That(machine.Phase, Is.EqualTo(NpcActivityPhase.Doing));
+            Assert.That(occupancy.TryGetOwner(AnchorId.Create("anchor.tavern.seating_01"), out var owner), Is.True);
+            Assert.That(owner.Value, Is.EqualTo("npc.test.mira"));
             _decisions.Clear();
         }
 
         [Test]
-        public void TavernSocialApproachFullSeatingIsSingleLegToEntrance()
+        public void TavernSocialApproachFullSeatingIsSingleLegToSharedEntrance()
         {
             _decisions.Clear();
             var machine = CreateMachine(CreateDeclaration(tavernApproachAnchorId: "anchor.tavern.entrance"), out var occupancy);
             var other = NpcId.Create("npc.test.other");
             Assert.That(occupancy.TryAcquire(AnchorId.Create("anchor.tavern.seating_01"), other), Is.True);
             Assert.That(occupancy.TryAcquire(AnchorId.Create("anchor.tavern.seating_02"), other), Is.True);
+            Assert.That(occupancy.TryAcquire(AnchorId.Create("anchor.tavern.entrance"), other), Is.True);
             Assert.That(machine.TryInitialize(17d * SecondsPerHour, _decisions), Is.True);
             Assert.That(_decisions.Count, Is.EqualTo(1));
             Assert.That(_decisions[0].Activity, Is.EqualTo(NpcActivityKind.TavernSocial));
             Assert.That(_decisions[0].TargetAnchorId.Value, Is.EqualTo("anchor.tavern.entrance"));
             Assert.That(_decisions[0].ApproachAnchorId.HasValue, Is.False);
+            Assert.That(_decisions[0].AllowsSharedArrival, Is.True);
+            machine.NotifyCommandSubmitted();
+            Assert.That(machine.NotifyArrived(AnchorId.Create("anchor.tavern.entrance")), Is.True);
+            Assert.That(machine.Phase, Is.EqualTo(NpcActivityPhase.Doing));
+            Assert.That(occupancy.TryGetOwner(AnchorId.Create("anchor.tavern.entrance"), out var entranceOwner), Is.True);
+            Assert.That(entranceOwner, Is.EqualTo(other), "Shared entrance must not overwrite or require exclusive ownership.");
             _decisions.Clear();
         }
 
         [Test]
-        public void TavernSocialApproachLegFailureBlocksAndReleasesSeat()
+        public void TavernSocialApproachLegFailureBlocksWithoutClaimingSeat()
         {
             _decisions.Clear();
             var machine = CreateMachine(CreateDeclaration(tavernApproachAnchorId: "anchor.tavern.entrance"), out var occupancy);
@@ -411,6 +431,144 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(machine.Error, Is.EqualTo(NpcActivityError.NavigationFailure));
             Assert.That(occupancy.Count, Is.Zero);
             _decisions.Clear();
+        }
+
+        [Test]
+        public void TavernSeatsClaimOnArrivalAndContentionRetargetsImmediately()
+        {
+            var occupancy = new AnchorOccupancy();
+            var clients = new NpcActivityStateMachine[4];
+            for (var index = 0; index < clients.Length; index++)
+            {
+                var declaration = CreateDeclaration(
+                    homeAnchorId: "anchor.test.home_" + index,
+                    tavernApproachAnchorId: "anchor.tavern.entrance");
+                clients[index] = new NpcActivityStateMachine(
+                    NpcId.Create("npc.test.client_" + index),
+                    CreateDefinition(declaration),
+                    occupancy);
+                _decisions.Clear();
+                Assert.That(clients[index].TryInitialize(17d * SecondsPerHour, _decisions), Is.True);
+                Assert.That(clients[index].CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.seating_01"));
+                ReachFinalTavernLeg(clients[index], _decisions);
+            }
+
+            Assert.That(occupancy.Count, Is.Zero,
+                "All four guests may target seating_01 while en route; no seat is reserved before arrival.");
+
+            _decisions.Clear();
+            Assert.That(clients[0].NotifyArrived(AnchorId.Create("anchor.tavern.seating_01"), _decisions), Is.True);
+            Assert.That(clients[0].Phase, Is.EqualTo(NpcActivityPhase.Doing));
+            Assert.That(_decisions, Is.Empty);
+
+            _decisions.Clear();
+            Assert.That(clients[1].TryRefreshDynamicTarget(_decisions), Is.True);
+            Assert.That(clients[1].CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.seating_02"));
+            Assert.That(_decisions.Count, Is.EqualTo(1));
+            Assert.That(_decisions[0].Reason, Is.EqualTo(NpcActivityDecisionReason.TargetChanged));
+            Assert.That(_decisions[0].TargetAnchorId.Value, Is.EqualTo("anchor.tavern.seating_02"));
+
+            Assert.That(clients[2].TryRefreshDynamicTarget(_decisions), Is.True);
+            Assert.That(clients[3].TryRefreshDynamicTarget(_decisions), Is.True);
+            Assert.That(clients[2].CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.seating_02"));
+            Assert.That(clients[3].CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.seating_02"));
+
+            clients[1].NotifyCommandSubmitted();
+            Assert.That(clients[1].NotifyArrived(AnchorId.Create("anchor.tavern.seating_02")), Is.True);
+            Assert.That(clients[1].Phase, Is.EqualTo(NpcActivityPhase.Doing));
+
+            _decisions.Clear();
+            Assert.That(clients[2].TryRefreshDynamicTarget(_decisions), Is.True);
+            Assert.That(clients[3].TryRefreshDynamicTarget(_decisions), Is.True);
+            Assert.That(clients[2].CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.entrance"));
+            Assert.That(clients[3].CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.entrance"));
+            Assert.That(_decisions.Any(decision =>
+                decision.Reason == NpcActivityDecisionReason.TargetChanged && decision.AllowsSharedArrival), Is.True);
+
+            foreach (var client in new[] { clients[2], clients[3] })
+            {
+                client.NotifyCommandSubmitted();
+                Assert.That(client.NotifyArrived(AnchorId.Create("anchor.tavern.entrance")), Is.True);
+                Assert.That(client.Phase, Is.EqualTo(NpcActivityPhase.Doing));
+            }
+
+            Assert.That(occupancy.TryGetOwner(AnchorId.Create("anchor.tavern.seating_01"), out var seatOneOwner), Is.True);
+            Assert.That(occupancy.TryGetOwner(AnchorId.Create("anchor.tavern.seating_02"), out var seatTwoOwner), Is.True);
+            Assert.That(seatOneOwner, Is.Not.EqualTo(seatTwoOwner));
+            Assert.That(occupancy.TryGetOwner(AnchorId.Create("anchor.tavern.entrance"), out _), Is.False,
+                "Shared entrance guests must not acquire an exclusive owner.");
+            Assert.That(clients.All(client => client.CurrentActivity == NpcActivityKind.TavernSocial), Is.True);
+            Assert.That(clients.Any(client => client.CurrentActivity == NpcActivityKind.HomeRest), Is.False);
+            Assert.That(clients.Where(client => client.CurrentTarget.Value.Value == "anchor.tavern.entrance")
+                .All(client => client.Phase == NpcActivityPhase.Doing), Is.True);
+
+            // A released seat is immediately visible to guests waiting in the shared hall.
+            clients[0].Shutdown();
+            _decisions.Clear();
+            Assert.That(clients[2].TryRefreshDynamicTarget(_decisions), Is.True);
+            Assert.That(clients[2].CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.seating_01"));
+            Assert.That(_decisions.Single().Reason, Is.EqualTo(NpcActivityDecisionReason.TargetChanged));
+            clients[2].NotifyCommandSubmitted();
+            Assert.That(clients[2].NotifyArrived(AnchorId.Create("anchor.tavern.seating_01")), Is.True);
+            Assert.That(occupancy.TryGetOwner(AnchorId.Create("anchor.tavern.seating_01"), out var replacement), Is.True);
+            Assert.That(replacement.Value, Is.EqualTo("npc.test.client_2"));
+        }
+
+        [Test]
+        public void StableTavernHourBoundaryDoesNotReissueTheSameTarget()
+        {
+            var machine = CreateDefaultMachine(out var occupancy);
+            Assert.That(machine.TryInitialize(17d * SecondsPerHour, _decisions), Is.True);
+            ProcessArrivals(machine, _decisions);
+            _decisions.Clear();
+
+            Assert.That(machine.TryAdvanceTo(18d * SecondsPerHour, _decisions), Is.True);
+            Assert.That(_decisions, Is.Empty, "18:00 must not restart a stable TavernSocial target.");
+            Assert.That(machine.CurrentActivity, Is.EqualTo(NpcActivityKind.TavernSocial));
+            Assert.That(machine.CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.seating_01"));
+            Assert.That(machine.Phase, Is.EqualTo(NpcActivityPhase.Doing));
+            Assert.That(occupancy.TryGetOwner(AnchorId.Create("anchor.tavern.seating_01"), out var owner), Is.True);
+            Assert.That(owner.Value, Is.EqualTo("npc.test.mira"));
+        }
+
+        [Test]
+        public void OwenWorksFromSixteenToTwoThirtyAndRestsTheRestOfTheDay()
+        {
+            var declaration = CreateDeclaration(
+                workAnchorId: "anchor.tavern.keeper_post",
+                homeAnchorId: "anchor.tavern.keeper_door",
+                workStartHour: 16,
+                workEndHour: 2,
+                workEndMinute: 30,
+                homeEndHour: 16,
+                homeEndMinute: 0,
+                tavernEnabled: false);
+            var machine = CreateMachine(declaration, out _);
+            var dayOneSixteen = 16d * SecondsPerHour;
+            var dayTwoTwoThirty = SecondsPerDay + 2d * SecondsPerHour + 30d * SecondsPerMinute;
+            var dayTwoSixteen = SecondsPerDay + 16d * SecondsPerHour;
+
+            Assert.That(machine.TryInitialize(dayOneSixteen, _decisions), Is.True);
+            Assert.That(machine.CurrentActivity, Is.EqualTo(NpcActivityKind.Work));
+            Assert.That(machine.CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.keeper_post"));
+            ProcessArrivals(machine, _decisions);
+
+            Assert.That(machine.TryAdvanceTo(dayTwoTwoThirty - SecondsPerMinute, _decisions), Is.True);
+            Assert.That(machine.CurrentActivity, Is.EqualTo(NpcActivityKind.Work));
+            Assert.That(_decisions, Is.Empty);
+
+            Assert.That(machine.TryAdvanceTo(dayTwoTwoThirty, _decisions), Is.True);
+            Assert.That(machine.CurrentActivity, Is.EqualTo(NpcActivityKind.HomeRest));
+            Assert.That(machine.CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.keeper_door"));
+            Assert.That(_decisions.Single().Reason, Is.EqualTo(NpcActivityDecisionReason.ActivityEnded));
+            Assert.That(_decisions.Single().TotalGameSeconds, Is.EqualTo(dayTwoTwoThirty).Within(0.0001d));
+            Assert.That(_decisions.Any(decision => decision.Activity == NpcActivityKind.TavernSocial), Is.False);
+            ProcessArrivals(machine, _decisions);
+
+            Assert.That(machine.TryAdvanceTo(dayTwoSixteen, _decisions), Is.True);
+            Assert.That(machine.CurrentActivity, Is.EqualTo(NpcActivityKind.Work));
+            Assert.That(machine.CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.keeper_post"));
+            Assert.That(_decisions.Single().TotalGameSeconds, Is.EqualTo(dayTwoSixteen).Within(0.0001d));
         }
         [Test]
         public void BlockedStateRetriesOnceAtTheNextDecisionPoint()
@@ -478,6 +636,14 @@ namespace Hearthvale.Tests.EditMode
 
             var coverageGap = CreateDeclaration(homeEndHour: 7);
             AssertInvalid(coverageGap, "no base activity candidate");
+
+            var invalidMinute = CreateDeclaration(workStartMinute: 60);
+            AssertInvalid(invalidMinute, "invalid window");
+
+            var minuteCoverageGap = CreateDeclaration(
+                workStartMinute: 30,
+                homeEndMinute: 0);
+            AssertInvalid(minuteCoverageGap, "Hour 08 has no base activity candidate");
         }
 
         private static NpcActivityStateMachine CreateDefaultMachine(out AnchorOccupancy occupancy)
@@ -527,6 +693,22 @@ namespace Hearthvale.Tests.EditMode
             decisions.Clear();
         }
 
+        private static void ReachFinalTavernLeg(
+            NpcActivityStateMachine machine,
+            List<NpcActivityDecision> decisions)
+        {
+            machine.NotifyCommandSubmitted();
+            if (machine.CurrentApproach.HasValue)
+            {
+                Assert.That(machine.NotifyApproachArrived(machine.CurrentApproach.Value), Is.True);
+                machine.NotifyCommandSubmitted();
+            }
+
+            Assert.That(machine.Phase, Is.EqualTo(NpcActivityPhase.GoTo));
+            Assert.That(machine.CurrentLegTarget.HasValue, Is.True);
+            decisions.Clear();
+        }
+
         private static void AssertInvalid(NpcNeedsUtilityDeclaration declaration, string expected)
         {
             Assert.That(NpcNeedsUtilityDefinition.TryCreate(declaration, out var definition, out var errors), Is.False);
@@ -556,7 +738,22 @@ namespace Hearthvale.Tests.EditMode
             string tavernFallbackAnchorId = "anchor.tavern.entrance",
             string tavernApproachAnchorId = null,
             int homeEndHour = 8,
-            bool duplicateTavernTargets = false)
+            bool duplicateTavernTargets = false,
+            bool workEnabled = true,
+            bool tavernEnabled = true,
+            bool homeEnabled = true,
+            bool leaveEnabled = true,
+            string workAnchorId = "anchor.farm.field_work",
+            string homeAnchorId = "anchor.farm.house_entrance",
+            int workStartHour = 8,
+            int workEndHour = 17,
+            int workStartMinute = 0,
+            int workEndMinute = 0,
+            int tavernStartHour = 17,
+            int tavernEndHour = 22,
+            int tavernStartMinute = 0,
+            int tavernEndMinute = 0,
+            int homeEndMinute = 0)
         {
             var tavernTargets = duplicateTavernTargets
                 ? new[] { "anchor.tavern.seating_01", "anchor.tavern.seating_01" }
@@ -571,19 +768,23 @@ namespace Hearthvale.Tests.EditMode
                 {
                     new NpcActivityOptionDeclaration(
                         NpcActivityKind.Work,
-                        8,
-                        17,
+                        workStartHour,
+                        workEndHour,
                         workFatigueRate,
                         -7f,
                         workBaseUtility,
                         workFatigueUtilityWeight,
                         workSocialDeficitUtilityWeight,
-                        new[] { "anchor.farm.field_work" },
-                        null),
+                        new[] { workAnchorId },
+                        null,
+                        null,
+                        workEnabled,
+                        workStartMinute,
+                        workEndMinute),
                     new NpcActivityOptionDeclaration(
                         NpcActivityKind.TavernSocial,
-                        17,
-                        22,
+                        tavernStartHour,
+                        tavernEndHour,
                         tavernFatigueRate,
                         20f,
                         tavernBaseUtility,
@@ -591,43 +792,206 @@ namespace Hearthvale.Tests.EditMode
                         tavernSocialDeficitUtilityWeight,
                         tavernTargets,
                         tavernFallbackAnchorId,
-                        tavernApproachAnchorId),
+                        tavernApproachAnchorId,
+                        tavernEnabled,
+                        tavernStartMinute,
+                        tavernEndMinute),
                     new NpcActivityOptionDeclaration(
                         NpcActivityKind.HomeRest,
-                        17,
+                        workEndHour,
                         homeEndHour,
                         homeFatigueRate,
                         0f,
                         homeBaseUtility,
                         homeFatigueUtilityWeight,
                         0f,
-                        new[] { "anchor.farm.house_entrance" },
-                        null),
+                        new[] { homeAnchorId },
+                        null,
+                        null,
+                        homeEnabled,
+                        workEndMinute,
+                        homeEndMinute),
                     new NpcActivityOptionDeclaration(
                         NpcActivityKind.LeaveRest,
-                        8,
-                        17,
+                        workStartHour,
+                        workEndHour,
                         leaveFatigueRate,
                         0f,
                         leaveBaseUtility,
                         leaveFatigueUtilityWeight,
                         0f,
-                        new[] { "anchor.farm.house_entrance" },
-                        null)
+                        new[] { homeAnchorId },
+                        null,
+                        null,
+                        leaveEnabled,
+                        workStartMinute,
+                        workEndMinute)
                 });
+        }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+        [Test]
+        public void DisabledActivityIsExcludedFromScoringAndOccupancy()
+        {
+            var declaration = CreateDeclaration(
+                workAnchorId: "anchor.smithy.anvil_work",
+                homeAnchorId: "anchor.residence.east_a.entrance",
+                workStartHour: 8,
+                workEndHour: 17,
+                tavernStartHour: 17,
+                tavernEndHour: 22,
+                tavernEnabled: false);
+            var machine = CreateMachine(declaration, out var occupancy);
+            Assert.That(machine.TryInitialize(DayOneEightAm, _decisions), Is.True);
+            ProcessArrivals(machine, _decisions);
+            Assert.That(machine.CurrentActivity, Is.EqualTo(NpcActivityKind.Work));
+            Assert.That(machine.CurrentTarget.Value.Value, Is.EqualTo("anchor.smithy.anvil_work"));
+
+            Assert.That(machine.TryAdvanceTo(17d * SecondsPerHour, _decisions), Is.True);
+            Assert.That(machine.CurrentActivity, Is.EqualTo(NpcActivityKind.HomeRest));
+            Assert.That(machine.CurrentTarget.Value.Value, Is.EqualTo("anchor.residence.east_a.entrance"));
+            Assert.That(_decisions.Any(d => d.Activity == NpcActivityKind.TavernSocial), Is.False);
+            Assert.That(occupancy.TryGetOwner(AnchorId.Create("anchor.tavern.seating_01"), out _), Is.False);
+            Assert.That(occupancy.TryGetOwner(AnchorId.Create("anchor.tavern.entrance"), out _), Is.False);
+        }
+
+        [Test]
+        public void DisabledTavernStillSatisfiesTwentyFourHourBaseCoverage()
+        {
+            var declaration = CreateDeclaration(tavernEnabled: false);
+            Assert.That(NpcNeedsUtilityDefinition.TryCreate(declaration, out _, out var errors), Is.True,
+                string.Join(" | ", errors));
+        }
+
+        [Test]
+        public void DisabledWorkWithLeaveRestIsRejected()
+        {
+            var declaration = CreateDeclaration(workEnabled: false);
+            Assert.That(NpcNeedsUtilityDefinition.TryCreate(declaration, out _, out var errors), Is.False);
+            Assert.That(errors, Has.Some.Contains("LeaveRest requires its owning Work activity to be enabled."));
+        }
+
+        [Test]
+        public void DisabledBaseActivityLeavingHourWithoutCandidateIsRejected()
+        {
+            var declaration = CreateDeclaration(homeEnabled: false, tavernEnabled: false);
+            Assert.That(NpcNeedsUtilityDefinition.TryCreate(declaration, out _, out var errors), Is.False);
+            Assert.That(errors, Has.Some.Contains("has no base activity candidate"));
+        }
+
+        [Test]
+        public void FiveNpcTavernContentionProducesStableInvariants()
+        {
+            var sharedOccupancy = new AnchorOccupancy();
+            var owenDeclaration = CreateDeclaration(
+                workAnchorId: "anchor.tavern.keeper_post",
+                homeAnchorId: "anchor.tavern.keeper_door",
+                workStartHour: 16,
+                workEndHour: 2,
+                workEndMinute: 30,
+                homeEndHour: 16,
+                tavernEnabled: false);
+            var owen = new NpcActivityStateMachine(
+                NpcId.Create("npc.test.owen"),
+                CreateDefinition(owenDeclaration),
+                sharedOccupancy);
+            Assert.That(owen.TryInitialize(16d * SecondsPerHour, _decisions), Is.True);
+            ProcessArrivals(owen, _decisions);
+
+            const int clientCount = 4;
+            var clients = new NpcActivityStateMachine[clientCount];
+            for (var index = 0; index < clientCount; index++)
+            {
+                var declaration = CreateDeclaration(
+                    workAnchorId: "anchor.test.work_" + index,
+                    homeAnchorId: "anchor.test.home_" + index,
+                    tavernApproachAnchorId: "anchor.tavern.entrance");
+                clients[index] = new NpcActivityStateMachine(
+                    NpcId.Create("npc.test.client_" + index),
+                    CreateDefinition(declaration),
+                    sharedOccupancy);
+                Assert.That(clients[index].TryInitialize(17d * SecondsPerHour, _decisions), Is.True);
+                Assert.That(clients[index].CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.seating_01"));
+                ReachFinalTavernLeg(clients[index], _decisions);
+            }
+
+            Assert.That(sharedOccupancy.TryGetOwner(AnchorId.Create("anchor.tavern.keeper_post"), out var keeperOwner), Is.True);
+            Assert.That(keeperOwner.Value, Is.EqualTo("npc.test.owen"));
+            Assert.That(sharedOccupancy.TryGetOwner(AnchorId.Create("anchor.tavern.seating_01"), out _), Is.False);
+
+            clients[0].NotifyArrived(AnchorId.Create("anchor.tavern.seating_01"), _decisions);
+            clients[1].TryRefreshDynamicTarget(_decisions);
+            clients[2].TryRefreshDynamicTarget(_decisions);
+            clients[3].TryRefreshDynamicTarget(_decisions);
+            Assert.That(clients[1].CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.seating_02"));
+
+            clients[1].NotifyCommandSubmitted();
+            clients[1].NotifyArrived(AnchorId.Create("anchor.tavern.seating_02"), _decisions);
+            clients[2].TryRefreshDynamicTarget(_decisions);
+            clients[3].TryRefreshDynamicTarget(_decisions);
+            Assert.That(clients[2].CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.entrance"));
+            Assert.That(clients[3].CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.entrance"));
+
+            foreach (var client in new[] { clients[2], clients[3] })
+            {
+                client.NotifyCommandSubmitted();
+                Assert.That(client.NotifyArrived(AnchorId.Create("anchor.tavern.entrance")), Is.True);
+            }
+
+            Assert.That(clients.All(client => client.CurrentActivity == NpcActivityKind.TavernSocial), Is.True,
+                "All four guests remain in the tavern activity; no guest is forced to HomeRest.");
+            Assert.That(clients.All(client => client.Phase == NpcActivityPhase.Doing), Is.True);
+            Assert.That(sharedOccupancy.TryGetOwner(AnchorId.Create("anchor.tavern.seating_01"), out var seatOneOwner), Is.True);
+            Assert.That(sharedOccupancy.TryGetOwner(AnchorId.Create("anchor.tavern.seating_02"), out var seatTwoOwner), Is.True);
+            Assert.That(seatOneOwner, Is.Not.EqualTo(seatTwoOwner), "Each seat has a unique owner.");
+            Assert.That(sharedOccupancy.TryGetOwner(AnchorId.Create("anchor.tavern.entrance"), out _), Is.False,
+                "The shared entrance is not an exclusive occupancy slot.");
+            Assert.That(clients.Count(client => client.CurrentTarget.Value.Value == "anchor.tavern.entrance"), Is.EqualTo(2));
+            Assert.That(sharedOccupancy.Count, Is.EqualTo(3),
+                "Only Owen's work anchor and the two seats are exclusive owners.");
+        }
+
+        [Test]
+        public void FullSeatingFallsBackAllGuestsToSharedEntranceWithoutQueue()
+        {
+            const int clientCount = 4;
+            var sharedOccupancy = new AnchorOccupancy();
+            var syntheticOwner = NpcId.Create("npc.test.external");
+            Assert.That(sharedOccupancy.TryAcquire(AnchorId.Create("anchor.tavern.seating_01"), syntheticOwner), Is.True);
+            Assert.That(sharedOccupancy.TryAcquire(AnchorId.Create("anchor.tavern.seating_02"), syntheticOwner), Is.True);
+
+            for (var index = 0; index < clientCount; index++)
+            {
+                var declaration = CreateDeclaration(
+                    homeAnchorId: "anchor.test.home_" + index,
+                    tavernApproachAnchorId: "anchor.tavern.entrance");
+                var client = new NpcActivityStateMachine(
+                    NpcId.Create("npc.test.client_" + index),
+                    CreateDefinition(declaration),
+                    sharedOccupancy);
+                Assert.That(client.TryInitialize(17d * SecondsPerHour, _decisions), Is.True);
+                Assert.That(client.CurrentActivity, Is.EqualTo(NpcActivityKind.TavernSocial));
+                Assert.That(client.CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.entrance"));
+                client.NotifyCommandSubmitted();
+                Assert.That(client.NotifyArrived(AnchorId.Create("anchor.tavern.entrance")), Is.True);
+                Assert.That(client.Phase, Is.EqualTo(NpcActivityPhase.Doing));
+            }
+
+            Assert.That(sharedOccupancy.Count, Is.EqualTo(2),
+                "Shared entrance arrivals do not create extra occupancy owners, queues, or waiting slots.");
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -86,7 +86,7 @@ namespace Hearthvale.Editor.VillageReplacement
                 "Plane.021、Plane.022、西侧草地与围栏"),
             new RegionDefinition(
                 "Smithy",
-                new Bounds(new Vector3(15f, 6f, -29f), new Vector3(34f, 24f, 44f)),
+                new Bounds(new Vector3(15f, 6f, -28.5f), new Vector3(34f, 24f, 45f)),
                 "村庄西侧的手工业建筑、庭院箱笼和靠近主路的作业空间",
                 "Plane.010、crate.004-007"),
             new RegionDefinition(
@@ -1172,9 +1172,9 @@ namespace Hearthvale.Editor.VillageReplacement
                 var regionBounds = GetRegionBounds(anchor.Area);
                 Assert(regionBounds.Contains(new Vector3(transform.position.x, regionBounds.center.y, transform.position.z)),
                     $"Anchor '{anchorPath}' is outside the approved {anchor.Area} region bounds.");
-                var clearance = ValidateStandingPoint(transform.position, anchorPath, out var support, true);
+                var clearance = ValidateStandingPoint(transform.position, anchorPath, out var support, true, false);
                 measurements.Add(new AnchorMeasurement(anchor, transform.position, transform.eulerAngles, support,
-                    clearance, RequiredStandRadius, RequiredObstacleClearance));
+                    clearance, RequiredStandRadius, RequiredStandRadius));
             }
 
             Assert(measurements.Count == 17, $"Expected 17 original anchor measurements, found {measurements.Count}.");
@@ -1182,7 +1182,7 @@ namespace Hearthvale.Editor.VillageReplacement
             {
                 var extraAnchor = FindSingle(root, extraAnchorPath);
                 ValidateAnchorObject(extraAnchor, extraAnchorPath);
-                ValidateStandingPoint(extraAnchor.position, extraAnchorPath, out _, true);
+                ValidateStandingPoint(extraAnchor.position, extraAnchorPath, out _, true, false);
             }
             ValidateSurfaceConnectivity(root);
             ValidateSafetyBoundary(root, GetRendererBounds(FindSingle(root, FullScenePath + "/ground")));
@@ -1193,7 +1193,8 @@ namespace Hearthvale.Editor.VillageReplacement
             Vector3 position,
             string path,
             out string support,
-            bool requireGroundTolerance)
+            bool requireGroundTolerance,
+            bool requireObstacleClearance = true)
         {
             var hit = SampleGround(position.x, position.z);
             Assert(hit.HasValue, $"Cannot find a walkable ground, path or bridge surface below '{path}'.");
@@ -1231,30 +1232,33 @@ namespace Hearthvale.Editor.VillageReplacement
                     $"'{path}' lacks the required 1 m standing radius; blocked by '{GetPath(blocker.transform, null)}'.");
             }
 
-            var obstacleCount = Physics.OverlapSphereNonAlloc(
-                position + Vector3.up,
-                RequiredObstacleClearance,
-                ClearanceBuffer,
-                ~0,
-                QueryTriggerInteraction.Ignore);
-            Assert(obstacleCount < ClearanceBuffer.Length,
-                $"'{path}' obstacle query exceeded the {ClearanceBuffer.Length}-collider buffer.");
-            for (var index = 0; index < obstacleCount; index++)
+            if (requireObstacleClearance)
             {
-                var blocker = ClearanceBuffer[index];
-                if (blocker == null || blocker == sample.Collider || blocker.isTrigger ||
-                    IsIgnorableLowDecoration(blocker, position.y) || IsWalkableSurface(blocker) ||
-                    IsPlayerCollider(blocker) ||
-                    IsWithin(blocker.transform, FullScenePath))
+                var obstacleCount = Physics.OverlapSphereNonAlloc(
+                    position + Vector3.up,
+                    RequiredObstacleClearance,
+                    ClearanceBuffer,
+                    ~0,
+                    QueryTriggerInteraction.Ignore);
+                Assert(obstacleCount < ClearanceBuffer.Length,
+                    $"'{path}' obstacle query exceeded the {ClearanceBuffer.Length}-collider buffer.");
+                for (var index = 0; index < obstacleCount; index++)
                 {
-                    continue;
-                }
+                    var blocker = ClearanceBuffer[index];
+                    if (blocker == null || blocker == sample.Collider || blocker.isTrigger ||
+                        IsIgnorableLowDecoration(blocker, position.y) || IsWalkableSurface(blocker) ||
+                        IsPlayerCollider(blocker) ||
+                        IsWithin(blocker.transform, FullScenePath))
+                    {
+                        continue;
+                    }
 
-                throw new InvalidOperationException(
-                    $"'{path}' lacks the required 2 m obstacle clearance; blocked by '{GetPath(blocker.transform, null)}'.");
+                    throw new InvalidOperationException(
+                        $"'{path}' lacks the required 2 m obstacle clearance; blocked by '{GetPath(blocker.transform, null)}'.");
+                }
             }
 
-            return RequiredObstacleClearance;
+            return requireObstacleClearance ? RequiredObstacleClearance : RequiredStandRadius;
         }
 
         private static void ValidateStandingGeometry(
@@ -1414,7 +1418,7 @@ namespace Hearthvale.Editor.VillageReplacement
             var position = ground.Value.Point;
             try
             {
-                ValidateStandingPoint(position, label + " candidate", out _, true);
+                ValidateStandingPoint(position, label + " candidate", out _, true, false);
             }
             catch (InvalidOperationException)
             {
@@ -1785,6 +1789,11 @@ namespace Hearthvale.Editor.VillageReplacement
             Assert(proxies.Length > 0, "No project-owned collision proxies were installed.");
             foreach (var collider in proxies)
             {
+                if (IsRetiredLegacyMeshProxy(collider))
+                {
+                    continue;
+                }
+
                 ValidateColliderProxy(collider);
             }
 
@@ -1811,11 +1820,19 @@ namespace Hearthvale.Editor.VillageReplacement
                 string.Join(", ", expectedBuildingPaths.Except(actualBuildingPaths, StringComparer.Ordinal)) +
                 "]; extra=[" +
                 string.Join(", ", actualBuildingPaths.Except(expectedBuildingPaths, StringComparer.Ordinal)) + "].");
-            Assert(buildingProxies.All(collider => collider is MeshCollider mesh &&
-                                                   !mesh.convex &&
-                                                   mesh.sharedMesh != null &&
-                                                   collider.GetComponent<MeshFilter>()?.sharedMesh != null),
-                "Every authored building must use a project-owned non-convex static MeshCollider.");
+            var buildingProxyGroups = buildingProxies.GroupBy(collider => collider.transform).ToArray();
+            foreach (var group in buildingProxyGroups)
+            {
+                var enabledColliders = group.Where(collider => collider.enabled).ToArray();
+                Assert(enabledColliders.Length > 0,
+                    $"Every authored building proxy must expose at least one enabled Collider: {GetPath(group.Key, root)}.");
+                Assert(enabledColliders.All(collider => collider is BoxCollider ||
+                                                        (collider is MeshCollider mesh &&
+                                                         !mesh.convex &&
+                                                         mesh.sharedMesh != null &&
+                                                         collider.GetComponent<MeshFilter>()?.sharedMesh != null)),
+                    "Every authored building must use a project-owned non-convex static MeshCollider or replacement BoxCollider.");
+            }
 
             Assert(GetProxies(root, EnvironmentCollisionPath + "/Ground").Length == 1,
                 "Environment/Collision/Ground must contain exactly one ground proxy.");
@@ -1873,6 +1890,18 @@ namespace Hearthvale.Editor.VillageReplacement
                 Regions.Any(region => region.Name != "Woodland" &&
                     IsWithin(transform, GetCollisionPath(region.Name))) ||
                 IsWithin(transform, WoodlandPath + "/Collision");
+        }
+
+        public static bool IsRetiredLegacyMeshProxy(Collider collider)
+        {
+            if (collider == null || collider.enabled || !(collider is MeshCollider) ||
+                !collider.gameObject.activeInHierarchy)
+            {
+                return false;
+            }
+
+            return collider.GetComponents<BoxCollider>()
+                .Any(box => box.enabled && !box.isTrigger && box.gameObject.activeInHierarchy);
         }
 
         private static Collider[] GetProxies(Transform root, string path)

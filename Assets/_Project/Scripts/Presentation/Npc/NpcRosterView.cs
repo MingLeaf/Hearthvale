@@ -30,7 +30,6 @@ namespace Hearthvale.Presentation.Npc
 
         [Header("Data (read-only)")]
         [SerializeField] private NpcSimulationCoordinator coordinator;
-        [SerializeField] private NpcStaticResident[] staticResidents = Array.Empty<NpcStaticResident>();
 
         [Header("Roster")]
         [SerializeField] private Entry[] entries = Array.Empty<Entry>();
@@ -64,7 +63,6 @@ namespace Hearthvale.Presentation.Npc
         private readonly List<string> _history = new List<string>();
 
         public int EntryCount => entries != null ? entries.Length : 0;
-        public int StaticResidentCount => staticResidents != null ? staticResidents.Length : 0;
         public int SelectedIndex => _selectedIndex;
         public int HistoryEntryCount => _history.Count;
 
@@ -181,24 +179,25 @@ namespace Hearthvale.Presentation.Npc
             position = default(Vector3);
             if (index == 0)
             {
-                var agent = coordinator != null ? coordinator.PrimaryAgent : null;
-                if (agent == null)
+                var mira = coordinator != null ? coordinator.PrimaryAgent : null;
+                if (mira == null)
                 {
                     return false;
                 }
 
-                position = agent.transform.position;
+                position = mira.transform.position;
                 return true;
             }
 
-            var staticIndex = index - 1;
-            if (staticResidents == null || staticIndex < 0 || staticIndex >= staticResidents.Length ||
-                staticResidents[staticIndex] == null)
+            var agent = coordinator != null && coordinator.Agents != null && index >= 0 && index < coordinator.Agents.Count
+                ? coordinator.Agents[index]
+                : null;
+            if (agent == null)
             {
                 return false;
             }
 
-            position = staticResidents[staticIndex].transform.position;
+            position = agent.transform.position;
             return true;
         }
 
@@ -324,22 +323,17 @@ namespace Hearthvale.Presentation.Npc
                 SetText(identityText, "身份：" + displayName + " / " + JobZh(occupation) + " / " + npcId);
             }
 
-            if (_selectedIndex == 0)
-            {
-                RefreshMiraDetail();
-            }
-            else
-            {
-                RefreshStaticDetail(_selectedIndex - 1);
-            }
+            RefreshAgentDetail(_selectedIndex);
         }
 
-        private void RefreshMiraDetail()
+        private void RefreshAgentDetail(int index)
         {
-            var agent = coordinator != null ? coordinator.PrimaryAgent : null;
+            var agent = coordinator != null && coordinator.Agents != null && index >= 0 && index < coordinator.Agents.Count
+                ? coordinator.Agents[index]
+                : null;
             if (agent == null)
             {
-                ApplyUnavailableDetail("M:no-agent", "位置：不可用（无模拟 NPC）");
+                ApplyUnavailableDetail("A:" + index + ":no-agent", "位置：不可用（无模拟 NPC）");
                 return;
             }
 
@@ -348,7 +342,7 @@ namespace Hearthvale.Presentation.Npc
             var px = ToHundredths(position.x);
             var py = ToHundredths(position.y);
             var pz = ToHundredths(position.z);
-            var positionKey = "MP:" + px + ":" + py + ":" + pz + ":" + state;
+            var positionKey = "AP:" + index + ":" + px + ":" + py + ":" + pz + ":" + state;
             if (!string.Equals(_lastPositionKey, positionKey, StringComparison.Ordinal))
             {
                 _lastPositionKey = positionKey;
@@ -362,7 +356,7 @@ namespace Hearthvale.Presentation.Npc
                 var needs = driver.CurrentNeeds;
                 var fatigue = ToHundredths(needs.Fatigue);
                 var social = ToHundredths(needs.Social);
-                var needsKey = "MN:" + fatigue + ":" + social;
+                var needsKey = "AN:" + index + ":" + fatigue + ":" + social;
                 if (!string.Equals(_lastNeedsKey, needsKey, StringComparison.Ordinal))
                 {
                     _lastNeedsKey = needsKey;
@@ -374,7 +368,7 @@ namespace Hearthvale.Presentation.Npc
                 var phase = driver.CurrentPhase.ToString();
                 var target = driver.CurrentTarget.HasValue ? driver.CurrentTarget.Value.Value : "-";
                 var error = driver.ActivityError.ToString();
-                var activityKey = "MA:" + activity + ":" + phase + ":" + target + ":" + error;
+                var activityKey = "AA:" + index + ":" + activity + ":" + phase + ":" + target + ":" + error;
                 if (!string.Equals(_lastActivityKey, activityKey, StringComparison.Ordinal))
                 {
                     _lastActivityKey = activityKey;
@@ -384,47 +378,7 @@ namespace Hearthvale.Presentation.Npc
             }
             else
             {
-                ApplyUnavailableDetail("M:no-driver", "ACTIVITY：不可用");
-            }
-        }
-
-        private void RefreshStaticDetail(int staticIndex)
-        {
-            if (staticResidents == null || staticIndex < 0 || staticIndex >= staticResidents.Length || staticResidents[staticIndex] == null)
-            {
-                ApplyUnavailableDetail("S:" + staticIndex + ":missing", "位置：不可用");
-                return;
-            }
-
-            var resident = staticResidents[staticIndex];
-            var position = resident.transform.position;
-            var px = ToHundredths(position.x);
-            var py = ToHundredths(position.y);
-            var pz = ToHundredths(position.z);
-            var positionKey = "SP:" + staticIndex + ":" + px + ":" + py + ":" + pz;
-            if (!string.Equals(_lastPositionKey, positionKey, StringComparison.Ordinal))
-            {
-                _lastPositionKey = positionKey;
-                PositionFormatCount++;
-                SetText(positionText, "位置：(" + FormatHundredths(px) + ", " + FormatHundredths(py) + ", " + FormatHundredths(pz) + ") | 状态：STATIC");
-            }
-
-            var fatigue = ToHundredths(resident.InitialFatigue);
-            var social = ToHundredths(resident.InitialSocial);
-            var needsKey = "SN:" + staticIndex + ":" + fatigue + ":" + social;
-            if (!string.Equals(_lastNeedsKey, needsKey, StringComparison.Ordinal))
-            {
-                _lastNeedsKey = needsKey;
-                NeedsFormatCount++;
-                SetText(needsText, "FATIGUE " + FormatHundredths(fatigue) + " | SOCIAL " + FormatHundredths(social) + " | STATIC");
-            }
-
-            const string staticActivityKey = "SA:static";
-            if (!string.Equals(_lastActivityKey, staticActivityKey, StringComparison.Ordinal))
-            {
-                _lastActivityKey = staticActivityKey;
-                ActivityFormatCount++;
-                SetText(activityText, "ACTIVITY：IDLE / NOT ACTIVE / STATIC");
+                ApplyUnavailableDetail("A:" + index + ":no-driver", "ACTIVITY：不可用");
             }
         }
 
@@ -477,35 +431,33 @@ namespace Hearthvale.Presentation.Npc
 
             if (index == 0)
             {
-                var agent = coordinator != null ? coordinator.PrimaryAgent : null;
-                if (agent == null || !agent.HasResolvedDefinition)
+                var mira = coordinator != null ? coordinator.PrimaryAgent : null;
+                if (mira == null || !mira.HasResolvedDefinition)
                 {
-                    error = agent == null ? "无模拟 NPC" : agent.DefinitionError;
+                    error = mira == null ? "无模拟 NPC" : mira.DefinitionError;
                     return false;
                 }
 
-                var definition = agent.Definition;
-                displayName = definition.DisplayName;
-                occupation = definition.Occupation;
-                npcId = definition.Id.Value;
+                var miraDefinition = mira.Definition;
+                displayName = miraDefinition.DisplayName;
+                occupation = miraDefinition.Occupation;
+                npcId = miraDefinition.Id.Value;
                 return true;
             }
 
-            var staticIndex = index - 1;
-            if (staticResidents == null || staticIndex < 0 || staticIndex >= staticResidents.Length || staticResidents[staticIndex] == null)
+            var agent = coordinator != null && coordinator.Agents != null && index >= 0 && index < coordinator.Agents.Count
+                ? coordinator.Agents[index]
+                : null;
+            if (agent == null || !agent.HasResolvedDefinition)
             {
-                error = "静态居民缺失";
+                error = "NPC 缺失";
                 return false;
             }
 
-            if (!staticResidents[staticIndex].TryGetDefinition(out var staticDefinition, out error))
-            {
-                return false;
-            }
-
-            displayName = staticDefinition.DisplayName;
-            occupation = staticDefinition.Occupation;
-            npcId = staticDefinition.Id.Value;
+            var definition = agent.Definition;
+            displayName = definition.DisplayName;
+            occupation = definition.Occupation;
+            npcId = definition.Id.Value;
             return true;
         }
 

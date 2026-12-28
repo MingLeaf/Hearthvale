@@ -204,7 +204,7 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(message, Does.Contain("exactly one VillageNavMeshLoader; actual=2"));
             Assert.That(message, Does.Contain("exactly one LocationRegistryScene; actual=2"));
             Assert.That(message, Does.Contain("exactly one NpcSimulationCoordinator; actual=2"));
-            Assert.That(message, Does.Contain("exactly one NpcRuntimeAgent; actual=2"));
+            Assert.That(message, Does.Contain("exactly five NpcRuntimeAgent; actual=6"));
         }
 
         [Test]

@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bac8a3a6a609e19499031f950eab0c3c, type: 3}
+  m_Name: NpcRoutine_Blacksmith_Bran
+  m_EditorClassIdentifier:
+  initialFatigue: 10
+  initialSocial: 60
+  leaveEnterFatigueThreshold: 80
+  leaveReturnFatigueThreshold: 40
+  maxLeaveAbsenceHours: 4
+  activities:
+  - activity: 0
+    startHour: 8
+    endHour: 17
+    fatigueRatePerHour: 8
+    socialRatePerHour: -7
+    baseUtility: 60
+    fatigueUtilityWeight: -20
+    socialDeficitUtilityWeight: -10
+    targetAnchorIds:
+    - anchor.smithy.anvil_work
+    fallbackAnchorId:
+    approachAnchorId:
+    enabled: 1
+  - activity: 1
+    startHour: 17
+    endHour: 22
+    fatigueRatePerHour: 0
+    socialRatePerHour: 20
+    baseUtility: 20
+    fatigueUtilityWeight: 0
+    socialDeficitUtilityWeight: 100
+    targetAnchorIds:
+    - anchor.tavern.seating_01
+    - anchor.tavern.seating_02
+    fallbackAnchorId: anchor.tavern.entrance
+    approachAnchorId: anchor.tavern.entrance
+    enabled: 1
+  - activity: 2
+    startHour: 17
+    endHour: 8
+    fatigueRatePerHour: -3.5
+    socialRatePerHour: 0
+    baseUtility: 25
+    fatigueUtilityWeight: 15
+    socialDeficitUtilityWeight: 0
+    targetAnchorIds:
+    - anchor.residence.east_a.entrance
+    fallbackAnchorId:
+    approachAnchorId:
+    enabled: 1
+  - activity: 3
+    startHour: 8
+    endHour: 17
+    fatigueRatePerHour: -20
+    socialRatePerHour: 0
+    baseUtility: 25
+    fatigueUtilityWeight: 100
+    socialDeficitUtilityWeight: 0
+    targetAnchorIds:
+    - anchor.residence.east_a.entrance
+    fallbackAnchorId:
+    approachAnchorId:
+    enabled: 1

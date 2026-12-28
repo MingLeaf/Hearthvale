@@ -31,6 +31,7 @@ namespace Hearthvale.Presentation.Navigation
         private bool _bound;
         private double _stuckSimulationSeconds;
         private NpcSimulationPolicy.StuckWindow _stuckWindow;
+        private int _lastNpcDetourBlockerInstanceId;
         private string _initializationError;
 
         public bool IsConfigured => _configured;
@@ -43,6 +44,7 @@ namespace Hearthvale.Presentation.Navigation
         public LocationId? TargetLocationId => _stateMachine?.TargetLocationId;
         public long Revision => _stateMachine?.Revision ?? 0;
         public int AutomaticReplansRemaining => _stateMachine?.AutomaticReplansRemaining ?? 0;
+        public int NpcDetoursRemaining => _stateMachine?.NpcDetoursRemaining ?? 0;
         public int CornerIndex => _cornerIndex;
         public int CornerCount => _corners.Length;
         public bool HasPath => _hasPath;
@@ -171,6 +173,16 @@ namespace Hearthvale.Presentation.Navigation
 
         public bool TryMoveTo(AnchorId anchorId)
         {
+            return TryMoveTo(anchorId, allowsSharedArrival: false);
+        }
+
+        public bool TryMoveTo(AnchorId anchorId, bool allowsSharedArrival)
+        {
+            return TryMoveTo(anchorId, allowsSharedArrival, allowsNpcDetour: false);
+        }
+
+        public bool TryMoveTo(AnchorId anchorId, bool allowsSharedArrival, bool allowsNpcDetour)
+        {
             if (!TryEnsureContext(out _))
             {
                 return false;
@@ -202,13 +214,19 @@ namespace Hearthvale.Presentation.Navigation
                 verticalToTarget <= config.SupportHeightTolerance &&
                 NpcHeading.IsWithinTolerance(currentYaw, anchor.YawDegrees, config.ArrivalFacingToleranceDegrees);
 
-            if (!_stateMachine.TryBeginCommand(anchor.Id, anchor.LocationId, alreadyAtTarget))
+            if (!_stateMachine.TryBeginCommand(
+                    anchor.Id,
+                    anchor.LocationId,
+                    alreadyAtTarget,
+                    allowsSharedArrival,
+                    allowsNpcDetour))
             {
                 Fail(NpcNavigationFailure.MissingAnchor);
                 return false;
             }
 
             ClearPath();
+            _lastNpcDetourBlockerInstanceId = 0;
             _cornerIndex = -1;
             _stuckSimulationSeconds = 0d;
             _stuckWindow.Reset();
@@ -224,6 +242,7 @@ namespace Hearthvale.Presentation.Navigation
             }
 
             ClearPath();
+            _lastNpcDetourBlockerInstanceId = 0;
             _stuckSimulationSeconds = 0d;
             _stuckWindow.Reset();
             motor.StopHorizontalImmediately();
@@ -238,6 +257,7 @@ namespace Hearthvale.Presentation.Navigation
             }
 
             ClearPath();
+            _lastNpcDetourBlockerInstanceId = 0;
             _stuckSimulationSeconds = 0d;
             _stuckWindow.Reset();
             motor.StopHorizontalImmediately();
@@ -368,6 +388,7 @@ namespace Hearthvale.Presentation.Navigation
             }
 
             ClearPath();
+            _lastNpcDetourBlockerInstanceId = 0;
             _stuckSimulationSeconds = 0d;
             _stuckWindow.Reset();
             if (motor != null)
@@ -430,6 +451,11 @@ namespace Hearthvale.Presentation.Navigation
                 {
                     _cornerIndex++;
                     _currentSegmentRayChecked = false;
+                    continue;
+                }
+
+                if (TryInsertNpcDetour(distanceToCorner))
+                {
                     continue;
                 }
 
@@ -541,6 +567,140 @@ namespace Hearthvale.Presentation.Navigation
             }
 
             return actualDistance;
+        }
+
+        private bool TryInsertNpcDetour(float distanceToCorner)
+        {
+            if (!_stateMachine.AllowsNpcDetour || _stateMachine.NpcDetoursRemaining <= 0 ||
+                _cornerIndex < 0 || _cornerIndex >= _corners.Length)
+            {
+                return false;
+            }
+
+            if (_stateMachine.AllowsSharedArrival &&
+                HorizontalDistance(transform.position, _targetNavPoint) <= NpcSimulationPolicy.SharedArrivalRadiusMeters)
+            {
+                return false;
+            }
+
+            var corner = _corners[_cornerIndex];
+            var toCorner = corner - transform.position;
+            toCorner.y = 0f;
+            if (toCorner.magnitude <= 0.20f)
+            {
+                return false;
+            }
+
+            var direction = toCorner.normalized;
+            if (!_spaceValidator.TryEvaluateStanding(transform.position, config, out var currentCheck))
+            {
+                return false;
+            }
+
+            NpcRuntimeAgent blocker = null;
+            var blockerCenter = Vector3.zero;
+            var nearestAlong = float.PositiveInfinity;
+            var blockerClearance = 0f;
+            var registry = NpcRuntimeAgent.Registry;
+            for (var index = 0; index < registry.Count; index++)
+            {
+                var other = registry[index];
+                if (other == null || ReferenceEquals(other, _agent) || !other.isActiveAndEnabled ||
+                    other.Controller == null || !other.Controller.enabled ||
+                    other.GetInstanceID() == _lastNpcDetourBlockerInstanceId)
+                {
+                    continue;
+                }
+
+                var center = other.Controller.bounds.center;
+                center.y = transform.position.y;
+                var toOther = center - transform.position;
+                toOther.y = 0f;
+                var along = Vector3.Dot(toOther, direction);
+                var clearance = config.ControllerRadius + config.SkinWidth +
+                                other.Controller.radius + other.Controller.skinWidth +
+                                NpcSimulationPolicy.NpcDetourClearanceMarginMeters;
+                if (along <= clearance || along >= distanceToCorner ||
+                    along > NpcSimulationPolicy.NpcDetourLookaheadMeters)
+                {
+                    continue;
+                }
+
+                var projected = transform.position + direction * along;
+                var lateral = HorizontalDistance(center, projected);
+                if (lateral > clearance || along >= nearestAlong)
+                {
+                    continue;
+                }
+
+                blocker = other;
+                blockerCenter = center;
+                nearestAlong = along;
+                blockerClearance = clearance;
+            }
+
+            if (blocker == null || distanceToCorner < nearestAlong + blockerClearance * 1.5f + 0.25f)
+            {
+                return false;
+            }
+
+            var sideA = new Vector3(-direction.z, 0f, direction.x);
+            for (var sideIndex = 0; sideIndex < 2; sideIndex++)
+            {
+                var side = sideIndex == 0 ? sideA : -sideA;
+                var beforeWorld = blockerCenter - direction * blockerClearance + side * blockerClearance;
+                var afterWorld = blockerCenter + direction * blockerClearance + side * blockerClearance;
+                if (!TryResolveDetourPoint(beforeWorld, out var before) ||
+                    !TryResolveDetourPoint(afterWorld, out var after))
+                {
+                    continue;
+                }
+
+                if (!_spaceValidator.TryCheckSegment(currentCheck.NavMeshPosition, before, out _) ||
+                    !_spaceValidator.TryCheckSegment(before, after, out _) ||
+                    !_spaceValidator.TryCheckSegment(after, corner, out _))
+                {
+                    continue;
+                }
+
+                if (!_stateMachine.TryConsumeNpcDetour())
+                {
+                    return false;
+                }
+
+                InsertDetourCorners(before, after);
+                _lastNpcDetourBlockerInstanceId = blocker.GetInstanceID();
+                _stuckWindow.Reset();
+                Debug.Log($"[NpcNavigationRuntime] {_stateMachine.NpcId} detours around {blocker.NpcId} at {blockerCenter:F3} via {before:F3}/{after:F3}.");
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool TryResolveDetourPoint(Vector3 requested, out Vector3 point)
+        {
+            if (!_spaceValidator.TryEvaluateStanding(requested, config, out var check))
+            {
+                point = default;
+                return false;
+            }
+
+            point = check.NavMeshPosition;
+            return true;
+        }
+
+        private void InsertDetourCorners(Vector3 before, Vector3 after)
+        {
+            var old = _corners;
+            var index = _cornerIndex;
+            var expanded = new Vector3[old.Length + 2];
+            Array.Copy(old, 0, expanded, 0, index);
+            expanded[index] = before;
+            expanded[index + 1] = after;
+            Array.Copy(old, index, expanded, index + 2, old.Length - index);
+            _corners = expanded;
+            _currentSegmentRayChecked = false;
         }
 
         private bool TryResolveCurrentPath(out NpcNavigationFailure failure)
@@ -679,6 +839,19 @@ namespace Hearthvale.Presentation.Navigation
 
         private void HandleStuck(Collider collisionCollider)
         {
+            if (_stateMachine.AllowsSharedArrival &&
+                IsNpcCollider(collisionCollider) &&
+                HorizontalDistance(transform.position, _targetNavPoint) <= NpcSimulationPolicy.SharedArrivalRadiusMeters)
+            {
+                // Shared destinations represent an open area, not one exact standing point.
+                // The first NPC reaches the anchor; later arrivals stop on its outer ring when
+                // another CharacterController blocks the remaining gap.
+                _stateMachine.TryMarkArrived();
+                ClearPath();
+                motor.StopHorizontalImmediately();
+                return;
+            }
+
             var reason = IsPlayerCollider(collisionCollider)
                 ? NpcNavigationFailure.BlockedByPlayer
                 : collisionCollider != null
@@ -773,6 +946,11 @@ namespace Hearthvale.Presentation.Navigation
 
             var path = NpcNavigationSpaceValidator.GetPath(collider.transform);
             return path == "Village/Player" || path.StartsWith("Village/Player/", StringComparison.Ordinal);
+        }
+
+        private static bool IsNpcCollider(Collider collider)
+        {
+            return collider != null && collider.GetComponentInParent<NpcRuntimeAgent>() != null;
         }
 
         private enum StandingContext
