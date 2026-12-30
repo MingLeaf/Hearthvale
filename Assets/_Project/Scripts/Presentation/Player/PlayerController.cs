@@ -15,6 +15,7 @@ namespace Hearthvale.Presentation.Player
         [SerializeField] private Transform spawnPoint;
         [SerializeField] private UnityEngine.Camera movementCamera;
         [SerializeField] private WorldBootstrap worldRuntime;
+        [SerializeField] private PlayerApproachController approachController;
 
         private Vector3 _horizontalVelocity;
         private bool _initialized;
@@ -23,9 +24,12 @@ namespace Hearthvale.Presentation.Player
         private bool _cameraBasisFailureLogged;
         private WorldRuntimeSession _lastSession;
         private long _lastConsumedSimulationFrameIndex = -1;
+        private bool _approachActive;
 
         public bool IsInitialized => _initialized;
         public bool ControlEnabled => _controlEnabled;
+        public bool IsApproachActive => _approachActive;
+        public bool IsApproachArmed => approachController != null && approachController.IsArmed;
         public float CurrentHorizontalSpeed => motor != null ? motor.ActualHorizontalSpeed : 0f;
         public Vector3 CurrentHorizontalVelocity => _horizontalVelocity;
         public PlayerInputReader InputReader => inputReader;
@@ -61,6 +65,12 @@ namespace Hearthvale.Presentation.Player
             }
 
             var deltaTime = ResolveSimulationDelta();
+            if (_approachActive)
+            {
+                UpdateApproach(deltaTime);
+                return;
+            }
+
             if (deltaTime <= 0f || !IsFinite(deltaTime))
             {
                 _horizontalVelocity = Vector3.zero;
@@ -115,6 +125,142 @@ namespace Hearthvale.Presentation.Player
             motor.SetHorizontalVelocity(_horizontalVelocity);
             motor.Tick(deltaTime);
             animationDriver.Tick(motor.ActualHorizontalSpeed, deltaTime, CurrentSimulationTimeScale);
+        }
+
+        private void UpdateApproach(float deltaTime)
+        {
+            if (approachController == null)
+            {
+                EndApproach();
+                return;
+            }
+
+            if (!TrySampleApproachIntent(out var manualInput, out var paused))
+            {
+                CancelActiveApproach(DialogueApproachCancelReason.ControlDisabled);
+                return;
+            }
+
+            if (manualInput)
+            {
+                CancelActiveApproach(DialogueApproachCancelReason.ManualInput);
+                if (!paused)
+                {
+                    // Same frame: fall back to normal input handling so held input moves immediately.
+                    Update();
+                }
+
+                return;
+            }
+
+            if (paused)
+            {
+                _horizontalVelocity = Vector3.zero;
+                motor.StopHorizontalImmediately();
+                animationDriver.SetSimulationTimeScale(0f);
+                return;
+            }
+
+            if (!approachController.TryGetStepVelocity(deltaTime, out var desiredVelocity))
+            {
+                EndApproach();
+                return;
+            }
+
+            var hasDesired = desiredVelocity.sqrMagnitude > 0.000001f;
+            var desiredDirection = hasDesired ? desiredVelocity.normalized : Vector3.zero;
+            var targetSpeed = hasDesired ? desiredVelocity.magnitude : 0f;
+            _horizontalVelocity = PlayerLocomotionMath.StepHorizontalVelocity(
+                _horizontalVelocity,
+                desiredDirection,
+                targetSpeed,
+                deltaTime,
+                movementConfig);
+
+            if (desiredDirection.sqrMagnitude > 0.000001f)
+            {
+                transform.rotation = PlayerLocomotionMath.RotateTowardsDirection(
+                    transform.rotation,
+                    desiredDirection,
+                    movementConfig.TurnSpeedDegrees,
+                    deltaTime);
+            }
+
+            motor.SetHorizontalVelocity(_horizontalVelocity);
+            motor.Tick(deltaTime);
+            animationDriver.Tick(motor.ActualHorizontalSpeed, deltaTime, CurrentSimulationTimeScale);
+        }
+
+        /// <summary>
+        /// Shared approach-frame sampling. Returns false when the approach must end (control lost,
+        /// controller missing). Manual input only counts after an unsuppressed zero-intent frame has
+        /// armed the approach; suppressed zero-intent frames (text input focused) never arm it.
+        /// </summary>
+        private bool TrySampleApproachIntent(out bool manualInput, out bool paused)
+        {
+            manualInput = false;
+            // Paused frames still sample intent so manual input can cancel an approach, but the
+            // motor never ticks while paused, so cancellation cannot move the player.
+            paused = CurrentSimulationDelta <= 0f || !IsFinite(CurrentSimulationDelta);
+            if (!_initialized || !_controlEnabled || approachController == null)
+            {
+                return false;
+            }
+
+            inputReader.ReadIntent();
+            // Suppressed samples and the first map-reenabled sample never arm/cancel. Once the machine
+            // has seen an unsuppressed zero frame, a fresh rising edge is a deliberate interruption.
+            var suppressionActive = inputReader.IsSuppressed || !inputReader.IsReadyForApproachArming;
+            manualInput = approachController.ObserveIntent(inputReader.HasFreshManualInput, suppressionActive);
+            return true;
+        }
+
+        public bool TryBeginApproach()
+        {
+            if (!_initialized || !_controlEnabled || _approachActive)
+            {
+                return false;
+            }
+
+            _approachActive = true;
+            _horizontalVelocity = Vector3.zero;
+            motor.StopHorizontalImmediately();
+            animationDriver.ResetSpeed();
+            return true;
+        }
+
+        public void EndApproach()
+        {
+            if (!_approachActive)
+            {
+                return;
+            }
+
+            _approachActive = false;
+            _horizontalVelocity = Vector3.zero;
+            if (motor != null)
+            {
+                motor.StopHorizontalImmediately();
+            }
+
+            if (animationDriver != null)
+            {
+                animationDriver.ResetSpeed();
+            }
+        }
+
+        /// <summary>
+        /// Cancels the active approach through its controller so the dialogue owner receives the
+        /// terminal outcome (status line + pending request cleanup), then clears local approach state.
+        /// </summary>
+        private void CancelActiveApproach(DialogueApproachCancelReason reason)
+        {
+            if (approachController != null && approachController.IsActive)
+            {
+                approachController.CancelApproach(reason);
+            }
+
+            EndApproach();
         }
 
         public bool TryInitialize()
@@ -199,6 +345,11 @@ namespace Hearthvale.Presentation.Player
         public void SetControlEnabled(bool enabled)
         {
             _hasControlAuthorityRequest = true;
+            if (!enabled)
+            {
+                CancelActiveApproach(DialogueApproachCancelReason.ControlDisabled);
+            }
+
             if (!_initialized)
             {
                 _controlEnabled = enabled;
@@ -232,6 +383,7 @@ namespace Hearthvale.Presentation.Player
                 return false;
             }
 
+            CancelActiveApproach(DialogueApproachCancelReason.Disposed);
             if (!motor.TrySnapToSpawn(spawnPoint, out var error))
             {
                 return FailInitialization(error);
@@ -245,6 +397,7 @@ namespace Hearthvale.Presentation.Player
 
         private void OnDisable()
         {
+            CancelActiveApproach(DialogueApproachCancelReason.Disposed);
             if (inputReader != null)
             {
                 inputReader.SetInputEnabled(false);

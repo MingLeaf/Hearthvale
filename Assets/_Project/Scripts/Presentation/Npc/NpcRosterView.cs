@@ -164,9 +164,9 @@ namespace Hearthvale.Presentation.Npc
             }
         }
 
-        private bool TryGetWorldPosition(int index, out Vector3 position)
+        internal bool TryGetNpcTransform(int index, out Transform npcTransform)
         {
-            position = default(Vector3);
+            npcTransform = null;
             if (index == 0)
             {
                 var mira = coordinator != null ? coordinator.PrimaryAgent : null;
@@ -175,7 +175,7 @@ namespace Hearthvale.Presentation.Npc
                     return false;
                 }
 
-                position = mira.transform.position;
+                npcTransform = mira.transform;
                 return true;
             }
 
@@ -187,7 +187,19 @@ namespace Hearthvale.Presentation.Npc
                 return false;
             }
 
-            position = agent.transform.position;
+            npcTransform = agent.transform;
+            return true;
+        }
+
+        private bool TryGetWorldPosition(int index, out Vector3 position)
+        {
+            position = default(Vector3);
+            if (!TryGetNpcTransform(index, out var npcTransform) || npcTransform == null)
+            {
+                return false;
+            }
+
+            position = npcTransform.position;
             return true;
         }
 

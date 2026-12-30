@@ -161,11 +161,11 @@
 ### 7.4 当前 LLM 层实现边界
 
 - 程序集与依赖：`Hearthvale.LLM` 为纯 C# 程序集，`noEngineReferences=true` 且仅引用 `Hearthvale.Core`；不引用 Unity、Presentation、Agents、网络 SDK、Newtonsoft.Json 或 SQLite。依赖方向为 `Core <- LLM`、`Core, World, Agents, LLM <- Presentation`，测试程序集单向引用；不因本轮对话预建 `Cognition` 程序集。
-- Provider 与 Mock 请求：`ILLMProvider` 请求只含 NPC 显示名、职业、固定选项/固定玩家台词、尝试序号与通用修复反馈；不携带历史、记忆、好感度、Needs 或位置。`MockLLMProvider` 确定性、离线、不读 API Key，来源类型为 Mock，并支持测试注入门控/延迟、异常、非法输出和脚本耗尽失败。
+- Provider 与 Mock 请求：`ILLMProvider` 请求只含 NPC 显示名、职业、玩家本次发言文本（自由输入或快捷短语固定台词）、可空 `QuickOptionHint`、尝试序号与通用修复反馈；不携带历史、记忆、好感度、Needs 或位置。`intent`（continue/leave）只由模型响应决定，Mock 按输入文本告别词确定性判定且模板只按解析后意图选择。`MockLLMProvider` 确定性、离线、不读 API Key，来源类型为 Mock，并支持测试注入门控/延迟、异常、非法输出和脚本耗尽失败。
 - 调度参数与终态：默认并发上限 2、排队上限 8、自接受起算 5 秒总超时（覆盖排队与最多两次 Provider 调用）、修复最多 1 次；FIFO，超时/取消/Provider 完成竞争时首个终态获胜。Provider 在线程池执行，后台只写线程安全完成队列；所有者线程每帧最多排空 4 条，稳定帧不调用 Provider、不格式化。Dispose 幂等并丢弃迟到结果；不协作取消的 Provider 在 Task 真正退出前保留并发槽。
 - 响应校验与修复：严格平面 JSON `{text,intent("continue"|"leave")}`；原始上限 4,096 字符、台词 1–200 个 Unicode 文本元素、只清除一个匹配 NPC 名的 ASCII/全角冒号前缀、拒绝控制/换行、ASCII/中文括号与星号动作、拒绝与同 NPC 最近 3 条成功台词规范化后完全相同的文本。仅解析/校验失败触发一次修复；最终失败显示可见系统失败，不发布非法台词、不伪装正常回复、不使用固定兜底。
-- 历史与过期隔离：每 NPC 独立内存历史最多 64 条，记录说话者、文本、意图、来源 Provider/类型、权威世界时间快照与失败原因；场景重载清空且不持久化。请求携带会话 ID、NpcId、修订号、请求 ID，完成仅在全部匹配且未重复时提交；切 NPC 不重定向，旧场景/旧修订/重复完成丢弃。
-- Unity 主线程接线：`NpcDialoguePanelController` 是唯一适配器，挂载于 `Village/DebugCanvas/NpcRosterPanel`；`OnEnable` 负责初始“暂无对话记录”与四按钮 `interactable`，`NpcRosterView` 不写历史或控制按钮；`RuntimeScenePolicy` 仅批准该精确路径。对话链路不触碰 `WorldClock`、`WorldRuntimeSession`、Needs/Utility、日程、导航、锚点占用、Player 或 Camera。
+- 历史与过期隔离：每 NPC 独立内存历史最多 128 条，记录说话者、文本、意图、来源（快捷短语/自由输入/Provider 类型与标识）、权威世界时间快照与失败原因；主面板保留最近 3 个显示位置 + “… 更早 N 条”，独立历史面板显示完整内存历史；场景重载清空且不持久化，历史不进入 Provider 上下文。请求携带会话 ID、NpcId、修订号、请求 ID，完成仅在全部匹配且未重复时提交；切 NPC 不重定向，旧场景/旧修订/重复完成丢弃。
+- Unity 主线程接线：`NpcDialoguePanelController` 是唯一适配器，挂载于 `Village/DebugCanvas/NpcRosterPanel`；`OnEnable` 负责初始“暂无对话记录”与四按钮 `interactable`，`NpcRosterView` 不写历史或控制按钮；`RuntimeScenePolicy` 仅批准该精确路径并窄豁免 TMP 运行时 `DontSave` 辅助对象。`DialoguePlayerInputValidator` 做 Trim/非空/≤100 文本元素/拒绝控制字符；观察/过渡/控制不可用原因经输入框 placeholder 显示而不写状态行，禁用时暂存草稿、恢复时还原。对话链路不触碰 `WorldClock`、`WorldRuntimeSession`、Needs/Utility、日程、导航、锚点占用、NPC 或 Camera；玩家自动接近由 `PlayerApproachController` 经 `CharacterController` 单独驱动，不属对话请求链路。
 
 ## 8. 认知系统
 
@@ -263,6 +263,7 @@
 - 玩家采用 Generic Avatar；Idle/Walk/Run 使用项目自有循环 clip 和 1D Speed Blend Tree。Animator Apply Root Motion 关闭，动画 Speed 来自 CharacterController 实际水平位移而非输入意图。
 - `PlayerInputReader` 独占 Gameplay Map（Move/Sprint），`CameraInputReader` 独占 ObserverCamera 与 ModeControl Map；两者使用各自运行时实例化的 Input Action Asset。控制启用、禁用、按住键恢复、失焦、文本焦点和场景卸载必须通过 Reader/Controller 生命周期对称处理，不保留旧方向、sprint、旋转、缩放或重复回调用。
 - 玩家帧级 movement、gravity、turning、collision advancement 与 Animator playback 从 WorldClock 的暂停状态和 `1x/2x/4x/10x` 倍率派生。暂停冻结玩家，倍率同步缩放玩家和动画；全局 `Time.timeScale` 不被改写。Motor 对放大 delta 使用有上限子步以避免穿透。
+- 自动接近模式：`PlayerController` 在 `Input | Approach` 内部模式间切换，接近仍由 `PlayerController`/`PlayerMotor` 唯一驱动 `CharacterController`，不写 Transform、不传送；目标速度为 `PlayerMovementConfig.SprintSpeed`（4.8 m/s），状态机 `DialogueApproachStateMachine` 纯 C#、`ApproachDockingMath`/`ApproachDockingPlanner` 负责停靠点与折线前瞻；越过拐角平面即推进、约 1.2 m 前瞻转向、停滞按窗口内剩余折线净进展判定 `Blocked`，目标移动最多重算一次；手动输入/切观察/切选中/新请求取消并恢复输入权威，暂停中手动输入取消且不移动；接近开始需先观察一帧未抑制零意图帧才武装（输入框聚焦抑制不武装）。`PlayerInputReader` 在文本焦点时抑制 Gameplay 输入并对外暴露 `IsSuppressed`。
 - 正式相机由 `phase1-camera-system` 接管 `Village/Camera/VillageCamera`，仅使用 Unity 原生 Camera 与项目自有轻量逻辑，不引入 Cinemachine。`CameraSystemController` 统一协调 Resident/Observer 模式、Player `SetControlEnabled` 与输入权限；`CameraRigController` 在 LateUpdate 使用 `Time.unscaledDeltaTime` 驱动跟随、观察和过渡。
 ### 10.3 Camera System 长期边界
 

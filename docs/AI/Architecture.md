@@ -1,7 +1,7 @@
 # Hearthvale AI 开发架构
 
 - 状态：当前实现与后续约束
-- 最后更新：2026-12-28
+- 最后更新：2026-12-30
 
 ## 1. 当前运行架构
 
@@ -12,8 +12,8 @@
 | Core | Hearthvale.Core | 权威世界时钟、时间快照、强类型事件总线、订阅生命周期 |
 | World | Hearthvale.World | WorldBootstrap、WorldRuntimeSession、DayNightCycle、WorldTimeConfig |
 | Agents | Hearthvale.Agents | 纯 C# NPC 身份/StableId、LocationId-AnchorId 注册表、导航状态/失败契约、NpcSimulationPolicy、疲劳/社交需求、Utility 活动选择、`NpcActivityStateMachine` 与 `AnchorOccupancy`（`noEngineReferences`，仅依赖 Core） |
-| LLM | Hearthvale.LLM | 纯 C# `ILLMProvider`/确定性 `MockLLMProvider`、有界异步调度、结构化对话响应解析/校验、一次修复重试、每 NPC 内存对话历史与过期结果隔离（`noEngineReferences`，仅依赖 Core；无网络/API Key） |
-| Presentation | Hearthvale.Presentation | 玩家输入、CharacterController 移动、动画、Camera System、NPC 运行时/导航与需求/活动驱动（`NpcRuntimeAgent`/`NpcMotor`/`NpcAnimationDriver`/`NpcNavigationRuntime`/`NpcSimulationCoordinator`/`NpcRoutineDriver`/`NpcNavigationDebugView`/`NpcRosterView`/`NpcDialoguePanelController`）、World Runtime Debug UI、场景运行策略 |
+| LLM | Hearthvale.LLM | 纯 C# `ILLMProvider`/确定性 `MockLLMProvider`、有界异步调度、结构化对话响应解析/校验、一次修复重试、每 NPC 内存对话历史与过期结果隔离、`DialoguePlayerInputValidator`（Trim/非空/≤100 文本元素/拒绝 C0·DEL·C1）与 `SubmitUtterance` 自由输入契约、`MockLLMProvider` 按输入文本（告别词集合，`OrdinalIgnoreCase`）确定性判定 continue/leave 且模板只按解析后意图选择（`noEngineReferences`，仅依赖 Core；无网络/API Key） |
+| Presentation | Hearthvale.Presentation | 玩家输入、CharacterController 移动、动画、Camera System、NPC 运行时/导航与需求/活动驱动（`NpcRuntimeAgent`/`NpcMotor`/`NpcAnimationDriver`/`NpcNavigationRuntime`/`NpcSimulationCoordinator`/`NpcRoutineDriver`/`NpcNavigationDebugView`/`NpcRosterView`/`NpcDialoguePanelController`/`PlayerApproachController`/`DialogueApproachStateMachine`/`ApproachDockingMath`/`ApproachDockingPlanner`）、World Runtime Debug UI、场景运行策略 |
 | Editor | Hearthvale.ProjectFoundation.Editor | 美术导入、场景搭建、空间诊断、NavMesh 本地烘焙/Validator、NPC 安装与证据捕获、构建命令、AI 环境自启动 |
 | Tests | EditModeTests、PlayModeTests | 纯规则、场景合同、Prefab/Asset 合同、运行集成和证据捕获测试 |
 
@@ -40,13 +40,13 @@ Village 根下当前关键子树：
 - DebugCanvas：唯一 RuntimeDebugUI。
 - EventSystem：Input System UI 输入模块。
 - AuthorLayout、Landmarks、Environment、Spawn：作者布局和锚点。
-- Player：唯一玩家实例，包含 CharacterController、PlayerInputReader、PlayerMotor、PlayerAnimationDriver、PlayerController 和视觉子层。
+- Player：唯一玩家实例，包含 CharacterController、PlayerInputReader、PlayerMotor、PlayerAnimationDriver、PlayerController、`PlayerApproachController`（只绑 `PlayerController` + `NpcNavigationConfig`，validator 内部 new）和视觉子层。
 - Camera：唯一 `CameraSystemController`/`CameraInputReader`/`RuntimeModeUI` 与 `CameraRigController`/`CameraOcclusionFade`；Resident 安全弹簧臂不变；Observer 撞墙响应（2026-12-20）使用切向滑动 + 临时自动抬升（`observerCollisionLiftMaxHeight=24m`、`observerCollisionLiftSmoothTime=0.14s`），保持不穿模且不污染请求位姿。
 - Navigation：唯一 `LocationRegistryScene`、`NavMeshSurface`（`agentTypeID=0`，`buildHeightMesh=true`，场景 `navMeshData=null`）与 `VillageNavMeshLoader`；运行时从 `Resources/Navigation/VillageNavMesh` 加载本地生成 NavMeshData（`Assets/_Project/Navigation/` 在 Git ignored，重建见 `docs/evidence/phase2-npc-runtime-navigation/LOCAL_NAVIGATION_REBUILD.md`）。
-- Npcs：唯一 `NpcSimulationCoordinator` 与 5 名完整 `NpcRuntimeAgent`（顺序：`FarmerMira` = `npc.farmer.mira`、`BlacksmithBran`、`MerchantSela`、`TavernKeeperOwen`、`WoodcutterTomas`），每人 `CharacterController` + `NpcMotor` + `NpcAnimationDriver` + `NpcNavigationRuntime` + `NpcRoutineDriver` 与独立 `NpcRoutineConfigAsset`，各自 Idle/Walk/Run Locomotion；`NpcSimulationCoordinator` 拥有共享 `AnchorOccupancy`。`NpcStaticResident` 已删除。`Village/DebugCanvas/NpcRosterPanel` 的 `NpcRosterView` 为玩家可见中文名册（Noto Sans SC，默认可见、"村民"切换），5 条目统一读真实 `NpcRoutineDriver` NEEDS/ACTIVITY；同路径的 `NpcDialoguePanelController` 独占初始空历史、四个固定选项按钮的可交互性、主线程完成排空与按 NPC 隔离的内存历史，默认仅使用离线 `MockLLMProvider` 并明确标注 `MOCK`/Provider 来源；旧 `NpcNavigationPanel` 以 CanvasGroup 隐藏。
+- Npcs：唯一 `NpcSimulationCoordinator` 与 5 名完整 `NpcRuntimeAgent`（顺序：`FarmerMira` = `npc.farmer.mira`、`BlacksmithBran`、`MerchantSela`、`TavernKeeperOwen`、`WoodcutterTomas`），每人 `CharacterController` + `NpcMotor` + `NpcAnimationDriver` + `NpcNavigationRuntime` + `NpcRoutineDriver` 与独立 `NpcRoutineConfigAsset`，各自 Idle/Walk/Run Locomotion；`NpcSimulationCoordinator` 拥有共享 `AnchorOccupancy`。`NpcStaticResident` 已删除。`Village/DebugCanvas/NpcRosterPanel` 的 `NpcRosterView` 为玩家可见中文名册（Noto Sans SC，默认可见、"村民"切换），5 条目统一读真实 `NpcRoutineDriver` NEEDS/ACTIVITY；同路径的 `NpcDialoguePanelController` 独占初始空历史、四个固定选项按钮的可交互性、主线程完成排空与按 NPC 隔离的内存历史，并新增中文 `TMP_InputField` 自由输入（回车/发送按钮）、四个快捷短语按钮、独立历史面板（`ScrollRect`+`TMP`+关闭按钮，默认隐藏、上限 128 条、主面板保留最近 3 条 + `… 更早 N 条`）与状态行；居民稳定态才可发起对话，超 2.5m（仅 XZ）时经 `PlayerApproachController` 自动接近后提交；`PlayerInputReader` 在文本聚焦/失焦时抑制玩家移动输入，默认仅使用离线 `MockLLMProvider` 并明确标注 `MOCK`/Provider 来源；旧 `NpcNavigationPanel` 以 CanvasGroup 隐藏。
 - DebugCanvas/NpcNavigationPanel：`NpcNavigationDebugView`（DEBUG COMMAND ONLY 的锚点移动/取消/测试路线、NPC 状态与只读 NEEDS/ACTIVITY 行，含 VIA approach 锚点）。
 
-World Runtime 提供暂停、恢复和 1x/2x/4x/10x 时间。玩家、相机与 NPC 行为消费 `WorldRuntimeSession` 提供的权威时间和模拟步长，不使用全局 `Time.timeScale` 建立第二时钟。`phase2-npc-runtime-navigation` 已落地 Npc Runtime 与室外导航；`phase2-npc-daily-routine` 已于 2026-12-21 落地确定性日常作息；`phase2-npc-needs-utility` 已于 2026-12-25 将米拉日常行为升级为疲劳/社交双需求 + Utility 活动选择（Work/TavernSocial/HomeRest/LeaveRest，`anchor.tavern.entrance` approach 两腿，`AnchorOccupancy` 满座回退），决策在 `Hearthvale.Agents`（`noEngineReferences`），`NpcRoutineDriver` 调用现有导航命令并管理活动状态机；`phase2-village-npc-roster` 已于 2026-12-26 接入五名 NPC 名册、21 锚点与中文 NPC 面板（旧调试面板已隐藏）；`phase2-npc-roster-behavior` 已于 2026-12-28 将四名新 NPC 升级为完整 agent，5 人共享 `AnchorOccupancy`：酒馆两座先到先得（实际抵达时抢占、不预占）、`anchor.tavern.entrance` 为共享大厅不登记 owner、目标实时刷新；正式 Routine 命令有界绕行其他活跃 NPC（每命令最多 3 次，保持真实碰撞）；欧文 Work `16:00–02:30`/`TavernSocial` 禁用；1m 净空统一与人工复核 BoxCollider 建筑代理；4 名新 NPC 各自 Locomotion 动画。`phase3-llm-provider-dialogue` 当前实现离线 Mock LLM、确定性异步调度、结构化响应校验、失败/超时/取消可见和每 NPC 内存历史；真实 LLM/Provider、自由文本、记忆/RAG、委托执行、Behavior Tree、回家/睡眠抽象室内状态、经济、好感度与持久化尚未实现。（最后更新：2026-12-28）
+World Runtime 提供暂停、恢复和 1x/2x/4x/10x 时间。玩家、相机与 NPC 行为消费 `WorldRuntimeSession` 提供的权威时间和模拟步长，不使用全局 `Time.timeScale` 建立第二时钟。`phase2-npc-runtime-navigation` 已落地 Npc Runtime 与室外导航；`phase2-npc-daily-routine` 已于 2026-12-21 落地确定性日常作息；`phase2-npc-needs-utility` 已于 2026-12-25 将米拉日常行为升级为疲劳/社交双需求 + Utility 活动选择（Work/TavernSocial/HomeRest/LeaveRest，`anchor.tavern.entrance` approach 两腿，`AnchorOccupancy` 满座回退），决策在 `Hearthvale.Agents`（`noEngineReferences`），`NpcRoutineDriver` 调用现有导航命令并管理活动状态机；`phase2-village-npc-roster` 已于 2026-12-26 接入五名 NPC 名册、21 锚点与中文 NPC 面板（旧调试面板已隐藏）；`phase2-npc-roster-behavior` 已于 2026-12-28 将四名新 NPC 升级为完整 agent，5 人共享 `AnchorOccupancy`：酒馆两座先到先得（实际抵达时抢占、不预占）、`anchor.tavern.entrance` 为共享大厅不登记 owner、目标实时刷新；正式 Routine 命令有界绕行其他活跃 NPC（每命令最多 3 次，保持真实碰撞）；欧文 Work `16:00–02:30`/`TavernSocial` 禁用；1m 净空统一与人工复核 BoxCollider 建筑代理；4 名新 NPC 各自 Locomotion 动画。`phase3-llm-provider-dialogue` 实现离线 Mock LLM、确定性异步调度、结构化响应校验、失败/超时/取消可见和每 NPC 内存历史；`phase3-dialogue-input-approach` 已于 2026-12-30 经负责人人工复验通过并归档，提供中文自由输入（`TMP_InputField` + 回车/发送，Intent 由模型按文本判定）、四个快捷短语、独立历史面板（上限 128 条）与 `PlayerApproachController` 自动接近后提交（接近用 `PlayerMovementConfig.SprintSpeed`=4.8 m/s、仅按 XZ 2.5m 判定、居民模式限定、观察模式锁定并显示原因、停滞/超时/不可达可见失败且最多一次重算）。真实 LLM/Provider、NPC↔NPC 对话与会话模型、记忆/RAG、委托执行、Behavior Tree、经济、好感度与持久化仍未实现。（最后更新：2026-12-30）
 
 ## 3. 目标模块架构
 

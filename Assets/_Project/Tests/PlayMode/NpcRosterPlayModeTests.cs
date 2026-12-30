@@ -170,6 +170,44 @@ namespace Hearthvale.Tests.PlayMode
                 Assert.That(controller.DialogueButton(i), Is.Not.Null);
                 Assert.That(controller.DialogueButton(i).interactable, Is.True);
             }
+
+            // 7.1: free-text input, send/history buttons, status line and hidden history panel semantics.
+            var inputField = controller.DialogueInputField;
+            Assert.That(inputField, Is.Not.Null, "DialogueInput TMP_InputField");
+            Assert.That(inputField.interactable, Is.True, "DialogueInput interactable in stable resident mode");
+            Assert.That(inputField.lineType, Is.EqualTo(TMP_InputField.LineType.SingleLine), "single line input");
+            Assert.That(inputField.richText, Is.False, "richText off");
+            Assert.That(inputField.characterLimit, Is.EqualTo(0), "no character limit on the component (validator owns the 100 limit)");
+            Assert.That(inputField.text, Is.Empty, "input starts empty");
+            Assert.That(inputField.textComponent, Is.Not.Null, "input text component");
+            Assert.That(inputField.textComponent.font, Is.Not.Null, "input font");
+            Assert.That(inputField.textComponent.font.name, Does.Contain("NotoSansSC"), "input uses Noto Sans SC");
+            Assert.That(controller.SendButton, Is.Not.Null, "SendButton");
+            Assert.That(controller.SendButton.interactable, Is.True, "SendButton interactable in stable resident mode");
+            Assert.That(controller.HistoryButton, Is.Not.Null, "HistoryButton");
+            Assert.That(controller.HistoryButton.interactable, Is.True, "HistoryButton interactable");
+            Assert.That(controller.StatusText, Is.Not.Null, "DialogueStatus");
+            Assert.That(controller.StatusText.text, Is.Empty, "no status reason in stable resident mode");
+            Assert.That(controller.HistoryPanelRoot, Is.Not.Null, "independent history panel exists");
+            Assert.That(controller.HistoryPanelRoot.activeSelf, Is.False, "history panel starts hidden");
+            Assert.That(controller.HistoryTitleText, Is.Not.Null);
+            Assert.That(controller.HistoryBodyText, Is.Not.Null);
+            Assert.That(controller.HistoryCloseButton, Is.Not.Null);
+            Assert.That(controller.HistoryScrollRect, Is.Not.Null);
+            Assert.That(controller.HistoryScrollRect.vertical, Is.True, "history scrolls vertically");
+            Assert.That(controller.HistoryScrollRect.horizontal, Is.False, "history does not scroll horizontally");
+
+            controller.HistoryButton.onClick.Invoke();
+            yield return null;
+            Assert.That(controller.HistoryPanelOpen, Is.True, "history button opens the panel");
+            Assert.That(controller.HistoryPanelRoot.activeSelf, Is.True);
+            Assert.That(controller.HistoryTitleText.text, Does.Contain("米拉"), "history title follows selected NPC");
+            Assert.That(controller.HistoryBodyText.text, Is.EqualTo("暂无对话记录"));
+            controller.HistoryCloseButton.onClick.Invoke();
+            yield return null;
+            Assert.That(controller.HistoryPanelOpen, Is.False, "close button hides the panel");
+            Assert.That(controller.HistoryPanelRoot.activeSelf, Is.False);
+            Assert.That(controller.ApproachController.PlanCallCount, Is.EqualTo(0), "no pathfinding without a submit");
         }
 
         [UnityTest]
@@ -208,9 +246,11 @@ namespace Hearthvale.Tests.PlayMode
 
             for (var index = 0; index < 4; index++)
             {
+                PlacePlayerWithinTalkDistance(context, selectedAgent);
                 var before = controller.HistoryEntryCount;
                 Assert.That(controller.DialogueButton(index).interactable, Is.True, "button " + index);
                 controller.DialogueButton(index).onClick.Invoke();
+                Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"), "in-range submit must not approach " + index);
                 yield return WaitUntil(
                     () => controller.HistoryEntryCount >= before + 2 &&
                           controller.RuntimeForTests.GetPendingRequestId(selectedNpcId) == 0,
@@ -218,7 +258,11 @@ namespace Hearthvale.Tests.PlayMode
                 Assert.That(controller.HistoryEntryCount, Is.GreaterThanOrEqualTo(before + 2), "reply " + index);
                 Assert.That(controller.HistoryText.text, Does.Contain("MOCK"), "source " + index);
                 Assert.That(controller.HistoryText.text, Does.Contain("MockLLMProvider"), "provider " + index);
+                Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"), "no approach status after reply " + index);
             }
+
+            Assert.That(controller.ApproachController.PlanCallCount, Is.EqualTo(0), "in-range submits must not pathfind");
+            Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"), "status line never shows approach");
 
             var conversation = controller.RuntimeForTests.GetConversation(selectedNpcId);
             Assert.That(conversation.Messages.Count, Is.EqualTo(8));

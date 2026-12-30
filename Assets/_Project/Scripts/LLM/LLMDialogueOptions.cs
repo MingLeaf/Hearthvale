@@ -11,7 +11,7 @@ namespace Hearthvale.LLM
         public int MaxRawPayloadCharacters { get; set; } = 4096;
         public int MaxSpokenTextElements { get; set; } = 200;
         public int RecentDuplicateWindow { get; set; } = 3;
-        public int MaxHistoryEntriesPerNpc { get; set; } = 64;
+        public int MaxHistoryEntriesPerNpc { get; set; } = 128;
         public int MaxVisibleHistoryEntries { get; set; } = 3;
         public int MaxCompletionsDrainedPerFrame { get; set; } = 4;
 

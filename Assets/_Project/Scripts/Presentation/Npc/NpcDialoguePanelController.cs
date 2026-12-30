@@ -3,6 +3,8 @@ using System.Text;
 using Hearthvale.Agents;
 using Hearthvale.Core.WorldTime;
 using Hearthvale.LLM;
+using Hearthvale.Presentation.CameraSystem;
+using Hearthvale.Presentation.Player;
 using Hearthvale.World;
 using TMPro;
 using UnityEngine;
@@ -12,8 +14,9 @@ using UnityEngine.UI;
 namespace Hearthvale.Presentation.Npc
 {
     /// <summary>
-    /// Main-thread adapter for the turn-based mock dialogue panel. Owns the initial empty
-    /// history state and dialogue button interactability; NpcRosterView only renders roster data.
+    /// Main-thread adapter for the dialogue panel: free-text input, four quick phrase buttons,
+    /// independent history panel, observer/resident gating and the approach-then-submit flow.
+    /// NpcRosterView only renders roster data; PlayerController stays the only movement authority.
     /// </summary>
     [DefaultExecutionOrder(130)]
     [DisallowMultipleComponent]
@@ -23,10 +26,26 @@ namespace Hearthvale.Presentation.Npc
         [SerializeField] private WorldBootstrap worldRuntime;
         [SerializeField] private TMP_Text historyText;
         [SerializeField] private Button[] dialogueButtons = Array.Empty<Button>();
+        [SerializeField] private TMP_InputField dialogueInputField;
+        [SerializeField] private Button sendButton;
+        [SerializeField] private Button historyButton;
+        [SerializeField] private TMP_Text statusText;
+        [SerializeField] private GameObject historyPanelRoot;
+        [SerializeField] private TMP_Text historyTitleText;
+        [SerializeField] private TMP_Text historyBodyText;
+        [SerializeField] private Button historyCloseButton;
+        [SerializeField] private ScrollRect historyScrollRect;
+        [SerializeField] private PlayerController playerController;
+        [SerializeField] private CameraSystemController cameraSystem;
+        [SerializeField] private PlayerApproachController approachController;
 
         private LLMDialogueOptions _options = new LLMDialogueOptions();
         private DialogueRuntime _runtime;
         private UnityAction[] _buttonActions;
+        private UnityAction _sendAction;
+        private UnityAction _historyAction;
+        private UnityAction _historyCloseAction;
+        private UnityAction<string> _inputSubmitAction;
         private bool _listenersAttached;
         private int _lastSelectedIndex = -1;
         private string _selectedNpcId;
@@ -38,6 +57,22 @@ namespace Hearthvale.Presentation.Npc
         private long _lastRenderedPendingRequestId = long.MinValue;
         private string _lastRenderedHistory;
         private int _historyFormatCount;
+        private int _historyPanelFormatCount;
+        private string _lastHistoryPanelKey;
+        private bool _historyPanelOpen;
+        private string _statusMessage = string.Empty;
+        private string _lastStatusMessage;
+        private string _draftInput;
+        private bool _modePlaceholderActive;
+
+        private const string DefaultInputPlaceholder = "输入对话…";
+
+        // Pending request waiting for an approach to complete.
+        private bool _hasPendingApproachRequest;
+        private string _pendingUtterance;
+        private DialogueOption? _pendingHint;
+        private DialogueSourceKind _pendingSourceKind;
+        private bool _submittingArrival;
 
         internal TMP_Text HistoryText => historyText;
         internal int HistoryFormatCount => _historyFormatCount;
@@ -50,6 +85,22 @@ namespace Hearthvale.Presentation.Npc
             _runtime != null && !string.IsNullOrEmpty(_selectedNpcId)
                 ? _runtime.GetMessageCount(_selectedNpcId)
                 : 0;
+        internal TMP_InputField DialogueInputField => dialogueInputField;
+        internal Button SendButton => sendButton;
+        internal Button HistoryButton => historyButton;
+        internal TMP_Text StatusText => statusText;
+        internal GameObject HistoryPanelRoot => historyPanelRoot;
+        internal TMP_Text HistoryTitleText => historyTitleText;
+        internal TMP_Text HistoryBodyText => historyBodyText;
+        internal Button HistoryCloseButton => historyCloseButton;
+        internal ScrollRect HistoryScrollRect => historyScrollRect;
+        internal int HistoryPanelFormatCount => _historyPanelFormatCount;
+        internal bool HistoryPanelOpen => _historyPanelOpen;
+        internal PlayerApproachController ApproachController => approachController;
+        internal PlayerController PlayerControllerForTests => playerController;
+        internal CameraSystemController CameraSystemForTests => cameraSystem;
+        internal string StatusMessage => _statusMessage;
+        internal string DialogueInputPlaceholderText => GetDialogueInputPlaceholder()?.text ?? string.Empty;
 
         internal Button DialogueButton(int index)
         {
@@ -68,8 +119,13 @@ namespace Hearthvale.Presentation.Npc
             AttachListeners();
             ResetSelectionCache();
             SetHistoryText("暂无对话记录");
+            SetHistoryPanelOpen(false);
+            SetStatus(string.Empty);
+            _draftInput = null;
+            _modePlaceholderActive = false;
             RefreshSelectionState();
             RefreshRuntimeState(forceHistory: true, allowUnavailableText: false);
+            RefreshDialogueModePresentation();
         }
 
         private void Update()
@@ -88,6 +144,7 @@ namespace Hearthvale.Presentation.Npc
                     _lastSelectedIndex = selectedIndex;
                     _lastRenderedRevision = long.MinValue;
                     _lastRenderedPendingRequestId = long.MinValue;
+                    CancelApproachForSelectionChange();
                 }
 
                 RefreshSelectionState();
@@ -120,17 +177,29 @@ namespace Hearthvale.Presentation.Npc
                 RebuildUnavailableHistory(allowUnavailableText: _worldReady || _selectionResolved);
             }
 
-            SetDialogueButtonsInteractable(hasSnapshot && _selectionResolved);
+            if (_historyPanelOpen)
+            {
+                RefreshHistoryPanelIfNeeded(snapshot);
+            }
+
+            RefreshDialogueControls(hasSnapshot);
+            RefreshDialogueModePresentation();
         }
 
         private void OnDisable()
         {
+            CancelApproach(DialogueApproachCancelReason.Disposed);
+            ClearPendingApproachRequest();
+            ClearSelection();
             DetachListeners();
             DisposeRuntime();
         }
 
         private void OnDestroy()
         {
+            CancelApproach(DialogueApproachCancelReason.Disposed);
+            ClearPendingApproachRequest();
+            ClearSelection();
             DetachListeners();
             DisposeRuntime();
         }
@@ -170,7 +239,7 @@ namespace Hearthvale.Presentation.Npc
                 RebuildUnavailableHistory(allowUnavailableText);
             }
 
-            SetDialogueButtonsInteractable(hasSnapshot && _selectionResolved);
+            RefreshDialogueControls(hasSnapshot);
         }
 
         private void RefreshSelectionState()
@@ -210,7 +279,10 @@ namespace Hearthvale.Presentation.Npc
             _lastRenderedRevision = long.MinValue;
             _lastRenderedPendingRequestId = long.MinValue;
             _lastRenderedHistory = null;
+            _lastHistoryPanelKey = null;
         }
+
+        // ------------------------------------------------------------------ input entry points
 
         private void OnDialogueOptionClicked(int index)
         {
@@ -219,28 +291,479 @@ namespace Hearthvale.Presentation.Npc
                 return;
             }
 
-            if (_runtime == null || !_selectionResolved)
+            var option = (DialogueOption)index;
+            var utterance = DialogueOptionPrompts.GetPlayerUtterance(option, _selectedProfile.DisplayName);
+            SubmitPlayerUtterance(utterance, option, DialogueSourceKind.FixedOption, clearInputOnSuccess: false);
+        }
+
+        private void OnSendClicked()
+        {
+            SubmitFreeTextFromInput();
+        }
+
+        private void OnInputSubmitted(string _)
+        {
+            SubmitFreeTextFromInput();
+        }
+
+        private void SubmitFreeTextFromInput()
+        {
+            if (dialogueInputField == null)
+            {
+                return;
+            }
+
+            var raw = dialogueInputField.text;
+            var validation = DialoguePlayerInputValidator.Validate(raw);
+            if (!validation.IsValid)
+            {
+                SetStatus(validation.ErrorReason);
+                return;
+            }
+
+            SubmitPlayerUtterance(validation.NormalizedText, null, DialogueSourceKind.FreeText, clearInputOnSuccess: true);
+        }
+
+        private void SubmitPlayerUtterance(
+            string utterance,
+            DialogueOption? quickOptionHint,
+            DialogueSourceKind sourceKind,
+            bool clearInputOnSuccess)
+        {
+            if (_runtime == null)
+            {
+                return;
+            }
+
+            var validation = DialoguePlayerInputValidator.Validate(utterance);
+            if (!validation.IsValid)
+            {
+                SetStatus(validation.ErrorReason);
+                return;
+            }
+
+            if (!_selectionResolved)
             {
                 RefreshSelectionState();
                 RebuildUnavailableHistory(allowUnavailableText: true);
                 return;
             }
 
+            if (!CanInitiateDialogue(out _))
+            {
+                return;
+            }
+
             if (!TryGetWorldSnapshot(out var snapshot))
             {
                 _worldReady = false;
-                SetDialogueButtonsInteractable(false);
+                RefreshDialogueControls(false);
                 RebuildUnavailableHistory(allowUnavailableText: true);
                 return;
             }
 
-            var option = (DialogueOption)index;
-            _runtime.SubmitOption(_selectedNpcId, _selectedProfile, option, snapshot);
-            _lastRenderedRevision = long.MinValue;
-            _lastRenderedPendingRequestId = long.MinValue;
-            RebuildHistory(snapshot);
-            SetDialogueButtonsInteractable(true);
+            var text = validation.NormalizedText;
+            var target = ResolveSelectedNpcTransform();
+            if (target == null)
+            {
+                SetStatus("无法获取目标 NPC 位置。");
+                return;
+            }
+
+            var talkDistance = approachController != null ? approachController.TalkDistanceMeters : 2.5f;
+            if (approachController == null || playerController == null ||
+                ApproachDockingMath.IsWithinTalkDistance(playerController.transform.position, target.position, talkDistance))
+            {
+                // In range (or no approach controller wired): submit immediately.
+                if (_hasPendingApproachRequest)
+                {
+                    CancelApproach(DialogueApproachCancelReason.NewRequest);
+                }
+
+                SubmitNow(text, quickOptionHint, sourceKind, snapshot, clearInputOnSuccess);
+                return;
+            }
+
+            // Out of range: cancel any old approach, remember the request and walk.
+            if (_hasPendingApproachRequest || (approachController != null && approachController.IsActive))
+            {
+                CancelApproach(DialogueApproachCancelReason.NewRequest);
+            }
+
+            _pendingUtterance = text;
+            _pendingHint = quickOptionHint;
+            _pendingSourceKind = sourceKind;
+            _hasPendingApproachRequest = true;
+            SetStatus("正在接近 " + _selectedProfile.DisplayName + "…");
+
+            if (!approachController.TryStartApproach(target))
+            {
+                // Failure is reported synchronously through ApproachFinished; nothing else to do.
+                return;
+            }
         }
+
+        private void SubmitNow(
+            string text,
+            DialogueOption? quickOptionHint,
+            DialogueSourceKind sourceKind,
+            WorldTimeSnapshot snapshot,
+            bool clearInputOnSuccess)
+        {
+            if (_runtime == null || !_selectionResolved)
+            {
+                return;
+            }
+
+            var status = _runtime.SubmitUtterance(_selectedNpcId, _selectedProfile, text, quickOptionHint, sourceKind, snapshot);
+            if (status == DialogueSubmitStatus.Accepted)
+            {
+                if (clearInputOnSuccess && dialogueInputField != null)
+                {
+                    dialogueInputField.text = string.Empty;
+                }
+
+                SetStatus(string.Empty);
+                _lastRenderedRevision = long.MinValue;
+                _lastRenderedPendingRequestId = long.MinValue;
+                RebuildHistory(snapshot);
+                RefreshDialogueControls(true);
+            }
+            else
+            {
+                SetStatus("请求未提交（" + status + "）。");
+            }
+        }
+
+        private void OnApproachFinished(ApproachOutcome outcome)
+        {
+            if (_submittingArrival)
+            {
+                return;
+            }
+
+            switch (outcome.Kind)
+            {
+                case ApproachOutcomeKind.Arrived:
+                    if (!_hasPendingApproachRequest)
+                    {
+                        return;
+                    }
+
+                    if (!TryGetWorldSnapshot(out var snapshot) || !_selectionResolved)
+                    {
+                        ClearPendingApproachRequest();
+                        SetStatus("对话不可用。");
+                        return;
+                    }
+
+                    if (!CanInitiateDialogue(out _))
+                    {
+                        ClearPendingApproachRequest();
+                        return;
+                    }
+
+                    var utterance = _pendingUtterance;
+                    var hint = _pendingHint;
+                    var sourceKind = _pendingSourceKind;
+                    ClearPendingApproachRequest();
+                    _submittingArrival = true;
+                    try
+                    {
+                        SubmitNow(utterance, hint, sourceKind, snapshot, clearInputOnSuccess: sourceKind == DialogueSourceKind.FreeText);
+                    }
+                    finally
+                    {
+                        _submittingArrival = false;
+                    }
+
+                    break;
+                case ApproachOutcomeKind.Cancelled:
+                    ClearPendingApproachRequest();
+                    SetStatus(DescribeCancelReason(MapCancelReasonForDisplay(outcome.CancelReason)));
+                    break;
+                case ApproachOutcomeKind.Failed:
+                    ClearPendingApproachRequest();
+                    SetStatus(DescribeFailureReason(outcome.FailureReason));
+                    break;
+            }
+        }
+
+        private void CancelApproachForSelectionChange()
+        {
+            if (approachController != null && approachController.IsActive)
+            {
+                approachController.CancelApproach(DialogueApproachCancelReason.SelectionChanged);
+            }
+
+            ClearPendingApproachRequest();
+        }
+
+        private void CancelApproach(DialogueApproachCancelReason reason)
+        {
+            if (approachController != null && approachController.IsActive)
+            {
+                approachController.CancelApproach(reason);
+            }
+        }
+
+        private void ClearPendingApproachRequest()
+        {
+            _hasPendingApproachRequest = false;
+            _pendingUtterance = null;
+            _pendingHint = null;
+            _pendingSourceKind = DialogueSourceKind.FixedOption;
+        }
+
+        private Transform ResolveSelectedNpcTransform()
+        {
+            if (rosterView == null)
+            {
+                return null;
+            }
+
+            return rosterView.TryGetNpcTransform(_lastSelectedIndex, out var target) ? target : null;
+        }
+
+        // ------------------------------------------------------------------ mode / interactability
+
+        internal bool CanInitiateDialogue(out string reason)
+        {
+            reason = null;
+            if (cameraSystem != null && cameraSystem.IsInitialized)
+            {
+                if (cameraSystem.CurrentMode == CameraMode.Observer)
+                {
+                    if (cameraSystem.Phase == CameraTransitionPhase.StableObserver)
+                    {
+                        reason = "观察模式不能对话";
+                    }
+                    else
+                    {
+                        reason = "相机切换中，暂时不能对话";
+                    }
+
+                    return false;
+                }
+
+                if (cameraSystem.Phase != CameraTransitionPhase.StableResident)
+                {
+                    reason = "相机切换中，暂时不能对话";
+                    return false;
+                }
+            }
+
+            if (playerController != null && !playerController.ControlEnabled)
+            {
+                reason = "玩家控制当前不可用";
+                return false;
+            }
+
+            return true;
+        }
+
+        private void RefreshDialogueControls(bool hasSnapshot)
+        {
+            var interactable = hasSnapshot && _selectionResolved && CanInitiateDialogue(out _) && !_hasPendingApproachRequest;
+            if (dialogueButtons != null)
+            {
+                for (var index = 0; index < dialogueButtons.Length; index++)
+                {
+                    var button = dialogueButtons[index];
+                    if (button != null && button.interactable != interactable)
+                    {
+                        button.interactable = interactable;
+                    }
+                }
+            }
+
+            if (dialogueInputField != null)
+            {
+                if (dialogueInputField.interactable != interactable)
+                {
+                    dialogueInputField.interactable = interactable;
+                }
+
+                if (!interactable && dialogueInputField.isFocused)
+                {
+                    dialogueInputField.DeactivateInputField();
+                    ClearSelection();
+                }
+            }
+
+            if (sendButton != null && sendButton.interactable != interactable)
+            {
+                sendButton.interactable = interactable;
+            }
+
+            if (historyButton != null && historyButton.interactable != (hasSnapshot && _selectionResolved))
+            {
+                historyButton.interactable = hasSnapshot && _selectionResolved;
+            }
+        }
+
+        // Mode/transition/control availability is shown through the input placeholder, NOT the
+        // status line, so long reasons never wrap into the history text. A draft the player had in
+        // the box is stashed while the reason is shown and restored when dialogue becomes available.
+        private void RefreshDialogueModePresentation()
+        {
+            var placeholder = GetDialogueInputPlaceholder();
+            if (placeholder == null)
+            {
+                return;
+            }
+
+            if (!CanInitiateDialogue(out var modeReason))
+            {
+                if (!_modePlaceholderActive)
+                {
+                    _modePlaceholderActive = true;
+                    if (dialogueInputField != null && !string.IsNullOrEmpty(dialogueInputField.text))
+                    {
+                        _draftInput = dialogueInputField.text;
+                        dialogueInputField.SetTextWithoutNotify(string.Empty);
+                    }
+                }
+
+                if (!string.Equals(placeholder.text, modeReason, StringComparison.Ordinal))
+                {
+                    placeholder.text = modeReason;
+                }
+
+                return;
+            }
+
+            if (_modePlaceholderActive)
+            {
+                _modePlaceholderActive = false;
+                if (dialogueInputField != null && !string.IsNullOrEmpty(_draftInput) && string.IsNullOrEmpty(dialogueInputField.text))
+                {
+                    dialogueInputField.SetTextWithoutNotify(_draftInput);
+                }
+
+                _draftInput = null;
+            }
+
+            if (!string.Equals(placeholder.text, DefaultInputPlaceholder, StringComparison.Ordinal))
+            {
+                placeholder.text = DefaultInputPlaceholder;
+            }
+        }
+
+        private TMP_Text GetDialogueInputPlaceholder()
+        {
+            return dialogueInputField != null ? dialogueInputField.placeholder as TMP_Text : null;
+        }
+
+        // ------------------------------------------------------------------ history panel
+
+        private void OnHistoryClicked()
+        {
+            SetHistoryPanelOpen(!_historyPanelOpen);
+        }
+
+        private void OnHistoryCloseClicked()
+        {
+            SetHistoryPanelOpen(false);
+        }
+
+        private void SetHistoryPanelOpen(bool open)
+        {
+            _historyPanelOpen = open;
+            if (historyPanelRoot != null && historyPanelRoot.activeSelf != open)
+            {
+                historyPanelRoot.SetActive(open);
+            }
+
+            _lastHistoryPanelKey = null;
+            if (open)
+            {
+                RefreshHistoryPanelIfNeeded(default, force: true);
+                if (historyScrollRect != null)
+                {
+                    historyScrollRect.verticalNormalizedPosition = 0f;
+                }
+            }
+        }
+
+        private void RefreshHistoryPanelIfNeeded(WorldTimeSnapshot snapshot, bool force = false)
+        {
+            if (!_historyPanelOpen || historyBodyText == null)
+            {
+                return;
+            }
+
+            if (_runtime == null || !_selectionResolved)
+            {
+                if (force || _lastHistoryPanelKey != "unavailable")
+                {
+                    _lastHistoryPanelKey = "unavailable";
+                    SetHistoryPanelTexts("历史", "暂无对话记录");
+                }
+
+                return;
+            }
+
+            var conversation = _runtime.GetConversation(_selectedNpcId);
+            var pendingRequestId = conversation.Pending != null ? conversation.Pending.RequestId : 0;
+            var key = _selectedNpcId + "|" + conversation.Revision + "|" + pendingRequestId + "|" + conversation.Messages.Count + "|open";
+            if (!force && key == _lastHistoryPanelKey)
+            {
+                return;
+            }
+
+            _lastHistoryPanelKey = key;
+            var title = _selectedProfile.DisplayName + " 的完整历史（" + conversation.Messages.Count + " 条）";
+            if (conversation.Messages.Count == 0 && conversation.Pending == null)
+            {
+                SetHistoryPanelTexts(title, "暂无对话记录");
+                return;
+            }
+
+            var builder = new StringBuilder(Math.Min(4096, 128 + conversation.Messages.Count * 48));
+            for (var index = 0; index < conversation.Messages.Count; index++)
+            {
+                if (index > 0)
+                {
+                    builder.Append('\n');
+                }
+
+                AppendMessage(builder, conversation.Messages[index], _selectedProfile.DisplayName);
+            }
+
+            if (conversation.Pending != null)
+            {
+                if (conversation.Messages.Count > 0)
+                {
+                    builder.Append('\n');
+                }
+
+                AppendProviderTag(builder, conversation.Pending.ProviderKind, conversation.Pending.ProviderId);
+                builder.Append(" 正在回应…");
+            }
+
+            SetHistoryPanelTexts(title, builder.ToString());
+            if (historyScrollRect != null)
+            {
+                historyScrollRect.verticalNormalizedPosition = 0f;
+            }
+        }
+
+        private void SetHistoryPanelTexts(string title, string body)
+        {
+            _historyPanelFormatCount++;
+            if (historyTitleText != null && !string.Equals(historyTitleText.text, title, StringComparison.Ordinal))
+            {
+                historyTitleText.text = title;
+            }
+
+            if (historyBodyText != null && !string.Equals(historyBodyText.text, body, StringComparison.Ordinal))
+            {
+                historyBodyText.text = body;
+            }
+        }
+
+        // ------------------------------------------------------------------ main history
 
         private void RebuildHistory(WorldTimeSnapshot snapshot)
         {
@@ -328,7 +851,7 @@ namespace Hearthvale.Presentation.Npc
             AppendTime(builder, message.Timestamp);
             if (message.Speaker == DialogueSpeaker.Player)
             {
-                builder.Append("你（固定）> ").Append(message.Text);
+                builder.Append(message.SourceKind == DialogueSourceKind.FreeText ? "你（自由输入）> " : "你（快捷短语）> ").Append(message.Text);
                 return;
             }
 
@@ -407,43 +930,129 @@ namespace Hearthvale.Presentation.Npc
             }
         }
 
-        private void SetDialogueButtonsInteractable(bool interactable)
+        private void SetStatus(string value)
         {
-            if (dialogueButtons == null)
+            var next = value ?? string.Empty;
+            _statusMessage = next;
+            if (statusText != null && !string.Equals(_lastStatusMessage, next, StringComparison.Ordinal))
             {
-                return;
-            }
-
-            for (var index = 0; index < dialogueButtons.Length; index++)
-            {
-                var button = dialogueButtons[index];
-                if (button != null && button.interactable != interactable)
-                {
-                    button.interactable = interactable;
-                }
+                _lastStatusMessage = next;
+                statusText.text = next;
             }
         }
 
+        /// <summary>
+        /// PlayerController only knows "control disabled"; when that happens because the camera is
+        /// leaving resident mode (entering observer / transitioning), show the mode-switch reason.
+        /// </summary>
+        private DialogueApproachCancelReason MapCancelReasonForDisplay(DialogueApproachCancelReason reason)
+        {
+            if (reason == DialogueApproachCancelReason.ControlDisabled &&
+                cameraSystem != null && cameraSystem.IsInitialized &&
+                cameraSystem.Phase != CameraTransitionPhase.StableResident)
+            {
+                return DialogueApproachCancelReason.ModeSwitch;
+            }
+
+            return reason;
+        }
+
+        private static string DescribeCancelReason(DialogueApproachCancelReason reason)
+        {
+            switch (reason)
+            {
+                case DialogueApproachCancelReason.ManualInput:
+                    return "已取消接近：检测到手动移动输入。";
+                case DialogueApproachCancelReason.ModeSwitch:
+                    return "已取消接近：切换了观察模式。";
+                case DialogueApproachCancelReason.ControlDisabled:
+                    return "已取消接近：玩家控制被禁用。";
+                case DialogueApproachCancelReason.SelectionChanged:
+                    return "已取消接近：切换了对话对象。";
+                case DialogueApproachCancelReason.NewRequest:
+                    return "已取消接近：发起了新的对话请求。";
+                case DialogueApproachCancelReason.Disposed:
+                    return string.Empty;
+                default:
+                    return "已取消接近。";
+            }
+        }
+
+        private static string DescribeFailureReason(DialogueApproachFailureReason reason)
+        {
+            switch (reason)
+            {
+                case DialogueApproachFailureReason.NoDockingPoint:
+                    return "无法接近：附近没有可用的停靠点。";
+                case DialogueApproachFailureReason.PathIncomplete:
+                    return "无法接近：没有完整可达的路径。";
+                case DialogueApproachFailureReason.NavMeshUnavailable:
+                    return "无法接近：导航网格不可用。";
+                case DialogueApproachFailureReason.Blocked:
+                    return "接近失败：被阻挡，无法继续前进。";
+                case DialogueApproachFailureReason.Timeout:
+                    return "接近失败：超时未到达。";
+                case DialogueApproachFailureReason.TargetMoved:
+                    return "接近失败：目标移动后仍无法到达交谈距离。";
+                default:
+                    return "接近失败。";
+            }
+        }
+
+        // ------------------------------------------------------------------ wiring
+
         private void AttachListeners()
         {
-            if (_listenersAttached || dialogueButtons == null)
+            if (_listenersAttached)
             {
                 return;
             }
 
-            _buttonActions = new UnityAction[dialogueButtons.Length];
-            for (var index = 0; index < dialogueButtons.Length; index++)
+            if (dialogueButtons != null)
             {
-                var button = dialogueButtons[index];
-                if (button == null)
+                _buttonActions = new UnityAction[dialogueButtons.Length];
+                for (var index = 0; index < dialogueButtons.Length; index++)
                 {
-                    continue;
-                }
+                    var button = dialogueButtons[index];
+                    if (button == null)
+                    {
+                        continue;
+                    }
 
-                var captured = index;
-                UnityAction action = () => OnDialogueOptionClicked(captured);
-                _buttonActions[index] = action;
-                button.onClick.AddListener(action);
+                    var captured = index;
+                    UnityAction action = () => OnDialogueOptionClicked(captured);
+                    _buttonActions[index] = action;
+                    button.onClick.AddListener(action);
+                }
+            }
+
+            if (sendButton != null)
+            {
+                _sendAction = OnSendClicked;
+                sendButton.onClick.AddListener(_sendAction);
+            }
+
+            if (historyButton != null)
+            {
+                _historyAction = OnHistoryClicked;
+                historyButton.onClick.AddListener(_historyAction);
+            }
+
+            if (historyCloseButton != null)
+            {
+                _historyCloseAction = OnHistoryCloseClicked;
+                historyCloseButton.onClick.AddListener(_historyCloseAction);
+            }
+
+            if (dialogueInputField != null)
+            {
+                _inputSubmitAction = OnInputSubmitted;
+                dialogueInputField.onSubmit.AddListener(_inputSubmitAction);
+            }
+
+            if (approachController != null)
+            {
+                approachController.ApproachFinished += OnApproachFinished;
             }
 
             _listenersAttached = true;
@@ -451,22 +1060,35 @@ namespace Hearthvale.Presentation.Npc
 
         private void DetachListeners()
         {
-            if (!_listenersAttached || dialogueButtons == null || _buttonActions == null)
+            if (!_listenersAttached)
             {
                 return;
             }
 
-            for (var index = 0; index < dialogueButtons.Length; index++)
+            if (dialogueButtons != null && _buttonActions != null)
             {
-                var button = dialogueButtons[index];
-                var action = index < _buttonActions.Length ? _buttonActions[index] : null;
-                if (button != null && action != null)
+                for (var index = 0; index < dialogueButtons.Length; index++)
                 {
-                    button.onClick.RemoveListener(action);
+                    var button = dialogueButtons[index];
+                    var action = index < _buttonActions.Length ? _buttonActions[index] : null;
+                    if (button != null && action != null)
+                    {
+                        button.onClick.RemoveListener(action);
+                    }
                 }
             }
 
+            if (sendButton != null && _sendAction != null) sendButton.onClick.RemoveListener(_sendAction);
+            if (historyButton != null && _historyAction != null) historyButton.onClick.RemoveListener(_historyAction);
+            if (historyCloseButton != null && _historyCloseAction != null) historyCloseButton.onClick.RemoveListener(_historyCloseAction);
+            if (dialogueInputField != null && _inputSubmitAction != null) dialogueInputField.onSubmit.RemoveListener(_inputSubmitAction);
+            if (approachController != null) approachController.ApproachFinished -= OnApproachFinished;
+
             _buttonActions = null;
+            _sendAction = null;
+            _historyAction = null;
+            _historyCloseAction = null;
+            _inputSubmitAction = null;
             _listenersAttached = false;
         }
 
@@ -499,6 +1121,7 @@ namespace Hearthvale.Presentation.Npc
             _lastRenderedRevision = long.MinValue;
             _lastRenderedPendingRequestId = long.MinValue;
             _lastRenderedHistory = null;
+            _lastHistoryPanelKey = null;
         }
 
         private void DisposeRuntime()
@@ -507,6 +1130,15 @@ namespace Hearthvale.Presentation.Npc
             {
                 _runtime.Dispose();
                 _runtime = null;
+            }
+        }
+
+        private static void ClearSelection()
+        {
+            if (UnityEngine.EventSystems.EventSystem.current != null &&
+                UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject != null)
+            {
+                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
             }
         }
     }

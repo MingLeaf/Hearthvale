@@ -114,6 +114,8 @@ namespace Hearthvale.Tests.PlayMode
             player.InputReader.HandleApplicationFocus(false);
             var pivotAtFocusLoss = controller.Rig.CurrentObserverPose.Pivot;
             Release(_keyboard.wKey);
+            yield return null;
+            Assert.That(_keyboard.wKey.isPressed, Is.False, "W release is processed before releasing Shift");
             Release(_keyboard.leftShiftKey);
             yield return new WaitForSeconds(0.2f);
             Assert.That(HorizontalDistance(pivotAtFocusLoss, controller.Rig.CurrentObserverPose.Pivot),
@@ -157,6 +159,9 @@ namespace Hearthvale.Tests.PlayMode
 
             Move(_mouse.position, new Vector2(Screen.width * 0.75f, Screen.height * 0.70f));
             yield return null;
+            // The earlier wheel starts a smooth zoom; let it converge so the next assertion
+            // measures suppression rather than a leftover animation step.
+            yield return WaitForObserverDistanceStable(controller);
             var previousSelection = EventSystem.current.currentSelectedGameObject;
             var inputFieldObject = new GameObject(
                 "TextFocusProbe",
@@ -164,6 +169,22 @@ namespace Hearthvale.Tests.PlayMode
                 typeof(CanvasRenderer),
                 typeof(TMP_InputField));
             inputFieldObject.transform.SetParent(GameObject.Find("Village/DebugCanvas").transform, false);
+            var probeRect = inputFieldObject.GetComponent<RectTransform>();
+            probeRect.sizeDelta = new Vector2(200f, 30f);
+            var probeTextObject = new GameObject(
+                "Text",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(TextMeshProUGUI));
+            probeTextObject.transform.SetParent(inputFieldObject.transform, false);
+            var probeTextField = inputFieldObject.GetComponent<TMP_InputField>();
+            var probeText = probeTextObject.GetComponent<TextMeshProUGUI>();
+            var residentInput = GameObject.Find("Village/DebugCanvas/NpcRosterPanel/Body/DialogueInput").GetComponent<TMP_InputField>();
+            probeText.font = residentInput.textComponent.font;
+            probeText.fontSize = 14f;
+            probeTextField.textComponent = probeText;
+            probeTextField.textViewport = probeRect;
+            probeTextField.navigation = new Navigation { mode = Navigation.Mode.None };
             EventSystem.current.SetSelectedGameObject(inputFieldObject);
             yield return null;
             var focusDeadline = Time.realtimeSinceStartup + 1f;
@@ -173,6 +194,7 @@ namespace Hearthvale.Tests.PlayMode
                 yield return null;
             }
 
+            Assert.That(probeTextField.isFocused, Is.True, "valid TMP focus probe is focused");
             Assert.That(controller.InputReader.IsSuppressed, Is.True, "TMP text focus suppresses observer input");
             Assert.That(controller.InputReader.ObserverMapEnabled, Is.False, "TMP text focus disables the observer input map");
             var distanceBeforeTextFocus = controller.Rig.CurrentObserverPose.Distance;
@@ -211,8 +233,81 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(HorizontalDistance(residentResume, player.transform.position), Is.GreaterThan(0.05f),
                 "held W+Shift resumes player authority after return");
             Release(_keyboard.wKey);
+            yield return null;
             Release(_keyboard.leftShiftKey);
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ResidentDialogueInputKeepsFocusAndTextWhenTypingWasd()
+        {
+            yield return LoadVillage();
+            var controller = FindCameraSystem();
+            var player = FindPlayer();
+            FocusInputs(controller, player);
+            yield return null;
+            yield return WaitFrames(5);
+
+            var inputObject = GameObject.Find("Village/DebugCanvas/NpcRosterPanel/Body/DialogueInput");
+            Assert.That(inputObject, Is.Not.Null, "DialogueInput exists in Village");
+            var inputField = inputObject.GetComponent<TMP_InputField>();
+            Assert.That(inputField, Is.Not.Null);
+            var interactableDeadline = Time.realtimeSinceStartup + 1f;
+            while (!inputField.interactable && Time.realtimeSinceStartup < interactableDeadline)
+            {
+                yield return null;
+            }
+            Assert.That(inputField.interactable, Is.True, "resident DialogueInput is interactable");
+            inputField.text = string.Empty;
+            EventSystem.current.SetSelectedGameObject(inputObject);
+            yield return null;
+            yield return null;
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(inputObject), "DialogueInput receives selection");
+            Assert.That(inputField.isFocused, Is.True, "DialogueInput is focused");
+            Assert.That(player.InputReader.IsSuppressed, Is.True, "DialogueInput focus suppresses gameplay input");
+
+            yield return PressDialogueKey(_keyboard.wKey, KeyCode.W, 'w', "w", inputObject, inputField);
+            yield return PressDialogueKey(_keyboard.aKey, KeyCode.A, 'a', "wa", inputObject, inputField);
+            yield return PressDialogueKey(_keyboard.sKey, KeyCode.S, 's', "was", inputObject, inputField);
+            yield return PressDialogueKey(_keyboard.dKey, KeyCode.D, 'd', "wasd", inputObject, inputField);
+
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(inputObject), "WASD leaves selection on DialogueInput");
+            Assert.That(inputField.isFocused, Is.True, "WASD leaves DialogueInput focused");
+            Assert.That(inputField.text, Is.EqualTo("wasd"), "WASD text is entered into DialogueInput");
+            Assert.That(player.InputReader.IsSuppressed, Is.True, "DialogueInput focus remains suppressed after typing");
+        }
+
+        private IEnumerator PressDialogueKey(
+            UnityEngine.InputSystem.Controls.KeyControl key,
+            KeyCode keyCode,
+            char character,
+            string expectedText,
+            GameObject inputObject,
+            TMP_InputField inputField)
+        {
+            Press(key);
+            yield return null;
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(inputObject), "UI Navigate must not steal DialogueInput selection");
+            Assert.That(inputField.isFocused, Is.True, "DialogueInput stays focused while key is pressed");
+
+            // InputTestFixture drives InputSystem actions but not the native IMGUI text queue;
+            // feed TMP's KeyDown handler with the corresponding typed character.
+            inputField.ProcessEvent(new Event
+            {
+                type = EventType.KeyDown,
+                keyCode = keyCode,
+                character = character,
+                modifiers = EventModifiers.None
+            });
+            yield return null;
+            Assert.That(inputField.text, Is.EqualTo(expectedText), "typed text is retained");
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(inputObject), "typed character keeps selection");
+            Assert.That(inputField.isFocused, Is.True, "typed character keeps focus");
+
+            Release(key);
+            yield return null;
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(inputObject), "key release keeps selection");
+            Assert.That(inputField.isFocused, Is.True, "key release keeps focus");
         }
 
         [UnityTearDown]
@@ -257,6 +352,27 @@ namespace Hearthvale.Tests.PlayMode
             }
 
             Assert.That(controller.Phase, Is.EqualTo(phase));
+        }
+
+        private static IEnumerator WaitForObserverDistanceStable(CameraSystemController controller)
+        {
+            var deadline = Time.realtimeSinceStartup + 2f;
+            var lastDistance = controller.Rig.CurrentObserverPose.Distance;
+            var stableFrames = 0;
+            while (Time.realtimeSinceStartup < deadline && stableFrames < 5)
+            {
+                yield return null;
+                var currentDistance = controller.Rig.CurrentObserverPose.Distance;
+                if (Mathf.Abs(currentDistance - lastDistance) <= 0.0001f)
+                {
+                    stableFrames++;
+                }
+                else
+                {
+                    stableFrames = 0;
+                    lastDistance = currentDistance;
+                }
+            }
         }
 
         private static CameraSystemController FindCameraSystem()

@@ -100,8 +100,9 @@ namespace Hearthvale.LLM
         internal DialogueRequestStart BeginRequest(
             string npcId,
             long requestId,
-            DialogueOption option,
+            DialogueOption? optionHint,
             string playerUtterance,
+            DialogueSourceKind sourceKind,
             string providerId,
             LLMProviderKind providerKind,
             WorldTimeSnapshot timestamp)
@@ -146,7 +147,7 @@ namespace Hearthvale.LLM
                 DialogueSpeaker.Player,
                 playerUtterance ?? string.Empty,
                 null,
-                DialogueSourceKind.FixedOption,
+                sourceKind,
                 string.Empty,
                 null,
                 timestamp,
@@ -158,7 +159,7 @@ namespace Hearthvale.LLM
             state.Pending = new DialoguePendingInfo(
                 requestId,
                 state.Revision,
-                option,
+                optionHint,
                 playerMessage.MessageId,
                 providerId,
                 providerKind);
@@ -224,7 +225,7 @@ namespace Hearthvale.LLM
 
             if (completion.Succeeded && completion.Response != null)
             {
-                var sourceKind = completion.ProviderKind == LLMProviderKind.Mock
+                var replySourceKind = completion.ProviderKind == LLMProviderKind.Mock
                     ? DialogueSourceKind.MockProvider
                     : DialogueSourceKind.ExternalProvider;
                 message = new DialogueMessage(
@@ -233,7 +234,7 @@ namespace Hearthvale.LLM
                     DialogueSpeaker.Npc,
                     completion.Response.Text,
                     completion.Response.Intent,
-                    sourceKind,
+                    replySourceKind,
                     completion.ProviderId,
                     completion.ProviderKind,
                     timestamp,

@@ -32,11 +32,34 @@ namespace Hearthvale.Presentation.Player
         private bool _initialized;
         private bool _inputEnableRequested;
         private bool _applicationFocused = true;
+        private bool _textInputFocused;
+        private bool _externalTextSuppression;
+        private bool _hadManualInput;
 
         public bool IsInitialized => _initialized;
         public bool InputEnabled => _inputEnableRequested;
         public bool GameplayMapEnabled => _gameplayMap != null && _gameplayMap.enabled;
         public bool ApplicationFocused => _applicationFocused;
+        /// <summary>
+        /// True while text input focus or external suppression is active. Public read-only so
+        /// PlayerController can decide whether a zero-intent frame may arm manual-input cancellation.
+        /// </summary>
+        public bool IsSuppressed => _textInputFocused || _externalTextSuppression;
+        /// <summary>
+        /// True only when the latest ReadIntent sample was taken with the Gameplay map already
+        /// enabled at entry, unsuppressed, and with zero move/sprint intent. The first frame that
+        /// re-enables the map after text focus is not an arming frame: device state can still be
+        /// resolving, so treating its temporary zero as intent would let a held key cancel an
+        /// approach immediately after blur.
+        /// </summary>
+        public bool IsReadyForApproachArming { get; private set; }
+        /// <summary>
+        /// True only when the latest unsuppressed ReadIntent observed a rising edge from the previous
+        /// sampled Move/Sprint state. A key held through focus/blur is therefore not a fresh interrupt.
+        /// </summary>
+        public bool HasFreshManualInput { get; private set; }
+        public bool ExternalTextSuppression => _externalTextSuppression;
+        public bool TextInputFocused => _textInputFocused;
         public InputActionAsset GameplayActions => _runtimeActions != null ? _runtimeActions : gameplayActions;
         public string InitializationError { get; private set; }
 
@@ -97,21 +120,79 @@ namespace Hearthvale.Presentation.Player
             UpdateMapState();
         }
 
+        /// <summary>
+        /// Test hook: forces text-input suppression even when no UI input field has focus.
+        /// Cleared automatically when this component is disabled or destroyed.
+        /// </summary>
+        public void SetExternalTextSuppression(bool suppressed)
+        {
+            if (_externalTextSuppression == suppressed)
+            {
+                return;
+            }
+
+            _externalTextSuppression = suppressed;
+            if (suppressed)
+            {
+                DisableAndClear();
+            }
+
+            UpdateMapState();
+        }
+
         public PlayerInputIntent ReadIntent()
         {
-            if (!_initialized || !_inputEnableRequested || !_gameplayMap.enabled)
+            var mapEnabledAtEntry = _gameplayMap != null && _gameplayMap.enabled;
+            UpdateMapState();
+            IsReadyForApproachArming = false;
+            HasFreshManualInput = false;
+            if (!_initialized || !_inputEnableRequested || !_gameplayMap.enabled || IsSuppressed)
             {
                 return default;
             }
 
-            return new PlayerInputIntent(
+            var intent = new PlayerInputIntent(
                 PlayerLocomotionMath.ClampInput(_moveAction.ReadValue<Vector2>()),
                 _sprintAction.IsPressed());
+            var moveControlHeld = false;
+            for (var index = 0; index < _moveAction.controls.Count; index++)
+            {
+                if (_moveAction.controls[index].IsPressed())
+                {
+                    moveControlHeld = true;
+                    break;
+                }
+            }
+
+            var sprintControlHeld = false;
+            for (var index = 0; index < _sprintAction.controls.Count; index++)
+            {
+                if (_sprintAction.controls[index].IsPressed())
+                {
+                    sprintControlHeld = true;
+                    break;
+                }
+            }
+
+            var controlHeld = moveControlHeld || sprintControlHeld;
+            HasFreshManualInput = controlHeld && !_hadManualInput;
+            _hadManualInput = controlHeld;
+            IsReadyForApproachArming = mapEnabledAtEntry && !controlHeld;
+            return intent;
         }
 
         public void ClearCachedInput()
         {
-            // Input is sampled from the current device state on every ReadIntent call.
+            _hadManualInput = false;
+            HasFreshManualInput = false;
+            IsReadyForApproachArming = false;
+        }
+
+        private void Update()
+        {
+            // Poll focus changes so the Gameplay map state follows text focus even while paused
+            // or while player control is disabled (ReadIntent may not be called then).
+            UpdateTextFocusState();
         }
 
         private void OnEnable()
@@ -121,11 +202,13 @@ namespace Hearthvale.Presentation.Player
 
         private void OnDisable()
         {
+            _externalTextSuppression = false;
             DisableAndClear();
         }
 
         private void OnDestroy()
         {
+            _externalTextSuppression = false;
             DisableAndClear();
             ReleaseRuntimeActions();
         }
@@ -147,6 +230,23 @@ namespace Hearthvale.Presentation.Player
             UpdateMapState();
         }
 
+        private void UpdateTextFocusState()
+        {
+            var focused = IsTextInputFocused();
+            if (focused == _textInputFocused)
+            {
+                return;
+            }
+
+            _textInputFocused = focused;
+            if (focused)
+            {
+                DisableAndClear();
+            }
+
+            UpdateMapState();
+        }
+
         private void UpdateMapState()
         {
             if (!_initialized)
@@ -154,7 +254,7 @@ namespace Hearthvale.Presentation.Player
                 return;
             }
 
-            var shouldEnable = _inputEnableRequested && isActiveAndEnabled && _applicationFocused;
+            var shouldEnable = _inputEnableRequested && isActiveAndEnabled && _applicationFocused && !IsSuppressed;
             if (!shouldEnable)
             {
                 DisableAndClear();
@@ -165,6 +265,14 @@ namespace Hearthvale.Presentation.Player
             {
                 _gameplayMap.Enable();
             }
+        }
+
+        private static bool IsTextInputFocused()
+        {
+            var eventSystem = UnityEngine.EventSystems.EventSystem.current;
+            var selected = eventSystem == null ? null : eventSystem.currentSelectedGameObject;
+            return selected != null &&
+                   (selected.GetComponent<TMPro.TMP_InputField>() != null || selected.GetComponent<UnityEngine.UI.InputField>() != null);
         }
 
 

@@ -5,6 +5,7 @@ using Hearthvale.Agents;
 using Hearthvale.Presentation;
 using Hearthvale.Presentation.Navigation;
 using Hearthvale.Presentation.Npc;
+using Hearthvale.Presentation.Player;
 using Hearthvale.World;
 using NUnit.Framework;
 using TMPro;
@@ -236,8 +237,23 @@ namespace Hearthvale.Tests.EditMode
                 Assert.That(label.text, Is.EqualTo(expectedLabels[index]), "label " + index);
             }
 
-            Assert.That(panel.GetComponentsInChildren<TMP_InputField>(true), Is.Empty,
-                "Dialogue controls must not add a free-text input.");
+            Assert.That(controller.DialogueInputField, Is.Not.Null, "free-text input must be bound");
+            Assert.That(controller.SendButton, Is.Not.Null, "send button must be bound");
+            Assert.That(controller.HistoryButton, Is.Not.Null, "history button must be bound");
+            Assert.That(controller.StatusText, Is.Not.Null, "status line must be bound");
+            Assert.That(controller.HistoryPanelRoot, Is.Not.Null, "history panel root must be bound");
+            Assert.That(controller.HistoryPanelRoot.activeSelf, Is.False, "history panel must start hidden");
+            Assert.That(controller.HistoryTitleText, Is.Not.Null, "history title must be bound");
+            Assert.That(controller.HistoryBodyText, Is.Not.Null, "history body must be bound");
+            Assert.That(controller.HistoryCloseButton, Is.Not.Null, "history close button must be bound");
+            Assert.That(controller.HistoryScrollRect, Is.Not.Null, "history ScrollRect must be bound");
+            Assert.That(controller.DialogueInputField.lineType, Is.EqualTo(TMP_InputField.LineType.SingleLine));
+            Assert.That(controller.DialogueInputField.richText, Is.False);
+            Assert.That(controller.DialogueInputField.characterLimit, Is.EqualTo(0));
+            Assert.That(controller.DialogueInputField.text, Is.EqualTo(string.Empty));
+            var inputFont = controller.DialogueInputField.textComponent.font;
+            Assert.That(inputFont, Is.Not.Null);
+            Assert.That(inputFont.name, Does.Contain("NotoSansSC"));
         }
 
         [Test]
@@ -323,6 +339,35 @@ namespace Hearthvale.Tests.EditMode
                 Assert.That(RuntimeScenePolicy.TryValidate(root, out var wrongDialogueErrors), Is.False);
                 Assert.That(string.Join("\n", wrongDialogueErrors), Does.Contain("NpcDialoguePanelController"));
                 UnityEngine.Object.DestroyImmediate(wrongDialogue);
+
+                var historyPanel = new GameObject("NpcDialogueHistoryPanel", typeof(RectTransform));
+                historyPanel.transform.SetParent(root.transform.Find("DebugCanvas"), false);
+                historyPanel.AddComponent<TMP_InputField>();
+                historyPanel.AddComponent<ScrollRect>();
+                historyPanel.AddComponent<RectMask2D>();
+                historyPanel.AddComponent<ContentSizeFitter>();
+                Assert.That(RuntimeScenePolicy.TryValidate(root, out var historyErrors), Is.True, string.Join("\n", historyErrors));
+                UnityEngine.Object.DestroyImmediate(historyPanel);
+
+                var strayInput = new GameObject("StrayInput", typeof(RectTransform));
+                strayInput.transform.SetParent(root.transform, false);
+                strayInput.AddComponent<TMP_InputField>();
+                Assert.That(RuntimeScenePolicy.TryValidate(root, out var strayInputErrors), Is.False);
+                Assert.That(string.Join("\n", strayInputErrors), Does.Contain("TMP_InputField"));
+                UnityEngine.Object.DestroyImmediate(strayInput);
+
+                var player = new GameObject("Player", typeof(CharacterController));
+                player.transform.SetParent(root.transform, false);
+                player.AddComponent<PlayerApproachController>();
+                Assert.That(RuntimeScenePolicy.TryValidate(root, out var approachErrors), Is.True, string.Join("\n", approachErrors));
+                UnityEngine.Object.DestroyImmediate(player);
+
+                var misplacedApproach = new GameObject("MisplacedApproach");
+                misplacedApproach.transform.SetParent(root.transform, false);
+                misplacedApproach.AddComponent<PlayerApproachController>();
+                Assert.That(RuntimeScenePolicy.TryValidate(root, out var misplacedApproachErrors), Is.False);
+                Assert.That(string.Join("\n", misplacedApproachErrors), Does.Contain("PlayerApproachController"));
+                UnityEngine.Object.DestroyImmediate(misplacedApproach);
             }
             finally
             {

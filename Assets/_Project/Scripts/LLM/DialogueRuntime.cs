@@ -43,6 +43,24 @@ namespace Hearthvale.LLM
             DialogueOption option,
             WorldTimeSnapshot timestamp)
         {
+            var playerUtterance = DialogueOptionPrompts.GetPlayerUtterance(option, profile.DisplayName);
+            return SubmitUtterance(
+                npcId,
+                profile,
+                playerUtterance,
+                option,
+                DialogueSourceKind.FixedOption,
+                timestamp);
+        }
+
+        public DialogueSubmitStatus SubmitUtterance(
+            string npcId,
+            LLMNpcProfile profile,
+            string playerUtterance,
+            DialogueOption? quickOptionHint,
+            DialogueSourceKind sourceKind,
+            WorldTimeSnapshot timestamp)
+        {
             EnsureOwnerThread();
             if (_disposed)
             {
@@ -50,6 +68,17 @@ namespace Hearthvale.LLM
             }
 
             if (string.IsNullOrWhiteSpace(npcId) || !profile.IsValid)
+            {
+                return DialogueSubmitStatus.Invalid;
+            }
+
+            if (sourceKind != DialogueSourceKind.FixedOption && sourceKind != DialogueSourceKind.FreeText)
+            {
+                return DialogueSubmitStatus.Invalid;
+            }
+
+            var normalizedUtterance = (playerUtterance ?? string.Empty).Trim();
+            if (normalizedUtterance.Length == 0)
             {
                 return DialogueSubmitStatus.Invalid;
             }
@@ -63,23 +92,23 @@ namespace Hearthvale.LLM
             var requestId = ++_nextRequestId;
             var providerId = _scheduler.ProviderId;
             var providerKind = _scheduler.ProviderKind;
-            var playerUtterance = DialogueOptionPrompts.GetPlayerUtterance(option, profile.DisplayName);
             var start = _store.BeginRequest(
                 npcId,
                 requestId,
-                option,
-                playerUtterance,
+                quickOptionHint,
+                normalizedUtterance,
+                sourceKind,
                 providerId,
                 providerKind,
                 timestamp);
             var recentReplies = _store.GetRecentNpcReplies(npcId, _options.RecentDuplicateWindow);
-            var providerRequest = new LLMProviderRequest(profile, option, playerUtterance, 1, null);
+            var providerRequest = new LLMProviderRequest(profile, quickOptionHint, normalizedUtterance, 1, null);
             var scheduled = new ScheduledDialogueRequest(
                 requestId,
                 _runtimeSessionId,
                 npcId,
                 start.Revision,
-                option,
+                quickOptionHint,
                 providerRequest,
                 recentReplies);
 

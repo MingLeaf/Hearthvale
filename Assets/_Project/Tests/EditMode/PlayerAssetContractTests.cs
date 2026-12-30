@@ -24,6 +24,15 @@ namespace Hearthvale.Tests.EditMode
         private const string UrpLitShader = "Universal Render Pipeline/Lit";
 
         [Test]
+        public void MovementConfigSprintSpeedMatchesApproachDefault()
+        {
+            var config = AssetDatabase.LoadAssetAtPath<PlayerMovementConfig>(ConfigPath);
+            Assert.That(config, Is.Not.Null);
+            Assert.That(config.SprintSpeed, Is.EqualTo(4.8f).Within(0.0001f));
+            Assert.That(PlayerMovementConfig.DefaultSprintSpeed, Is.EqualTo(config.SprintSpeed));
+        }
+
+        [Test]
         public void CharacterSourceLicenseAndImporterAreApproved()
         {
             Assert.That(File.Exists(CharacterPath), Is.True);

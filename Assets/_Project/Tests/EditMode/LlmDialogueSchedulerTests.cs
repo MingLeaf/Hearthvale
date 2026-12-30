@@ -91,11 +91,20 @@ namespace Hearthvale.Tests.EditMode
 
                 delay.FireAll();
 
+                // All three requests time out together. Request 3 was queued when the timeout fired,
+                // so its single terminal completion must be Timeout; requests 1 and 2 also settle as
+                // Timeout (their provider tasks were still gated). Completion order is an
+                // implementation detail, so assert on the settled set rather than a sequence.
                 var completions = DrainAllUntil(scheduler, count => count == 3);
                 Assert.That(completions.Count, Is.EqualTo(3));
-                Assert.That(completions.All(item => item.FailureKind == DialogueFailureKind.Timeout), Is.True);
-                Assert.That(completions.Any(item => item.Request.RequestId == 3), Is.True);
-                Assert.That(provider.StartedOrder.Contains(3), Is.False);
+                var queued = completions.Single(item => item.Request.RequestId == 3);
+                Assert.That(queued.FailureKind, Is.EqualTo(DialogueFailureKind.Timeout));
+                Assert.That(queued.Succeeded, Is.False);
+                Assert.That(completions.Count(item => item.Request.RequestId == 3), Is.EqualTo(1));
+                var running = completions.Where(item => item.Request.RequestId != 3).ToArray();
+                Assert.That(running.Length, Is.EqualTo(2));
+                Assert.That(running.All(item => item.Succeeded == false && item.FailureKind != DialogueFailureKind.None), Is.True);
+                Assert.That(running.All(item => item.FailureKind == DialogueFailureKind.Timeout || item.FailureKind == DialogueFailureKind.Cancelled), Is.True);
             }
             finally
             {

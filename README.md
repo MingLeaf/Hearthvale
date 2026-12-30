@@ -2,7 +2,7 @@
 
 一款面向 Windows PC 的 Unity 单机 AI 沙盒社会模拟游戏。玩家可以作为村庄居民参与生活，也可以切到观察模式查看 NPC 的需求、记忆、关系、计划和行为，并向世界投放事件。
 
-> 当前状态：**Phase 2 的运行时、观察相机修复、确定性日常作息、Needs/Utility、五名完整 NPC 行为与中文名册面板已完成；`phase3-llm-provider-dialogue` 已于 2026-12-28 人工验收通过并归档**。正式 Village 恰有 5 名完整 agent（米拉/布兰/塞拉/欧文/托马斯），按疲劳/社交双需求与 Utility 选择 Work/TavernSocial/HomeRest/LeaveRest，酒馆两座先到先得、`anchor.tavern.entrance` 为共享大厅、正式 Routine 有界绕行其他活跃 NPC；欧文 Work `16:00–02:30`、HomeRest `02:30–16:00`、`TavernSocial` 禁用；4 名新 NPC 有 Idle/Walk/Run 动画；1m 净空统一与人工复核 BoxCollider 建筑代理已生效。中文名册面板统一显示真实 NEEDS/ACTIVITY、头像和观察对焦，并已接入纯 C# `Hearthvale.LLM` 的离线 Mock 对话：四按钮固定台词、Mock 来源/意图标注、失败/超时/取消可见与重试、每 NPC 内存历史（上限 64、UI 显示最近 3 个位置）、切 NPC/连点/场景重载隔离，不修改 NPC 行为或权威世界。没有真实 API/网络/API Key、自由文本输入、记忆/RAG、好感度、委托执行、存档或 Behavior Tree。工程继续使用 Unity `2022.3.62f3c1`、URP `14.0.12`、Input System `1.14.2` 与 AI Navigation `1.1.7`。
+> 当前状态：**Phase 2 的运行时、观察相机修复、确定性日常作息、Needs/Utility、五名完整 NPC 行为与中文名册面板已完成；`phase3-llm-provider-dialogue`（2026-12-28）与 `phase3-dialogue-input-approach`（2026-12-30，人工复验通过）均已归档**。正式 Village 恰有 5 名完整 agent（米拉/布兰/塞拉/欧文/托马斯），按疲劳/社交双需求与 Utility 选择 Work/TavernSocial/HomeRest/LeaveRest，酒馆两座先到先得、`anchor.tavern.entrance` 为共享大厅、正式 Routine 有界绕行其他活跃 NPC；欧文 Work `16:00–02:30`、HomeRest `02:30–16:00`、`TavernSocial` 禁用；4 名新 NPC 有 Idle/Walk/Run 动画；1m 净空统一与人工复核 BoxCollider 建筑代理已生效。中文名册面板统一显示真实 NEEDS/ACTIVITY、头像和观察对焦，并已接入纯 C# `Hearthvale.LLM` 的离线 Mock 对话：中文自由输入（TMP InputField + 回车/发送）、四个快捷短语、模型按文本判意图（continue/leave）、独立历史面板（每 NPC 上限 128、主面板最近 3 条 + “… 更早 N 条”）、失败/超时/取消可见与重试、切 NPC/连点/场景重载隔离；仅居民模式可发起对话，超出交谈距离（XZ 2.5 m）时由 `PlayerApproachController` 自动接近后提交（SprintSpeed 4.8、有界失败、最多一次重算、受 WorldClock 暂停/倍率约束），观察/过渡/控制不可用原因经输入框 placeholder 显示；不修改 NPC 行为或权威世界。没有真实 API/网络/API Key、记忆/RAG、好感度、委托执行、存档或 Behavior Tree。工程继续使用 Unity `2022.3.62f3c1`、URP `14.0.12`、Input System `1.14.2` 与 AI Navigation `1.1.7`。
 
 ## 项目目标
 
@@ -129,5 +129,5 @@ Hearthvale/
 - World Runtime 已形成独立于表现层的权威时间与强类型事件基础；玩家移动、NPC 模拟与动画由 WorldClock 的暂停/倍率驱动，Resident/Observer 双模式相机已实现并验收；五名 NPC 均按疲劳/社交需求 + Utility 选择四类活动（工作/酒馆/在家/请假）；酒馆两座先到先得、入口共享大厅、目标实时刷新、正式 Routine 有界 NPC 绕行；Needs 仅 2 项且不持久化；Behavior Tree、LLM、真实对话、好感度、存档、经济/委托与完整玩法闭环尚未实现。
 - AI Navigation `1.1.7` 已安装并验证；Newtonsoft.Json 与 SQLite 尚未安装。
 - 最新 Windows Development Build 已在最终代码上构建成功并完成启动 smoke；总构建大小 `159497600 bytes`，耗时 `00:00:10.9602921`，12 秒启动 smoke 通过。
-- 五名完整 NPC、21 锚点、本地 NavMesh、双模式相机、确定性日常作息、Needs/Utility 活动、共享酒馆大厅、有界 NPC 绕行、中文 NPC 名册面板与离线 Mock LLM 对话（`Hearthvale.LLM`、调度器、校验/重试、每 NPC 内存历史、四按钮面板）已实现并验收；Needs 仅 2 项且不持久化，对话为 Mock（无真实 API/自由文本/记忆/好感度/委托执行/存档），Behavior Tree、真实 LLM、真实行为委托与完整玩法闭环仍未实现。FPS、Draw Call 与 GPU Frame Time 尚未测量。
+- 五名完整 NPC、21 锚点、本地 NavMesh、双模式相机、确定性日常作息、Needs/Utility 活动、共享酒馆大厅、有界 NPC 绕行、中文 NPC 名册面板与离线 Mock LLM 对话（`Hearthvale.LLM`、调度器、校验/重试、每 NPC 内存历史 128、四快捷短语 + 中文自由输入、独立历史面板、靠近才能对话与自动接近）已实现并验收；Needs 仅 2 项且不持久化，对话为 Mock（无真实 API/记忆/好感度/委托执行/存档），Behavior Tree、真实 LLM、真实行为委托与完整玩法闭环仍未实现。FPS、Draw Call 与 GPU Frame Time 尚未测量。
 

@@ -197,7 +197,7 @@ namespace Hearthvale.LLM
                     Volatile.Write(ref entry.AttemptCount, attempt);
                     var attemptRequest = new LLMProviderRequest(
                         entry.Request.ProviderRequest.Profile,
-                        entry.Request.ProviderRequest.Option,
+                        entry.Request.ProviderRequest.QuickOptionHint,
                         entry.Request.ProviderRequest.PlayerUtterance,
                         attempt,
                         feedback);

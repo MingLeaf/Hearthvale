@@ -284,6 +284,17 @@
 - 验收：最终 EditMode `285 / 259 passed / 0 failed / 26 skipped`、PlayMode `94 / 93 passed / 0 failed / 1 skipped`、Navigation Validator `errors=0; anchors=21; bridges=2`、Art Validator PASS/0、Windows Development Build + smoke、`check-repository` PASS、OpenSpec strict `15 passed / 0 failed`（归档前）/`14 passed / 0 failed`（归档后 14 specs）。人工验收：负责人 2026-12-28 Game View 通过（四按钮可点、Mock 来源/意图、按 NPC 隔离、连点最新优先、不干扰 NPC、中文正常、旧面板隐藏；无人工截图，验收为人工 Game View 观察）；自动截图标注非人工验收。
 - 明确非范围：真实 DeepSeek/Ollama 或任意网络/API Key、自由文本输入、记忆/RAG/反思、好感度、委托/动作执行、存档、语音、Player HUD 重做、NPC 间对话与 Behavior Tree；上述内容须由后续独立 Change 设计。
 
+## D-034 对话自由输入、意图判定、历史面板与靠近才能对话
+
+- 状态：`phase3-dialogue-input-approach` 已于 2026-12-30 人工复验通过（含两处修订）并归档（`openspec/changes/archive/2026-12-30-phase3-dialogue-input-approach/`）。本决策替代 D-033 中每 NPC 历史上限 64 与“无自由文本输入”的当前行为描述；其余 D-033 决策保留。
+- 自由输入与意图：NPC 面板新增中文 `TMP_InputField`（支持中文输入法）+ 发送按钮 + 回车提交，保留“打招呼/闲聊/询问/告别”四个快捷短语（点击直接发送固定台词 + 可选 `QuickOptionHint`，不覆盖输入框草稿）。`DialoguePlayerInputValidator` 做 Trim、非空、`StringInfo` 文本元素 ≤ 100、拒绝 C0/DEL/C1 控制字符与中文原因；非法输入可见且不提交/不写历史。`intent`（`continue`/`leave`）只由模型响应决定，UI 控件不得写死；默认 `MockLLMProvider` 按玩家输入文本是否含批准告别词（再见/拜拜/告辞/回头见/先走了/下次见/晚安，`OrdinalIgnoreCase`）确定性判定，模板只按解析后意图选择、不按 hint；`leave` 仅记录，不执行行为。
+- 历史：每 NPC 内存历史上限由 64 提升到 `128`，主面板保留最近 3 个显示位置 + “… 更早 N 条”；新增“历史”按钮与独立 UGUI 历史面板（背景 + `ScrollRect` + TMP 文本 + 关闭按钮，默认隐藏），显示当前选中 NPC 完整历史，新消息刷新、切换选中跟随、滚轮/右键不驱动观察相机；历史不持久化、不进入 Provider 上下文。
+- 靠近才能对话与自动接近：仅居民稳定态且玩家控制可用可发起对话；观察稳定态禁用，原因经输入框 placeholder 显示（“观察模式不能对话”），过渡“相机切换中，暂时不能对话”、控制不可用“玩家控制当前不可用”，三者均不写状态行（状态行只保留校验失败/正在接近/取消/失败原因）；禁用时暂存草稿、恢复时还原；`DialogueStatus` 关闭自动换行。居民模式下 XZ 距离 ≤ `2.5 m`（仅平面距离，隔墙/隔栏仍可对话）立即提交；否则 `PlayerApproachController` 经 `NavMesh.CalculatePath` + 既有站立/段校验选停靠点，`CharacterController` 以 `PlayerMovementConfig.SprintSpeed` 4.8 m/s 自动走近（不传送、不穿模、受 WorldClock 暂停/倍率约束），到达后提交一次。状态机 `Idle → Approaching → Replanning → Arrived | Cancelled | Failed`；拐角推进“到达容差或越过拐角平面即推进”，沿剩余折线约 1.2 m 前瞻点转向（直道速度仍=SprintSpeed），停滞按窗口内剩余折线长度净进展判定（1 s 窗口内 `Blocked`，绕圈/摆动不累计），有界失败（`Blocked`/`Timeout`/`NoDockingPoint`/`PathIncomplete`/`TargetMoved`），目标移动最多重算一次；手动输入/切观察模式/切选中/新请求中断并显示原因；接近开始需先观察到一帧未抑制零意图帧才武装（输入框聚焦抑制不武装；暂停中按移动键仍取消且不移动）。
+- IME 已接受限制（负责人 2026-12-28 确认）：(a) 组合文本走普通文本路径（无下划线预览），只从 `onSubmit`/发送按钮提交，不加组合检测/禁发防护；(b) 候选确认回车可能触发 `onSubmit` 并失焦，不做 IME 适配。Editor 与 Windows Development Build 均经人工门验证中文可用。
+- RuntimeScenePolicy：`StandardUiTypes` 只加已批准 4 类型（`TMP_InputField`、`ScrollRect`、`RectMask2D`、`ContentSizeFitter`）；新增窄豁免——仅对带 `HideFlags.DontSave` 且同对象存在 `TMP_SubMeshUI`/`TMP_SelectionCaret` 的 TMP 运行时辅助对象（`TMP_SubMeshUI`/`TMP_SelectionCaret`/`LayoutElement`）放行，序列化同类型与孤立 `LayoutElement` 仍拒绝。场景改动仅经 Unity Editor/MCP，保留 GUID；`PlayerApproachController` 仅批准 `Village/Player`。
+- 验收：最终 EditMode `370 / 344 passed / 0 failed / 26 skipped`（`editmode-final-archive.xml`）、PlayMode `123 / 122 passed / 0 failed / 1 skipped`（`playmode-revision.xml`）；`VillageNavigationValidator errors=0; anchors=21; bridges=2`、`VillageArtVillageValidator PASS/0`、`check-repository PASS`、OpenSpec strict `16 passed / 0 failed`（归档前）/`15 passed / 0 failed`（归档后）。人工：6.6 Windows 构建 IME 门通过、7.x 验收与两处修订复验通过（观察提示移入输入框 + 树旁打转修复）。
+- 明确非范围：真实 Provider/API Key、NPC↔NPC 对话与会话模型、记忆/RAG、好感度、委托/动作执行、存档、自由镜头/HUD 重做、Behavior Tree。
+
 ## 待决问题
 
 以下问题尚未形成已决架构，需由后续 OpenSpec Change 经人工审核：

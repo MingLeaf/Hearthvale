@@ -133,6 +133,92 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
+        public void PlayerApproachControllerIsOnlyAllowedOnPlayerAndNewUiTypesOnlyUnderDebugCanvas()
+        {
+            var root = CreateApprovedRuntimeHierarchy();
+            CreateApprovedPlayer(root.transform);
+            Assert.That(RuntimeScenePolicy.TryValidate(root, out var okErrors), Is.True, string.Join("\n", okErrors));
+
+            var misplaced = new GameObject("MisplacedApproach");
+            misplaced.transform.SetParent(root.transform, false);
+            misplaced.AddComponent<PlayerApproachController>();
+            Assert.That(RuntimeScenePolicy.TryValidate(root, out var misplacedErrors), Is.False);
+            Assert.That(string.Join("\n", misplacedErrors), Does.Contain("PlayerApproachController"));
+            UnityEngine.Object.DestroyImmediate(misplaced);
+
+            var history = new GameObject("NpcDialogueHistoryPanel", typeof(RectTransform), typeof(CanvasRenderer));
+            history.transform.SetParent(root.transform.Find("DebugCanvas"), false);
+            history.AddComponent<TMP_InputField>();
+            history.AddComponent<ScrollRect>();
+            history.AddComponent<RectMask2D>();
+            history.AddComponent<ContentSizeFitter>();
+            Assert.That(RuntimeScenePolicy.TryValidate(root, out var historyErrors), Is.True, string.Join("\n", historyErrors));
+
+            var stray = new GameObject("StrayScroll", typeof(RectTransform));
+            stray.transform.SetParent(root.transform, false);
+            stray.AddComponent<ScrollRect>();
+            Assert.That(RuntimeScenePolicy.TryValidate(root, out var strayErrors), Is.False);
+            Assert.That(string.Join("\n", strayErrors), Does.Contain("ScrollRect"));
+            UnityEngine.Object.DestroyImmediate(stray);
+
+            var strayInput = new GameObject("StrayInput", typeof(RectTransform));
+            strayInput.transform.SetParent(root.transform, false);
+            strayInput.AddComponent<TMP_InputField>();
+            Assert.That(RuntimeScenePolicy.TryValidate(root, out var strayInputErrors), Is.False);
+            Assert.That(string.Join("\n", strayInputErrors), Does.Contain("TMP_InputField"));
+            UnityEngine.Object.DestroyImmediate(strayInput);
+        }
+
+        [Test]
+        public void RuntimeGeneratedTmpHelperObjectsAreIgnoredButSerializedOnesAreRejected()
+        {
+            var root = CreateApprovedRuntimeHierarchy();
+            var canvas = root.transform.Find("DebugCanvas");
+
+            var generated = new GameObject("TMP SubMeshUI [Generated]", typeof(RectTransform), typeof(CanvasRenderer));
+            generated.transform.SetParent(canvas, false);
+            generated.hideFlags = HideFlags.DontSave;
+            generated.AddComponent<LayoutElement>().ignoreLayout = true;
+            generated.AddComponent<TMP_SubMeshUI>();
+            Assert.That(RuntimeScenePolicy.TryValidate(root, out var generatedErrors), Is.True,
+                string.Join("\n", generatedErrors));
+            UnityEngine.Object.DestroyImmediate(generated);
+
+            var serialized = new GameObject("TMP SubMeshUI [Serialized]", typeof(RectTransform), typeof(CanvasRenderer));
+            serialized.transform.SetParent(canvas, false);
+            serialized.AddComponent<LayoutElement>().ignoreLayout = true;
+            serialized.AddComponent<TMP_SubMeshUI>();
+            Assert.That(RuntimeScenePolicy.TryValidate(root, out var serializedErrors), Is.False);
+            var serializedMessage = string.Join("\n", serializedErrors);
+            Assert.That(serializedMessage, Does.Contain("TMP_SubMeshUI"));
+            Assert.That(serializedMessage, Does.Contain("LayoutElement"));
+            UnityEngine.Object.DestroyImmediate(serialized);
+
+            var generatedCaret = new GameObject("Caret", typeof(RectTransform), typeof(CanvasRenderer));
+            generatedCaret.transform.SetParent(canvas, false);
+            generatedCaret.hideFlags = HideFlags.DontSave;
+            generatedCaret.AddComponent<LayoutElement>().ignoreLayout = true;
+            generatedCaret.AddComponent<TMP_SelectionCaret>();
+            Assert.That(RuntimeScenePolicy.TryValidate(root, out var caretErrors), Is.True,
+                string.Join("\n", caretErrors));
+            UnityEngine.Object.DestroyImmediate(generatedCaret);
+
+            var serializedCaret = new GameObject("SerializedCaret", typeof(RectTransform), typeof(CanvasRenderer));
+            serializedCaret.transform.SetParent(canvas, false);
+            serializedCaret.AddComponent<TMP_SelectionCaret>();
+            Assert.That(RuntimeScenePolicy.TryValidate(root, out var serializedCaretErrors), Is.False);
+            Assert.That(string.Join("\n", serializedCaretErrors), Does.Contain("TMP_SelectionCaret"));
+            UnityEngine.Object.DestroyImmediate(serializedCaret);
+
+            var strayLayout = new GameObject("StrayLayout", typeof(RectTransform));
+            strayLayout.transform.SetParent(canvas, false);
+            strayLayout.AddComponent<LayoutElement>();
+            Assert.That(RuntimeScenePolicy.TryValidate(root, out var layoutErrors), Is.False);
+            Assert.That(string.Join("\n", layoutErrors), Does.Contain("LayoutElement"));
+            UnityEngine.Object.DestroyImmediate(strayLayout);
+        }
+
+        [Test]
         public void ArbitraryMonoBehaviourIsNeverBroadlyExempted()
         {
             var root = CreateApprovedRuntimeHierarchy();
@@ -175,6 +261,7 @@ namespace Hearthvale.Tests.EditMode
             player.AddComponent<PlayerInputReader>();
             player.AddComponent<PlayerMotor>();
             player.AddComponent<PlayerAnimationDriver>();
+            player.AddComponent<PlayerApproachController>();
             return player.AddComponent<PlayerController>();
         }
 

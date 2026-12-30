@@ -47,7 +47,9 @@ namespace Hearthvale.Tests.PlayMode
             controller.ReplaceRuntimeForTests(provider);
             yield return null;
 
+            PlacePlayerWithinTalkDistance(context, context.Coordinator.Agents[2]);
             controller.DialogueButton(0).onClick.Invoke();
+            Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"), "in-range submit must not approach");
             yield return WaitUntil(
                 () => controller.HistoryEntryCount >= 2 &&
                       controller.RuntimeForTests.GetPendingRequestId(SelaId) == 0,
@@ -64,7 +66,9 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(controller.HistoryText.text, Does.Contain("重试"));
             Assert.That(controller.HistoryText.text, Does.Not.Contain("重试后的 Mock 回复。"));
 
+            PlacePlayerWithinTalkDistance(context, context.Coordinator.Agents[2]);
             controller.DialogueButton(0).onClick.Invoke();
+            Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"), "retry must not approach");
             yield return WaitUntil(
                 () => controller.HistoryEntryCount >= 4 &&
                       controller.RuntimeForTests.GetPendingRequestId(SelaId) == 0,
@@ -80,6 +84,8 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(controller.HistoryText.text, Does.Contain("MOCK"));
             Assert.That(controller.HistoryText.text, Does.Contain("意图：继续"));
             Assert.That(provider.CallCount, Is.EqualTo(3));
+            Assert.That(controller.ApproachController.PlanCallCount, Is.EqualTo(0), "in-range submits must not pathfind");
+            Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"));
         }
 
         [UnityTest]
@@ -99,7 +105,9 @@ namespace Hearthvale.Tests.PlayMode
             });
             yield return null;
 
+            PlacePlayerWithinTalkDistance(context, context.Coordinator.Agents[0]);
             controller.DialogueButton(0).onClick.Invoke();
+            Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"), "in-range timeout submit must not approach");
             yield return WaitUntil(() => provider.EnteredCount == 1, 2f);
             Assert.That(delay.RegisteredCount, Is.GreaterThanOrEqualTo(1));
             delay.FireAll();
@@ -116,7 +124,9 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(timedOut.Messages.All(message => message.Speaker != DialogueSpeaker.Npc), Is.True);
             yield return WaitUntil(() => provider.CancelledCount == 1, 2f);
 
+            PlacePlayerWithinTalkDistance(context, context.Coordinator.Agents[0]);
             controller.DialogueButton(0).onClick.Invoke();
+            Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"), "retry after timeout must not approach");
             yield return WaitUntil(
                 () => controller.HistoryEntryCount >= 4 &&
                       controller.RuntimeForTests.GetPendingRequestId(MiraId) == 0,
@@ -126,6 +136,8 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(controller.HistoryText.text, Does.Contain("PROVIDER"));
             Assert.That(controller.HistoryText.text, Does.Contain("TimeoutProvider"));
             Assert.That(provider.CallCount, Is.EqualTo(2));
+            Assert.That(controller.ApproachController.PlanCallCount, Is.EqualTo(0), "in-range submits must not pathfind");
+            Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"));
         }
 
         [UnityTest]
@@ -141,9 +153,13 @@ namespace Hearthvale.Tests.PlayMode
             controller.ReplaceRuntimeForTests(provider);
             yield return null;
 
+            PlacePlayerWithinTalkDistance(context, context.Coordinator.Agents[0]);
             controller.DialogueButton(0).onClick.Invoke();
+            Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"), "rapid click 1 must not approach");
             yield return WaitUntil(() => provider.FirstEntered, 2f);
+            PlacePlayerWithinTalkDistance(context, context.Coordinator.Agents[0]);
             controller.DialogueButton(1).onClick.Invoke();
+            Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"), "rapid click 2 must not approach");
             yield return WaitUntil(
                 () => controller.HistoryEntryCount >= 4 &&
                       controller.RuntimeForTests.GetPendingRequestId(MiraId) == 0,
@@ -166,6 +182,8 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(controller.HistoryText.text, Does.Contain("PROVIDER"));
             Assert.That(controller.HistoryText.text, Does.Contain("RapidProvider"));
             Assert.That(provider.CallCount, Is.EqualTo(2));
+            Assert.That(controller.ApproachController.PlanCallCount, Is.EqualTo(0), "in-range submits must not pathfind");
+            Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"));
         }
 
         [UnityTest]
@@ -181,7 +199,9 @@ namespace Hearthvale.Tests.PlayMode
             controller.ReplaceRuntimeForTests(provider);
             yield return null;
 
+            PlacePlayerWithinTalkDistance(context, context.Coordinator.Agents[0]);
             controller.DialogueButton(0).onClick.Invoke();
+            Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"), "switch test submit must not approach");
             yield return WaitUntil(() => provider.Entered, 2f);
             view.Select(2);
             yield return null;
@@ -202,6 +222,8 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(controller.HistoryText.text, Does.Contain("PROVIDER"));
             Assert.That(controller.HistoryText.text, Does.Contain("SwitchProvider"));
             Assert.That(controller.RuntimeForTests.GetConversation(SelaId).Messages.Count, Is.EqualTo(0));
+            Assert.That(controller.ApproachController.PlanCallCount, Is.EqualTo(0), "in-range submits must not pathfind");
+            Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"));
         }
 
         [UnityTest]
@@ -216,7 +238,9 @@ namespace Hearthvale.Tests.PlayMode
             var provider = new ReloadGateProvider();
             oldController.ReplaceRuntimeForTests(provider);
             yield return null;
+            PlacePlayerWithinTalkDistance(oldContext, oldContext.Coordinator.Agents[0]);
             oldController.DialogueButton(0).onClick.Invoke();
+            Assert.That(oldController.StatusText.text, Does.Not.Contain("正在接近"), "reload test submit must not approach");
             yield return WaitUntil(() => provider.Entered, 2f);
 
             yield return ReloadVillageForMeasurement();
@@ -236,6 +260,8 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(newController.HistoryText.text, Is.EqualTo("暂无对话记录"));
             Assert.That(newView.IdentityText.text, Does.Contain(MiraId));
             Assert.That(UnityEngine.Object.FindObjectsOfType<NpcDialoguePanelController>(true).Length, Is.EqualTo(1));
+            Assert.That(newController.ApproachController.PlanCallCount, Is.EqualTo(0), "in-range submits must not pathfind");
+            Assert.That(newController.StatusText.text, Does.Not.Contain("正在接近"));
         }
 
         [UnityTest]
@@ -268,8 +294,10 @@ namespace Hearthvale.Tests.PlayMode
 
             for (var option = 0; option < 4; option++)
             {
+                PlacePlayerWithinTalkDistance(context, context.Coordinator.Agents[0]);
                 var beforeCount = controller.HistoryEntryCount;
                 controller.DialogueButton(option).onClick.Invoke();
+                Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"), "paused in-range submit must not approach " + option);
                 yield return WaitUntil(
                     () => controller.HistoryEntryCount >= beforeCount + 2 &&
                           controller.RuntimeForTests.GetPendingRequestId(MiraId) == 0,
@@ -290,6 +318,9 @@ namespace Hearthvale.Tests.PlayMode
                 Assert.That(drivers[index].CurrentPhase, Is.EqualTo(phases[index]), "phase " + index);
                 Assert.That(drivers[index].SubmittedRevision, Is.EqualTo(submittedRevisions[index]), "submitted " + index);
             }
+
+            Assert.That(controller.ApproachController.PlanCallCount, Is.EqualTo(0), "in-range submits must not pathfind");
+            Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"));
         }
 
         [UnityTest]
@@ -316,7 +347,9 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(controller.HistoryFormatCount, Is.EqualTo(initialFormatCount));
             Assert.That(context.Session.SimulationFrameIndex, Is.GreaterThan(initialFrame));
 
+            PlacePlayerWithinTalkDistance(context, context.Coordinator.Agents[0]);
             controller.DialogueButton(0).onClick.Invoke();
+            Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"), "stable-frame submit must not approach");
             yield return WaitUntil(() => provider.Entered, 2f);
             var pendingText = controller.HistoryText.text;
             var pendingFormats = controller.HistoryFormatCount;
@@ -350,6 +383,8 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(settledText, Does.Contain("PROVIDER"));
             Assert.That(settledText, Does.Contain("StableProvider"));
             Assert.That(settledText, Does.Contain("意图：继续"));
+            Assert.That(controller.ApproachController.PlanCallCount, Is.EqualTo(0), "in-range submits must not pathfind");
+            Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"));
         }
 
         private static NpcRosterView GetView(VillageNpcContext context)

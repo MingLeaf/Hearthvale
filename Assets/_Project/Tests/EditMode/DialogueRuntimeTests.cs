@@ -206,6 +206,287 @@ namespace Hearthvale.Tests.EditMode
             }
         }
 
+        [Test]
+        public void DefaultOptionsRaiseHistoryCapToOneHundredTwentyEightAndKeepVisibleThree()
+        {
+            var options = new LLMDialogueOptions();
+            Assert.That(options.MaxHistoryEntriesPerNpc, Is.EqualTo(128));
+            Assert.That(options.MaxVisibleHistoryEntries, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void SubmitUtteranceRecordsFreeTextSourceAndUsesTextForIntent()
+        {
+            var provider = new MockLLMProvider();
+            var runtime = new DialogueRuntime(provider, CreateDefaults(), new NeverFireDelay());
+            try
+            {
+                Assert.That(
+                    runtime.SubmitUtterance(
+                        "npc.farmer.mira",
+                        Mira,
+                        "  今天过得怎么样？ ",
+                        null,
+                        DialogueSourceKind.FreeText,
+                        Morning),
+                    Is.EqualTo(DialogueSubmitStatus.Accepted));
+                Assert.That(WaitUntil(() => runtime.GetMessageCount("npc.farmer.mira") >= 2, runtime, Morning), Is.True);
+
+                var messages = runtime.GetConversation("npc.farmer.mira").Messages;
+                Assert.That(messages[0].Speaker, Is.EqualTo(DialogueSpeaker.Player));
+                Assert.That(messages[0].SourceKind, Is.EqualTo(DialogueSourceKind.FreeText));
+                Assert.That(messages[0].Text, Is.EqualTo("今天过得怎么样？"));
+                Assert.That(messages[1].Speaker, Is.EqualTo(DialogueSpeaker.Npc));
+                Assert.That(messages[1].Intent, Is.EqualTo(DialogueIntent.Continue));
+                Assert.That(messages[1].SourceKind, Is.EqualTo(DialogueSourceKind.MockProvider));
+                Assert.That(messages[1].ProviderId, Is.EqualTo("MockLLMProvider"));
+            }
+            finally
+            {
+                runtime.Dispose();
+            }
+        }
+
+        [Test]
+        public void SubmitUtteranceFarewellTextYieldsLeaveEvenWithNonFarewellHint()
+        {
+            var runtime = new DialogueRuntime(new MockLLMProvider(), CreateDefaults(), new NeverFireDelay());
+            try
+            {
+                Assert.That(
+                    runtime.SubmitUtterance(
+                        "npc.farmer.mira",
+                        Mira,
+                        "好的，再见。",
+                        DialogueOption.Greeting,
+                        DialogueSourceKind.FreeText,
+                        Morning),
+                    Is.EqualTo(DialogueSubmitStatus.Accepted));
+                Assert.That(WaitUntil(() => runtime.GetMessageCount("npc.farmer.mira") >= 2, runtime, Morning), Is.True);
+
+                var messages = runtime.GetConversation("npc.farmer.mira").Messages;
+                Assert.That(messages[0].Text, Is.EqualTo("好的，再见。"));
+                Assert.That(messages[0].SourceKind, Is.EqualTo(DialogueSourceKind.FreeText));
+                Assert.That(messages[1].Intent, Is.EqualTo(DialogueIntent.Leave));
+                Assert.That(messages[1].Text.Contains("再见") || messages[1].Text.Contains("回头见"), Is.True);
+            }
+            finally
+            {
+                runtime.Dispose();
+            }
+        }
+
+        [Test]
+        public void SubmitUtteranceFarewellHintWithOrdinaryTextStaysContinueAndNonFarewellTemplate()
+        {
+            var runtime = new DialogueRuntime(new MockLLMProvider(), CreateDefaults(), new NeverFireDelay());
+            try
+            {
+                Assert.That(
+                    runtime.SubmitUtterance(
+                        "npc.farmer.mira",
+                        Mira,
+                        "今天天气不错。",
+                        DialogueOption.Farewell,
+                        DialogueSourceKind.FreeText,
+                        Morning),
+                    Is.EqualTo(DialogueSubmitStatus.Accepted));
+                Assert.That(WaitUntil(() => runtime.GetMessageCount("npc.farmer.mira") >= 2, runtime, Morning), Is.True);
+
+                var reply = runtime.GetConversation("npc.farmer.mira").Messages[1];
+                Assert.That(reply.Intent, Is.EqualTo(DialogueIntent.Continue));
+                Assert.That(reply.Text.Contains("再见"), Is.False);
+                Assert.That(reply.Text.Contains("回头见"), Is.False);
+                Assert.That(reply.Text.Contains("路上小心"), Is.False);
+            }
+            finally
+            {
+                runtime.Dispose();
+            }
+        }
+
+        [Test]
+        public void SubmitOptionMappingKeepsFixedOptionSourceAndQuickHint()
+        {
+            var runtime = new DialogueRuntime(new MockLLMProvider(), CreateDefaults(), new NeverFireDelay());
+            try
+            {
+                Assert.That(
+                    runtime.SubmitOption("npc.farmer.mira", Mira, DialogueOption.Farewell, Morning),
+                    Is.EqualTo(DialogueSubmitStatus.Accepted));
+                Assert.That(WaitUntil(() => runtime.GetMessageCount("npc.farmer.mira") >= 2, runtime, Morning), Is.True);
+
+                var conversation = runtime.GetConversation("npc.farmer.mira");
+                Assert.That(conversation.Messages[0].SourceKind, Is.EqualTo(DialogueSourceKind.FixedOption));
+                Assert.That(conversation.Messages[0].Text, Is.EqualTo("我先走了，回头见。"));
+                Assert.That(conversation.Messages[1].Intent, Is.EqualTo(DialogueIntent.Leave));
+                Assert.That(conversation.Messages[1].SourceKind, Is.EqualTo(DialogueSourceKind.MockProvider));
+            }
+            finally
+            {
+                runtime.Dispose();
+            }
+        }
+
+        [Test]
+        public void SubmitUtterancePassesProfileUtteranceHintAttemptAndFeedbackToProvider()
+        {
+            var provider = new StaticReplyProvider();
+            var runtime = new DialogueRuntime(provider, CreateDefaults(), new NeverFireDelay());
+            try
+            {
+                Assert.That(
+                    runtime.SubmitUtterance(
+                        "npc.farmer.mira",
+                        Mira,
+                        "今天天气不错。",
+                        DialogueOption.Farewell,
+                        DialogueSourceKind.FreeText,
+                        Morning),
+                    Is.EqualTo(DialogueSubmitStatus.Accepted));
+                Assert.That(WaitUntil(() => runtime.GetMessageCount("npc.farmer.mira") >= 2, runtime, Morning), Is.True);
+
+                var request = provider.LastRequest;
+                Assert.That(request, Is.Not.Null);
+                Assert.That(request.Profile.DisplayName, Is.EqualTo("米拉"));
+                Assert.That(request.Profile.Occupation, Is.EqualTo("农夫"));
+                Assert.That(request.PlayerUtterance, Is.EqualTo("今天天气不错。"));
+                Assert.That(request.QuickOptionHint, Is.EqualTo(DialogueOption.Farewell));
+                Assert.That(request.Attempt, Is.EqualTo(1));
+                Assert.That(request.ValidationFeedbackCode, Is.Null);
+
+                Assert.That(
+                    runtime.SubmitUtterance(
+                        "npc.farmer.mira",
+                        Mira,
+                        "没有提示的自由文本。",
+                        null,
+                        DialogueSourceKind.FreeText,
+                        Morning),
+                    Is.EqualTo(DialogueSubmitStatus.Accepted));
+                Assert.That(WaitUntil(
+                        () => runtime.GetPendingRequestId("npc.farmer.mira") == 0 &&
+                              runtime.GetMessageCount("npc.farmer.mira") >= 4,
+                        runtime,
+                        Morning),
+                    Is.True);
+                Assert.That(provider.LastRequest.PlayerUtterance, Is.EqualTo("没有提示的自由文本。"));
+                Assert.That(provider.LastRequest.QuickOptionHint, Is.Null);
+            }
+            finally
+            {
+                runtime.Dispose();
+            }
+        }
+
+        [Test]
+        public void SubmitUtteranceRejectsBlankOrNonPlayerSourceWithoutTouchingHistory()
+        {
+            var runtime = new DialogueRuntime(new MockLLMProvider(), CreateDefaults(), new NeverFireDelay());
+            try
+            {
+                Assert.That(
+                    runtime.SubmitUtterance("npc.farmer.mira", Mira, "   ", null, DialogueSourceKind.FreeText, Morning),
+                    Is.EqualTo(DialogueSubmitStatus.Invalid));
+                Assert.That(
+                    runtime.SubmitUtterance("npc.farmer.mira", Mira, "你好", null, DialogueSourceKind.System, Morning),
+                    Is.EqualTo(DialogueSubmitStatus.Invalid));
+                Assert.That(
+                    runtime.SubmitUtterance("npc.farmer.mira", Mira, "你好", null, DialogueSourceKind.MockProvider, Morning),
+                    Is.EqualTo(DialogueSubmitStatus.Invalid));
+                Assert.That(runtime.GetMessageCount("npc.farmer.mira"), Is.EqualTo(0));
+                Assert.That(runtime.GetConversationRevision("npc.farmer.mira"), Is.EqualTo(0));
+                Assert.That(runtime.GetPendingRequestId("npc.farmer.mira"), Is.EqualTo(0));
+            }
+            finally
+            {
+                runtime.Dispose();
+            }
+        }
+
+        [Test]
+        public void DefaultHistoryCapEvictsOldestBeyondOneHundredTwentyEightForThatNpcOnly()
+        {
+            var options = CreateDefaults();
+            Assert.That(options.MaxHistoryEntriesPerNpc, Is.EqualTo(128));
+            var runtime = new DialogueRuntime(new EchoProvider(), options, new NeverFireDelay());
+            try
+            {
+                for (var turn = 0; turn < 66; turn++)
+                {
+                    Assert.That(
+                        runtime.SubmitUtterance(
+                            "npc.farmer.mira",
+                            Mira,
+                            "第" + turn + "轮",
+                            null,
+                            DialogueSourceKind.FreeText,
+                            Morning),
+                        Is.EqualTo(DialogueSubmitStatus.Accepted));
+                    var expected = Math.Min(128, (turn + 1) * 2);
+                    Assert.That(WaitUntil(
+                            () => runtime.GetPendingRequestId("npc.farmer.mira") == 0 &&
+                                  runtime.GetMessageCount("npc.farmer.mira") >= expected,
+                            runtime,
+                            Morning),
+                        Is.True,
+                        "turn " + turn);
+                }
+
+                var messages = runtime.GetConversation("npc.farmer.mira").Messages;
+                Assert.That(messages.Count, Is.EqualTo(128));
+                Assert.That(messages[0].Speaker, Is.EqualTo(DialogueSpeaker.Player));
+                Assert.That(messages[0].Text, Is.EqualTo("第2轮"));
+                Assert.That(messages[1].Text, Is.EqualTo("echo:第2轮"));
+                Assert.That(messages[messages.Count - 1].Text, Is.EqualTo("echo:第65轮"));
+                Assert.That(messages.Any(message => message.Text.Contains("第0轮") || message.Text.Contains("第1轮")), Is.False);
+                Assert.That(runtime.GetMessageCount("npc.blacksmith.bran"), Is.EqualTo(0));
+            }
+            finally
+            {
+                runtime.Dispose();
+            }
+        }
+
+        private static LLMDialogueOptions CreateDefaults()
+        {
+            return new LLMDialogueOptions
+            {
+                MaxConcurrentRequests = 2,
+                MaxQueuedRequests = 8,
+                RequestTimeout = TimeSpan.FromMinutes(1),
+                MaxProviderAttempts = 2
+            };
+        }
+
+        private sealed class EchoProvider : ILLMProvider
+        {
+            public string ProviderId => "EchoProvider";
+            public LLMProviderKind ProviderKind => LLMProviderKind.External;
+
+            public Task<LLMProviderResponse> GenerateAsync(LLMProviderRequest request, CancellationToken cancellationToken)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var raw = "{\"text\":\"echo:" + request.PlayerUtterance + "\",\"intent\":\"continue\"}";
+                return Task.FromResult(new LLMProviderResponse(raw));
+            }
+        }
+
+        private sealed class StaticReplyProvider : ILLMProvider
+        {
+            private LLMProviderRequest _lastRequest;
+
+            public string ProviderId => "StaticReplyProvider";
+            public LLMProviderKind ProviderKind => LLMProviderKind.External;
+            public LLMProviderRequest LastRequest => Volatile.Read(ref _lastRequest);
+
+            public Task<LLMProviderResponse> GenerateAsync(LLMProviderRequest request, CancellationToken cancellationToken)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Volatile.Write(ref _lastRequest, request);
+                return Task.FromResult(new LLMProviderResponse("{\"text\":\"静态回复：" + request.PlayerUtterance + "\",\"intent\":\"continue\"}"));
+            }
+        }
         private static LLMDialogueOptions CreateOptions()
         {
             return new LLMDialogueOptions
@@ -287,7 +568,7 @@ namespace Hearthvale.Tests.EditMode
                     return canceled.Task;
                 }
 
-                var raw = request.Option == DialogueOption.Farewell
+                var raw = request.QuickOptionHint == DialogueOption.Farewell
                     ? "{\"text\":\"再见，愿你顺利。\",\"intent\":\"leave\"}"
                     : "{\"text\":\"第二次回复\",\"intent\":\"continue\"}";
                 return Task.FromResult(new LLMProviderResponse(raw));

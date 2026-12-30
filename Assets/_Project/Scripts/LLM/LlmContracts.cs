@@ -38,7 +38,8 @@ namespace Hearthvale.LLM
         FixedOption = 0,
         MockProvider = 1,
         ExternalProvider = 2,
-        System = 3
+        System = 3,
+        FreeText = 4
     }
 
     public enum DialogueFailureKind
@@ -114,20 +115,20 @@ namespace Hearthvale.LLM
     {
         public LLMProviderRequest(
             LLMNpcProfile profile,
-            DialogueOption option,
+            DialogueOption? quickOptionHint,
             string playerUtterance,
             int attempt,
             string validationFeedbackCode)
         {
             Profile = profile;
-            Option = option;
+            QuickOptionHint = quickOptionHint;
             PlayerUtterance = playerUtterance ?? string.Empty;
             Attempt = attempt;
             ValidationFeedbackCode = validationFeedbackCode;
         }
 
         public LLMNpcProfile Profile { get; }
-        public DialogueOption Option { get; }
+        public DialogueOption? QuickOptionHint { get; }
         public string PlayerUtterance { get; }
         public int Attempt { get; }
         public string ValidationFeedbackCode { get; }
@@ -173,7 +174,7 @@ namespace Hearthvale.LLM
             Guid runtimeSessionId,
             string npcId,
             long conversationRevision,
-            DialogueOption option,
+            DialogueOption? optionHint,
             LLMProviderRequest providerRequest,
             IReadOnlyList<string> recentNpcReplies)
         {
@@ -181,7 +182,7 @@ namespace Hearthvale.LLM
             RuntimeSessionId = runtimeSessionId;
             NpcId = npcId ?? string.Empty;
             ConversationRevision = conversationRevision;
-            Option = option;
+            OptionHint = optionHint;
             ProviderRequest = providerRequest ?? throw new ArgumentNullException(nameof(providerRequest));
             RecentNpcReplies = recentNpcReplies ?? Array.Empty<string>();
         }
@@ -190,7 +191,7 @@ namespace Hearthvale.LLM
         public Guid RuntimeSessionId { get; }
         public string NpcId { get; }
         public long ConversationRevision { get; }
-        public DialogueOption Option { get; }
+        public DialogueOption? OptionHint { get; }
         public LLMProviderRequest ProviderRequest { get; }
         public IReadOnlyList<string> RecentNpcReplies { get; }
     }
@@ -282,14 +283,14 @@ namespace Hearthvale.LLM
         public DialoguePendingInfo(
             long requestId,
             long requestRevision,
-            DialogueOption option,
+            DialogueOption? optionHint,
             long playerMessageId,
             string providerId,
             LLMProviderKind providerKind)
         {
             RequestId = requestId;
             RequestRevision = requestRevision;
-            Option = option;
+            OptionHint = optionHint;
             PlayerMessageId = playerMessageId;
             ProviderId = providerId ?? string.Empty;
             ProviderKind = providerKind;
@@ -297,7 +298,7 @@ namespace Hearthvale.LLM
 
         public long RequestId { get; }
         public long RequestRevision { get; }
-        public DialogueOption Option { get; }
+        public DialogueOption? OptionHint { get; }
         public long PlayerMessageId { get; }
         public string ProviderId { get; }
         public LLMProviderKind ProviderKind { get; }
@@ -351,22 +352,22 @@ namespace Hearthvale.LLM
             switch (failureKind)
             {
                 case DialogueFailureKind.QueueFull:
-                    return "请求过多，未提交；可再次点击对话选项重试。";
+                    return "请求过多，未提交；可再次点击快捷短语或发送消息重试。";
                 case DialogueFailureKind.Timeout:
-                    return "未收到回复（Timeout）；可再次点击对话选项重试。";
+                    return "未收到回复（Timeout）；可再次点击快捷短语或发送消息重试。";
                 case DialogueFailureKind.Cancelled:
-                    return "该请求已取消或被新请求取代；可再次点击对话选项重试。";
+                    return "该请求已取消或被新请求取代；可再次点击快捷短语或发送消息重试。";
                 case DialogueFailureKind.ProviderUnavailable:
-                    return "Mock 服务不可用；可再次点击对话选项重试。";
+                    return "Mock 服务不可用；可再次点击快捷短语或发送消息重试。";
                 case DialogueFailureKind.UnexpectedFailure:
-                    return "对话请求异常；可再次点击对话选项重试。";
+                    return "对话请求异常；可再次点击快捷短语或发送消息重试。";
                 case DialogueFailureKind.InvalidOutput:
                     return "回复校验失败（" + (string.IsNullOrEmpty(failureReason) ? "InvalidOutput" : failureReason) +
-                           "）；可再次点击对话选项重试。";
+                           "）；可再次点击快捷短语或发送消息重试。";
                 case DialogueFailureKind.Disposed:
                     return "对话已停止。";
                 default:
-                    return "对话请求未完成；可再次点击对话选项重试。";
+                    return "对话请求未完成；可再次点击快捷短语或发送消息重试。";
             }
         }
     }

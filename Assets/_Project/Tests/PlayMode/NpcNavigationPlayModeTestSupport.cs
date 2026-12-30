@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using Hearthvale.Presentation.Navigation;
 using Hearthvale.Presentation.Npc;
+using Hearthvale.Presentation.Player;
 using Hearthvale.World;
 using NUnit.Framework;
 using UnityEngine;
@@ -143,6 +144,36 @@ namespace Hearthvale.Tests.PlayMode
             {
                 yield return operation;
             }
+        }
+
+        internal static PlayerController FindPlayer(VillageNpcContext context)
+        {
+            var player = context.Root.Find("Player");
+            Assert.That(player, Is.Not.Null, "Village/Player");
+            var controller = player.GetComponent<PlayerController>();
+            Assert.That(controller, Is.Not.Null, "PlayerController");
+            return controller;
+        }
+
+        /// <summary>
+        /// 7.1 migration helper: places the player inside talk distance of the NPC's current
+        /// position so a dialogue submit is immediate and never starts the automatic approach.
+        /// Call it right before every submit (the NPC may have walked since the last submit).
+        /// </summary>
+        internal static void PlacePlayerWithinTalkDistance(VillageNpcContext context, NpcRuntimeAgent agent, float offsetMeters = 1.5f)
+        {
+            var controller = FindPlayer(context);
+            Assert.That(agent, Is.Not.Null);
+            var npcPosition = agent.transform.position;
+            var playerTransform = controller.transform;
+            var target = new Vector3(npcPosition.x + offsetMeters, playerTransform.position.y, npcPosition.z);
+            playerTransform.position = target;
+            Physics.SyncTransforms();
+            controller.InputReader.ClearCachedInput();
+            Assert.That(
+                ApproachDockingMath.IsWithinTalkDistance(playerTransform.position, agent.transform.position, 2.5f),
+                Is.True,
+                "helper must place the player within talk distance of " + agent.name);
         }
 
         public static float HorizontalDistance(Vector3 left, Vector3 right)

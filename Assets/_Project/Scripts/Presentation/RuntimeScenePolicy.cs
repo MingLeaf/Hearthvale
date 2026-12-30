@@ -65,6 +65,7 @@ namespace Hearthvale.Presentation
                     } },
                 { typeof(NpcRosterView), new[] { "Village/DebugCanvas/NpcRosterPanel" } },
                 { typeof(NpcDialoguePanelController), new[] { "Village/DebugCanvas/NpcRosterPanel" } },
+                { typeof(PlayerApproachController), new[] { "Village/Player" } },
                 { typeof(LocationRegistryScene), new[] { "Village/Navigation" } },
                 { typeof(VillageNavMeshLoader), new[] { "Village/Navigation" } },
                 { typeof(NavMeshSurface), new[] { "Village/Navigation" } },
@@ -82,6 +83,10 @@ namespace Hearthvale.Presentation
                 typeof(Image),
                 typeof(Button),
                 typeof(TextMeshProUGUI),
+                typeof(TMP_InputField),
+                typeof(ScrollRect),
+                typeof(RectMask2D),
+                typeof(ContentSizeFitter),
                 typeof(EventSystem),
                 typeof(InputSystemUIInputModule)
             };
@@ -108,6 +113,11 @@ namespace Hearthvale.Presentation
             {
                 var component = components[index];
                 if (component == null)
+                {
+                    continue;
+                }
+
+                if (IsRuntimeGeneratedTmpUiObject(component))
                 {
                     continue;
                 }
@@ -173,6 +183,29 @@ namespace Hearthvale.Presentation
         public static bool IsApprovedStandardUiType(Type type)
         {
             return type != null && StandardUiTypes.Contains(type);
+        }
+
+        // TMP instantiates transient helper objects at runtime: TMP_SubMeshUI (with a LayoutElement)
+        // when a label needs a second font atlas, and TMP_SelectionCaret (with a LayoutElement) for an
+        // active TMP_InputField. Both are marked HideFlags.DontSave and are never serialized into the
+        // scene, so they are not authored scene content. Anything else - including the same component
+        // types without DontSave - stays subject to the allowlist.
+        private static bool IsRuntimeGeneratedTmpUiObject(Component component)
+        {
+            var owner = component.gameObject;
+            if ((owner.hideFlags & HideFlags.DontSave) == 0)
+            {
+                return false;
+            }
+
+            if (!(component is TMP_SubMeshUI) &&
+                !(component is TMP_SelectionCaret) &&
+                !(component is LayoutElement))
+            {
+                return false;
+            }
+
+            return owner.GetComponent<TMP_SubMeshUI>() != null || owner.GetComponent<TMP_SelectionCaret>() != null;
         }
 
         private static bool IsUnderApprovedUiSubtree(string path)

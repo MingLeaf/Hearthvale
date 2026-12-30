@@ -5,6 +5,7 @@ namespace Hearthvale.Presentation.Player
     [CreateAssetMenu(fileName = "PlayerMovementConfig", menuName = "Hearthvale/Player/Movement Config")]
     public sealed class PlayerMovementConfig : ScriptableObject
     {
+        public const float DefaultSprintSpeed = 4.8f;
         [Header("Locomotion")]
         [SerializeField, Min(0.01f)] private float walkSpeed = 2.1f;
         [SerializeField, Min(0.01f)] private float sprintSpeed = 4.8f;
