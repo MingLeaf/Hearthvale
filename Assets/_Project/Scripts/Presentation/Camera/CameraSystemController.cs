@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Hearthvale.Presentation.Navigation;
 using Hearthvale.Presentation.Player;
 using UnityEngine;
 
@@ -12,8 +14,11 @@ namespace Hearthvale.Presentation.CameraSystem
         [SerializeField] private CameraInputReader cameraInputReader;
         [SerializeField] private PlayerController playerController;
         [SerializeField] private RuntimeModeUI runtimeModeUI;
+        [SerializeField] private NpcSimulationCoordinator npcSimulationCoordinator;
 
         private readonly CameraModeStateMachine _stateMachine = new CameraModeStateMachine();
+        private readonly List<Transform> _occlusionTargets = new List<Transform>();
+        private readonly List<Transform> _lastNpcTargets = new List<Transform>();
         private ObserverCameraPose? _lastObserverPose;
         private bool _initialized;
         private bool _failed;
@@ -59,6 +64,56 @@ namespace Hearthvale.Presentation.CameraSystem
                 ? cameraInputReader.ReadObserverInput()
                 : default;
             cameraRig.SetObserverInput(observerInput);
+            SyncOcclusionTargets();
+        }
+
+        /// <summary>
+        /// Feeds the current NPC transforms (player + every NPC) to the occlusion fade so it can fade
+        /// occluders for all visible characters in every mode. The coordinator is optional; when it is
+        /// missing or not yet bound this safely degrades to player-only fading. Rebuilds only when the
+        /// agent count/references change, so steady frames allocate nothing here.
+        /// </summary>
+        private void SyncOcclusionTargets()
+        {
+            if (cameraRig == null || npcSimulationCoordinator == null)
+            {
+                return;
+            }
+
+            var agents = npcSimulationCoordinator.Agents;
+            var count = agents == null ? 0 : agents.Count;
+            var changed = count != _lastNpcTargets.Count;
+            if (!changed)
+            {
+                for (var index = 0; index < count; index++)
+                {
+                    var agentTransform = agents[index] != null ? agents[index].transform : null;
+                    if (!ReferenceEquals(agentTransform, _lastNpcTargets[index]))
+                    {
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!changed)
+            {
+                return;
+            }
+
+            _lastNpcTargets.Clear();
+            _occlusionTargets.Clear();
+            for (var index = 0; index < count; index++)
+            {
+                var agentTransform = agents[index] != null ? agents[index].transform : null;
+                _lastNpcTargets.Add(agentTransform);
+                if (agentTransform != null)
+                {
+                    _occlusionTargets.Add(agentTransform);
+                }
+            }
+
+            cameraRig.SetOcclusionTargets(_occlusionTargets);
         }
 
         public bool TryInitialize()
@@ -99,6 +154,7 @@ namespace Hearthvale.Presentation.CameraSystem
             cameraInputReader.SetModeControlEnabled(true);
             playerController.SetControlEnabled(true);
             runtimeModeUI?.Initialize(this);
+            SyncOcclusionTargets();
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             Debug.Log(
                 "[CameraSystemController] Initialized mode=" + CurrentMode +

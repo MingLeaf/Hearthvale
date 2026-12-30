@@ -1,5 +1,6 @@
 using System;
 using Hearthvale.Presentation.CameraSystem;
+using Hearthvale.Presentation.Navigation;
 using Hearthvale.Presentation.Player;
 using Hearthvale.World;
 using TMPro;
@@ -36,6 +37,57 @@ namespace Hearthvale.Editor.CameraSystem
         public static void InstallFromCommandLine()
         {
             Install();
+        }
+
+        // Minimal, idempotent wiring used by this change: it only registers the optional
+        // NpcSimulationCoordinator reference on the existing Village/Camera CameraSystemController so
+        // the all-mode occlusion fade can reach the five NPC transforms. It does not add objects or
+        // rebuild the camera UI, and preserves the existing scene GUIDs/references.
+        [MenuItem("Tools/Hearthvale/Camera/Wire NPC Occlusion Targets")]
+        public static void WireNpcCoordinatorFromMenu()
+        {
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                return;
+            }
+
+            WireNpcCoordinator();
+        }
+
+        public static void WireNpcCoordinatorFromCommandLine()
+        {
+            WireNpcCoordinator();
+        }
+
+        private static void WireNpcCoordinator()
+        {
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+            var scene = EditorSceneManager.OpenScene(VillageScenePath, OpenSceneMode.Single);
+            var roots = scene.GetRootGameObjects();
+            if (roots.Length != 1 || roots[0].name != "Village")
+            {
+                throw new InvalidOperationException("Village scene must have exactly one Village root.");
+            }
+
+            var root = roots[0].transform;
+            var cameraRoot = root.Find("Camera");
+            var controller = cameraRoot == null ? null : cameraRoot.GetComponent<CameraSystemController>();
+            var coordinators = root.GetComponentsInChildren<NpcSimulationCoordinator>(true);
+            if (controller == null)
+            {
+                throw new InvalidOperationException("Village/Camera must contain exactly one CameraSystemController.");
+            }
+
+            if (coordinators == null || coordinators.Length != 1)
+            {
+                throw new InvalidOperationException("Village must contain exactly one NpcSimulationCoordinator.");
+            }
+
+            SetReference(controller, "npcSimulationCoordinator", coordinators[0]);
+            EditorUtility.SetDirty(controller);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
         }
 
         private static void Install()
@@ -100,6 +152,19 @@ namespace Hearthvale.Editor.CameraSystem
             SetReference(modeUi, "instructionsText", instructions);
             SetReference(modeUi, "toggleModeButton", toggleButton);
             SetReference(modeUi, "toggleModeLabel", toggleLabel);
+
+            // Register the optional occlusion-fade target source so a full reinstall does not silently
+            // degrade to player-only fading. The idempotent WireNpcCoordinator entry point is kept for
+            // lightweight re-wiring without rebuilding the camera UI.
+            var npcCoordinators = root.GetComponentsInChildren<NpcSimulationCoordinator>(true);
+            if (npcCoordinators != null && npcCoordinators.Length == 1)
+            {
+                SetReference(controller, "npcSimulationCoordinator", npcCoordinators[0]);
+            }
+            else
+            {
+                Debug.LogWarning("[CameraSystemVillageInstaller] Expected exactly one NpcSimulationCoordinator; occlusion fade degrades to player-only until wired.");
+            }
 
             MarkDirtyIfNotNull(config);
             MarkDirtyIfNotNull(inputReader);

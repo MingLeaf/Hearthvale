@@ -21,7 +21,7 @@ namespace Hearthvale.Tests.PlayMode
     {
         private const string VillageScenePath = "Assets/_Project/Scenes/Village.unity";
 
-        private const string ObserverCollisionEvidenceDirectory = "docs/evidence/phase2-observer-camera-collision-fix";
+        private const string ObserverCollisionEvidenceDirectory = "docs/evidence/phase3-camera-occlusion-pass-through";
 
 
 
@@ -224,7 +224,7 @@ namespace Hearthvale.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ObserverCameraClearsFormalBuildingWallWithoutStuckOrPenetration()
+        public IEnumerator ObserverCameraPassesThroughFormalBuildingWithoutLifting()
         {
             yield return LoadVillage();
             var controller = FindCameraSystem();
@@ -239,13 +239,10 @@ namespace Hearthvale.Tests.PlayMode
             var root = GameObject.Find("Village").transform;
             var seedPose = CreateFormalBuildingObserverPose(root, out var building, out var wallPoint, out var inward);
             Assert.That(building.bounds.max.y, Is.GreaterThan(10f));
-            Assert.That(seedPose.CameraPosition.y, Is.LessThan(building.bounds.max.y));
             rig.SetStableObserver(seedPose);
             rig.TargetCamera.transform.position = seedPose.CameraPosition;
             rig.TargetCamera.transform.rotation = seedPose.Rotation;
             Physics.SyncTransforms();
-            Assert.That(building.bounds.Contains(rig.TargetCamera.transform.position), Is.False);
-            Assert.That(rig.TargetCamera.transform.position.y, Is.LessThan(building.bounds.max.y));
 
             var initialPitch = rig.CurrentObserverPose.Pitch;
             var initialDistance = rig.CurrentObserverPose.Distance;
@@ -257,9 +254,10 @@ namespace Hearthvale.Tests.PlayMode
             {
                 yield return null;
                 var position = rig.TargetCamera.transform.position;
-                Assert.That(OverlapsCollider(building, position, config.CameraCollisionRadius - 0.02f), Is.False,
-                    $"Formal observer camera sphere penetrated building at {position:F3}.");
+                // Building is pass-through; we only guard against drilling into the ground.
+                Assert.That(position.y, Is.GreaterThan(0.5f), $"Formal observer camera drilled into the ground at {position:F3}.");
                 peakLift = Mathf.Max(peakLift, rig.CurrentObserverLift);
+                Assert.That(rig.CurrentObserverLift, Is.EqualTo(0f).Within(0.001f), "Observer must not lift over a building.");
                 Assert.That(rig.CurrentObserverPose.Pitch, Is.EqualTo(initialPitch).Within(0.001f));
                 Assert.That(rig.CurrentObserverPose.Distance, Is.EqualTo(initialDistance).Within(0.001f));
                 passedBuilding = VertexProgress(position, wallPoint, inward) > 19f;
@@ -270,23 +268,13 @@ namespace Hearthvale.Tests.PlayMode
             }
 
             Assert.That(passedBuilding, Is.True,
-                $"Formal observer camera stayed blocked. pos={rig.TargetCamera.transform.position:F3}, lift={rig.CurrentObserverLift:F3}.");
-            Assert.That(peakLift, Is.GreaterThan(0.5f), "Formal observer camera should visibly lift over the roof.");
-            Assert.That(peakLift, Is.LessThanOrEqualTo(config.ObserverCollisionLiftMaxHeight + 0.001f));
+                $"Formal observer camera should pass through the building. pos={rig.TargetCamera.transform.position:F3}, lift={rig.CurrentObserverLift:F3}.");
+            Assert.That(peakLift, Is.EqualTo(0f).Within(0.001f), "No building lift should ever occur.");
             Assert.That(controller.Phase, Is.EqualTo(CameraTransitionPhase.StableObserver));
-
-            var settleDeadline = Time.realtimeSinceStartup + 4f;
-            while (Time.realtimeSinceStartup < settleDeadline && rig.CurrentObserverLift > 0.05f)
-            {
-                yield return null;
-            }
-
-            Assert.That(rig.CurrentObserverLift, Is.LessThanOrEqualTo(0.05f),
-                "Formal observer collision lift should ease back after clearing the building.");
         }
 
         [UnityTest]
-        public IEnumerator CaptureObserverCameraBuildingResponseFrames()
+        public IEnumerator CaptureObserverCameraBuildingPassThroughFrames()
         {
             yield return LoadVillage();
             var controller = FindCameraSystem();
@@ -305,10 +293,10 @@ namespace Hearthvale.Tests.PlayMode
             rig.TargetCamera.transform.rotation = seedPose.Rotation;
             Physics.SyncTransforms();
 
-            var directory = PrepareEvidenceFramesDirectory("building-lift");
+            var directory = PrepareEvidenceFramesDirectory("observer-building-pass-through");
             var rows = new System.Collections.Generic.List<string>
             {
-                "frame\tcamera_x\tcamera_y\tcamera_z\tlift\tpivot_x\tpivot_y\tpivot_z\tpitch\tdistance\tpenetrating"
+                "frame\tcamera_x\tcamera_y\tcamera_z\tlift\tpivot_x\tpivot_y\tpivot_z\tpitch\tdistance\tinside_building"
             };
             var input = new ObserverCameraInput(Vector2.up, false, Vector2.zero, 0f);
             var frame = 0;
@@ -316,14 +304,13 @@ namespace Hearthvale.Tests.PlayMode
             var passedBuilding = false;
             var nextCaptureAt = Time.realtimeSinceStartup;
             var deadline = Time.realtimeSinceStartup + 10f;
-            while (Time.realtimeSinceStartup < deadline && (!passedBuilding || rig.CurrentObserverLift > 0.05f))
+            while (Time.realtimeSinceStartup < deadline && !passedBuilding)
             {
                 yield return null;
                 var position = rig.TargetCamera.transform.position;
-                var penetrating = OverlapsCollider(building, position, config.CameraCollisionRadius - 0.02f);
-                Assert.That(penetrating, Is.False,
-                    $"Captured observer camera penetrated formal building at {position:F3}.");
-                peakLift = Mathf.Max(peakLift, rig.CurrentObserverLift);
+                Assert.That(position.y, Is.GreaterThan(0.5f), $"Captured observer camera drilled into the ground at {position:F3}.");
+                Assert.That(rig.CurrentObserverLift, Is.EqualTo(0f).Within(0.001f), "Observer must not lift over a building.");
+                var insideBuilding = OverlapsCollider(building, position, config.CameraCollisionRadius - 0.02f);
                 if (!passedBuilding)
                 {
                     passedBuilding = VertexProgress(position, wallPoint, inward) > 19f;
@@ -337,7 +324,7 @@ namespace Hearthvale.Tests.PlayMode
                 if (Time.realtimeSinceStartup >= nextCaptureAt && frame < 64)
                 {
                     CaptureObserverFrame(rig.TargetCamera, Path.Combine(directory, $"frame-{frame + 1:00}.png"));
-                    rows.Add(FormatObserverCaptureRow(frame + 1, rig, penetrating));
+                    rows.Add(FormatObserverCaptureRow(frame + 1, rig, insideBuilding));
                     frame++;
                     nextCaptureAt = Time.realtimeSinceStartup + 0.12f;
                 }
@@ -345,10 +332,9 @@ namespace Hearthvale.Tests.PlayMode
 
             File.WriteAllLines(Path.Combine(directory, "manifest.tsv"), rows);
             Assert.That(passedBuilding, Is.True,
-                $"Evidence capture did not clear the formal building. pos={rig.TargetCamera.transform.position:F3}, lift={rig.CurrentObserverLift:F3}.");
-            Assert.That(peakLift, Is.GreaterThan(0.5f), "Evidence capture did not show collision lift.");
+                $"Evidence capture did not pass through the formal building. pos={rig.TargetCamera.transform.position:F3}, lift={rig.CurrentObserverLift:F3}.");
             Assert.That(frame, Is.GreaterThanOrEqualTo(4), "Evidence capture produced too few frames.");
-            Assert.That(rig.CurrentObserverLift, Is.LessThanOrEqualTo(0.05f), "Lift did not settle after clearing the building.");
+            Assert.That(peakLift, Is.EqualTo(0f).Within(0.001f));
         }
 
         [UnityTearDown]

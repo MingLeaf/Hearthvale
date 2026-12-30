@@ -210,8 +210,8 @@
 - 输入清理：失焦、文本焦点、pointer-over UI、模式切换和组件禁用均清理移动、Sprint、旋转、滚轮与 V 锁存；V 仅在重新释放后可再次触发。窗口失去焦点不保留移动或旋转状态。
 - 居民镜头：CameraRigController 在 LateUpdate 消费 `Time.unscaledDeltaTime`；居民跟随保持固定 yaw/pitch。SphereCastNonAlloc/OverlapSphereNonAlloc 仅接受批准环境代理，排除 Player、Trigger、水域和无关 Collider；遍历有效命中取最近距离，查询饱和时保守回退。
 - 观察镜头：WASD 按当前 yaw 的平面基移动，Shift 加速；右键 Mouse Delta 旋转，滚轮指数缩放。Pivot、俯仰和距离均 clamp，地面探针与最终 Camera 运动路径防止进入地形或建筑；最远距离基于正式地图而非旧 `80 × 80 m` 约束。
-- 观察碰撞响应（2026-12-20，`phase2-observer-camera-collision-fix`）：用户选择“保留不穿模，但撞墙不原地卡死”。`TickObserver` 不再复用 Resident 的弹簧臂视线收缩；按“直接安全候选 → 水平切向滑动 → 配置上限内自动抬升越过顶部 → 保留下安全位姿”解析。新增配置 `observerCollisionLiftMaxHeight=24m`（1..60）与 `observerCollisionLiftSmoothTime=0.14s`；抬升是独立临时偏移，不修改请求位姿，退出/重载清零。2026-12-20 实测 EditMode 193（167 passed/26 ignored）、PlayMode 58（57 passed/1 Explicit skipped），真实 Farm 建筑与合成夹具回归通过，Windows 构建/启动 smoke 通过。
-- 遮挡透明：建筑、树、道具、桥和大障碍代理可映射到可视 Renderer；运行时克隆材质调整透明与阴影，不改第三方源材质，并在遮挡解除、模式退出、组件禁用及卸载时恢复所有原始状态。
+- 观察碰撞响应（2026-12-20，`phase2-observer-camera-collision-fix`，**其“越顶抬升”当前行为已由 D-035 取代：建筑类穿透、不抬升**）：用户选择“保留不穿模，但撞墙不原地卡死”。`TickObserver` 不再复用 Resident 的弹簧臂视线收缩；按“直接安全候选 → 水平切向滑动 → 配置上限内自动抬升越过顶部 → 保留下安全位姿”解析。新增配置 `observerCollisionLiftMaxHeight=24m`（1..60）与 `observerCollisionLiftSmoothTime=0.14s`；抬升是独立临时偏移，不修改请求位姿，退出/重载清零。2026-12-20 实测 EditMode 193（167 passed/26 ignored）、PlayMode 58（57 passed/1 Explicit skipped），真实 Farm 建筑与合成夹具回归通过，Windows 构建/启动 smoke 通过。
+- 遮挡透明（已由 D-035 扩展为全模式多目标虚化）：建筑、树、道具、桥和大障碍代理可映射到可视 Renderer；运行时克隆材质调整透明与阴影，不改第三方源材质，并在遮挡解除、模式退出、组件禁用及卸载时恢复所有原始状态。
 - 时间：Camera 模式切换不得主动暂停、恢复、重置或修改 WorldClock。切换保留 paused 与 `1x/2x/4x/10x`；运行态权威日历继续推进，暂停态保持不变。Camera 操作与过渡只使用 unscaled client frame time，不修改全局 `Time.timeScale`。
 - 生命周期：正式 Village 路径与 GUID 不变，只允许一个实际 Camera、AudioListener、EventSystem、WorldBootstrap、Player 和 Mode UI。`TemporaryPlayerFollowCamera` 已退役，不得恢复为并行 Camera 驱动者。
 
@@ -294,6 +294,14 @@
 - RuntimeScenePolicy：`StandardUiTypes` 只加已批准 4 类型（`TMP_InputField`、`ScrollRect`、`RectMask2D`、`ContentSizeFitter`）；新增窄豁免——仅对带 `HideFlags.DontSave` 且同对象存在 `TMP_SubMeshUI`/`TMP_SelectionCaret` 的 TMP 运行时辅助对象（`TMP_SubMeshUI`/`TMP_SelectionCaret`/`LayoutElement`）放行，序列化同类型与孤立 `LayoutElement` 仍拒绝。场景改动仅经 Unity Editor/MCP，保留 GUID；`PlayerApproachController` 仅批准 `Village/Player`。
 - 验收：最终 EditMode `370 / 344 passed / 0 failed / 26 skipped`（`editmode-final-archive.xml`）、PlayMode `123 / 122 passed / 0 failed / 1 skipped`（`playmode-revision.xml`）；`VillageNavigationValidator errors=0; anchors=21; bridges=2`、`VillageArtVillageValidator PASS/0`、`check-repository PASS`、OpenSpec strict `16 passed / 0 failed`（归档前）/`15 passed / 0 failed`（归档后）。人工：6.6 Windows 构建 IME 门通过、7.x 验收与两处修订复验通过（观察提示移入输入框 + 树旁打转修复）。
 - 明确非范围：真实 Provider/API Key、NPC↔NPC 对话与会话模型、记忆/RAG、好感度、委托/动作执行、存档、自由镜头/HUD 重做、Behavior Tree。
+
+## D-035 相机穿透建筑与可虚化遮挡物、观察对焦简化与全模式多目标遮挡虚化
+
+- 背景/需求：负责人 2026-12-30 明确相机（居民弹簧臂、观察移动/旋转/缩放、观察对焦）不再与 Trees/Buildings/Props/LargeObstacles/Bridges 碰撞、可直接穿过，仅 Ground/Cliffs/地图边界与观察枢轴/高度安全约束保留；遮挡虚化常态化并覆盖所有模式下玩家 + 全部 5 名 NPC。
+- 状态：`phase3-camera-occlusion-pass-through` 已归档，人工验收通过（2026-12-30，归档位置 `openspec/changes/archive/2026-12-30-phase3-camera-occlusion-pass-through/`）。本决策取代 `phase2-observer-camera-collision-fix` 的“观察越顶抬升”当前行为（`observerCollisionLiftMaxHeight/SmoothTime` 保留校验但钝化，`CurrentObserverLift` 恒 0），并扩展“遮挡透明”为全模式多目标。
+- 实现：`CameraRigController.IsObstacleCollider` 仅保留 Ground/Cliffs；`TryFocusObserver` 仅地图边界 clamp + 地面高度、不抬升/不因建筑失败；`CameraOcclusionFade` 多目标（玩家+5 NPC）从头部/躯干→相机探射线、视锥/前方门控、并集共享一次、角色自身 Renderer 排除、缓存 Collider 类别以消除稳态 `GetPath` 字符串分配；`CameraSystemController` 经可选 `NpcSimulationCoordinator` 引用取 `Agents` 的 Transform（缺失降级仅玩家）。
+- 已知限制：未来角色处于建筑 Collider 内部（室内状态）时，角色→相机射线起点在 Collider 内、不会命中该建筑，待室内状态实现时再处理；当前玩家与 5 名 NPC 均在室外。
+- 风险：相机穿入建筑的近裁剪/内壁观感、6 角色×2 探针开销与 Bounds 射线成本、动态材质恢复与泄漏、旧测试迁移量大；均由自动化与人工 Game View 观感验收把关。
 
 ## 待决问题
 

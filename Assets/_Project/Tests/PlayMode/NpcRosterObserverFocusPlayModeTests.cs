@@ -128,13 +128,20 @@ namespace Hearthvale.Tests.PlayMode
 
             Assert.That(HorizontalDistance(controller.Rig.CurrentObserverPose.Pivot, settledPivot), Is.LessThan(0.1f));
 
+            // Pass-through contract: focus may overlap buildings/trees; only ground/cliffs/map bounds constrain.
+            Assert.That(settled.y, Is.GreaterThan(0.5f), "Focused observer camera must stay above the ground.");
+            var config = controller.Rig.Config;
+            Assert.That(controller.Rig.CurrentObserverPose.Pivot.x,
+                Is.InRange(config.ObserverPivotMinX - 0.01f, config.ObserverPivotMaxX + 0.01f));
+            Assert.That(controller.Rig.CurrentObserverPose.Pivot.z,
+                Is.InRange(config.ObserverPivotMinZ - 0.01f, config.ObserverPivotMaxZ + 0.01f));
             Physics.SyncTransforms();
-            var radius = controller.Rig.Config.CameraCollisionRadius - 0.02f;
+            var radius = config.CameraCollisionRadius - 0.02f;
             var overlaps = Physics.OverlapSphere(settled, radius, ~0, QueryTriggerInteraction.Ignore);
             foreach (var hit in overlaps)
             {
                 Assert.That(IsObstacleCollider(hit), Is.False,
-                    "Focused observer camera must not penetrate approved geometry at " + settled.ToString("F3"));
+                    "Focused observer camera must not penetrate retained ground/cliff geometry at " + settled.ToString("F3"));
             }
         }
 
@@ -192,13 +199,9 @@ namespace Hearthvale.Tests.PlayMode
                 path = transform.name + "/" + path;
             }
 
+            // Retained geometry only; buildings/trees/props/large obstacles/bridges are pass-through.
             return path.StartsWith("Village/Environment/Collision/Ground/") ||
-                   path.StartsWith("Village/Environment/Collision/Trees/") ||
-                   path.StartsWith("Village/Environment/Collision/LargeObstacles/") ||
-                   path.StartsWith("Village/Environment/Collision/Bridges/") ||
-                   path.StartsWith("Village/Environment/Collision/Cliffs/") ||
-                   path.Contains("/Collision/Buildings/") ||
-                   path.Contains("/Collision/Props/");
+                   path.StartsWith("Village/Environment/Collision/Cliffs/");
         }
 
         private static Transform FindNpc(string path)

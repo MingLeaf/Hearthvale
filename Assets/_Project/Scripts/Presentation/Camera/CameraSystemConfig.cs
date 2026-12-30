@@ -39,6 +39,8 @@ namespace Hearthvale.Presentation.CameraSystem
         [SerializeField] private float observerOverviewYaw = 320f;
         [SerializeField, Range(0f, 89f)] private float observerOverviewPitch = 50f;
         [SerializeField, Min(0.1f)] private float observerOverviewDistance = 220f;
+        // Retained/validated for compatibility only: the observer no longer lifts over buildings
+        // (pass-through contract). Kept so existing config validation and serialized assets stay valid.
         [SerializeField, Min(1f)] private float observerCollisionLiftMaxHeight = 24f;
         [SerializeField, Min(0.01f)] private float observerCollisionLiftSmoothTime = 0.14f;
 

@@ -270,10 +270,10 @@
 - 正式 Village 只保留一个实际渲染 Camera、一个 AudioListener、一个 EventSystem、一个 WorldBootstrap 和一个 Player。`TemporaryPlayerFollowCamera` 已退役，不得恢复为第二 Camera 驱动者。
 - Resident 使用固定 yaw/pitch、平滑跟随和目标高度；玩家移动继续使用 Camera 水平基。球体投射优先选择最近批准障碍，安全距离优先于配置的最小跟随距离，缓冲饱和或初始重叠时回到最后安全位姿。
 - Observer 使用独立 Pivot，支持 WASD 平面移动、Shift 加速、右键鼠标旋转、滚轮缩放及正式地图边界/俯仰/距离限制。总览距离必须覆盖整个当前 Village。
-- Observer 碰撞响应（2026-12-20，`phase2-observer-camera-collision-fix`）：直接安全候选 → 障碍切向滑动 → 配置上限内临时自动抬升（默认 `observerCollisionLiftMaxHeight=24m`、`observerCollisionLiftSmoothTime=0.14s`） → 无安全解保持最后安全位姿。抬升不写回用户请求的 Pivot/Yaw/Pitch/Distance，障碍解除/退出模式后平滑回落或清零；全程复用批准 Collider 白名单、固定缓冲区和最终路径验证，Resident 弹簧臂行为不变。
+- Observer 碰撞响应（2026-12-30，`phase3-camera-occlusion-pass-through`）：建筑、树、道具、大障碍与桥对相机可穿透、不再越顶抬升；仅 Ground/Cliffs/地图边界约束，切向滑动后无安全解则保持最后安全位姿。`observerCollisionLiftMaxHeight`/`observerCollisionLiftSmoothTime` 保留校验但钝化（`CurrentObserverLift` 恒 0）。对焦仅按地图边界 clamp + 地面高度生成位姿，不因建筑抬升或失败。
 - 模式切换由单一 `RequestToggle()` 入口接收 V/UI 按钮请求，过渡中不排队重复请求。过渡逐帧做路径碰撞检查，受阻挡时在 hard limit 内安全中止，不允许无限卡住或为满足时长强制穿模。
 - 相机模式切换不得主动暂停、恢复、重置或修改 WorldClock。切换保留下暂停与倍率状态；运行中的权威日历继续推进，暂停时保持不变。Camera 操作和过渡只消费客户端 unscaled frame time，不修改全局 `Time.timeScale`。
-- 建筑、树木、道具、桥和大障碍的碰撞代理可映射到可视 Renderer 做运行时透明；所有 shared materials、RenderQueue、ShadowCastingMode、alpha/keywords 必须在遮挡解除、模式退出、组件禁用和场景卸载时恢复。第三方源材质不得修改。
+- 遮挡虚化（`phase3-camera-occlusion-pass-through`）：所有相机模式（Resident/Observer/过渡）每帧对玩家与全部 5 名 NPC 从头部/躯干向相机探射线，命中建筑、树、道具、大障碍、桥代理则淡出可视 Renderer；多角色共享遮挡取并集只淡一次、角色自身 Renderer 不淡、离屏/相机后方不触发；所有 shared materials、RenderQueue、ShadowCastingMode、alpha/keywords 必须在遮挡解除、禁用和场景卸载时恢复，第三方源材质不得修改。
 - RuntimeScenePolicy 只允许 CameraSystemController、CameraInputReader 位于 `Village/Camera`，CameraRigController、CameraOcclusionFade 位于 `Village/Camera/VillageCamera`，RuntimeModeUI 位于 `Village/DebugCanvas/ModePanel`；额外 Camera 驱动、临时跟随或任意 MonoBehaviour 不得整体豁免。
 
 - RuntimeScenePolicy 只按精确路径允许 World Runtime、Debug UI、Player 角色职责和临时相机适配；Player 子树、任意 Animator、额外玩家或相机输入/缩放/模式逻辑均不得整体豁免。

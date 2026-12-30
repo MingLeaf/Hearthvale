@@ -16334,6 +16334,7 @@ MonoBehaviour:
   cameraInputReader: {fileID: 532024774}
   playerController: {fileID: 1609506490}
   runtimeModeUI: {fileID: 1953654399}
+  npcSimulationCoordinator: {fileID: 228892681}
 --- !u!114 &532024774
 MonoBehaviour:
   m_ObjectHideFlags: 0

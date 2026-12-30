@@ -20,15 +20,24 @@ namespace Hearthvale.Presentation.CameraSystem
         private readonly List<Renderer> _boundsOcclusionCandidates = new List<Renderer>();
         private readonly RaycastHit[] _raycastHits = new RaycastHit[RaycastHitCapacity];
 
+        // Reused target buffers; only rebuilt when the caller changes the target set.
+        private readonly List<Transform> _npcTargets = new List<Transform>();
+
+        // Collider -> cached path string. The per-hit GetPath string build is the main steady
+        // allocation source; classify once per collider and reuse the string afterwards so stable
+        // frames allocate nothing. Cache is per-instance so scene reload starts clean.
+        private readonly Dictionary<Collider, string> _pathCache = new Dictionary<Collider, string>();
+
         private CameraSystemConfig _config;
-        private Transform _target;
+        private Transform _playerTarget;
         private bool _initialized;
         private bool _rendererMapBuilt;
 
         public bool IsInitialized => _initialized;
         public int ActiveOccluderCount => _activeOccluders.Count;
+        public int TargetCount => (_playerTarget != null ? 1 : 0) + _npcTargets.Count;
 
-        public bool TryInitialize(CameraSystemConfig config, Transform target, out string error)
+        public bool TryInitialize(CameraSystemConfig config, Transform playerTarget, out string error)
         {
             if (config == null)
             {
@@ -36,18 +45,41 @@ namespace Hearthvale.Presentation.CameraSystem
                 return false;
             }
 
-            if (target == null)
+            if (playerTarget == null)
             {
                 error = "Camera fade target is missing.";
                 return false;
             }
 
             _config = config;
-            _target = target;
-            BuildRendererMap();
+            _playerTarget = playerTarget;
+            // Renderer map is built lazily on first Tick so it captures the renderers present at first use.
             _initialized = true;
             error = null;
             return true;
+        }
+
+        /// <summary>
+        /// Replaces the additional (NPC) occlusion targets. The player target stays fixed.
+        /// Copies references into an internal list so callers may reuse their own buffer.
+        /// Invoked only when the roster/binding changes (not per frame).
+        /// </summary>
+        public void SetAdditionalTargets(IReadOnlyList<Transform> targets)
+        {
+            _npcTargets.Clear();
+            if (targets == null)
+            {
+                return;
+            }
+
+            for (var index = 0; index < targets.Count; index++)
+            {
+                var target = targets[index];
+                if (target != null)
+                {
+                    _npcTargets.Add(target);
+                }
+            }
         }
 
         public bool TryGetFadeAlpha(Renderer renderer, out float alpha)
@@ -62,14 +94,21 @@ namespace Hearthvale.Presentation.CameraSystem
             return false;
         }
 
-        public void Tick(Vector3 cameraPosition, Vector3 headPosition, Vector3 torsoPosition, float deltaTime)
+        /// <summary>
+        /// Single-frame multi-target occlusion evaluation. Allowed in every camera phase
+        /// (StableResident, StableObserver and both transitions). Each visible target (player plus
+        /// every NPC) is probed from its head/torso toward the camera, so occlusion is still
+        /// detected when the camera sits inside a building collider. Occluders from all targets
+        /// are unioned and each renderer is faded at most once.
+        /// </summary>
+        public void Tick(UnityEngine.Camera camera, float deltaTime)
         {
             if (!_initialized)
             {
                 return;
             }
 
-            if (_config == null || !_config.OcclusionFadeEnabled || _target == null)
+            if (_config == null || !_config.OcclusionFadeEnabled || _playerTarget == null)
             {
                 ReleaseAll();
                 return;
@@ -77,8 +116,15 @@ namespace Hearthvale.Presentation.CameraSystem
 
             BuildRendererMap();
             _activeOccluders.Clear();
-            ProbeOccluders(cameraPosition, headPosition);
-            ProbeOccluders(cameraPosition, torsoPosition);
+            if (camera != null)
+            {
+                var cameraPosition = camera.transform.position;
+                ProbeTarget(camera, cameraPosition, _playerTarget);
+                for (var index = 0; index < _npcTargets.Count; index++)
+                {
+                    ProbeTarget(camera, cameraPosition, _npcTargets[index]);
+                }
+            }
 
             var now = Time.unscaledTime;
             foreach (var renderer in _activeOccluders)
@@ -127,6 +173,124 @@ namespace Hearthvale.Presentation.CameraSystem
             ReleaseAll();
         }
 
+        private void ProbeTarget(UnityEngine.Camera camera, Vector3 cameraPosition, Transform target)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            var headPosition = target.position + Vector3.up * _config.HeadProbeHeight;
+            var torsoPosition = target.position + Vector3.up * _config.TorsoProbeHeight;
+            if (IsInFrontAndOnScreen(camera, headPosition))
+            {
+                ProbeOccluders(headPosition, cameraPosition);
+            }
+
+            if (IsInFrontAndOnScreen(camera, torsoPosition))
+            {
+                ProbeOccluders(torsoPosition, cameraPosition);
+            }
+        }
+
+        private static bool IsInFrontAndOnScreen(UnityEngine.Camera camera, Vector3 worldPosition)
+        {
+            // Manual frustum test using FOV/aspect/transform only. Deterministic in batch/headless and
+            // independent of a projection matrix that may be uninitialized before the camera renders.
+            var local = camera.transform.InverseTransformPoint(worldPosition);
+            if (local.z <= 0f)
+            {
+                return false; // behind the camera
+            }
+
+            var halfVertical = Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            var halfHorizontal = halfVertical * camera.aspect;
+            return Mathf.Abs(local.x) <= local.z * halfHorizontal &&
+                   Mathf.Abs(local.y) <= local.z * halfVertical;
+        }
+
+        private void ProbeOccluders(Vector3 probePosition, Vector3 cameraPosition)
+        {
+            var toCamera = cameraPosition - probePosition;
+            var distance = toCamera.magnitude;
+            if (distance <= 0.01f || distance > _config.MaximumOcclusionRayDistance)
+            {
+                return;
+            }
+
+            var direction = toCamera / distance;
+            var hitCount = Physics.RaycastNonAlloc(
+                probePosition,
+                direction,
+                _raycastHits,
+                distance,
+                ~0,
+                QueryTriggerInteraction.Ignore);
+            for (var index = 0; index < hitCount; index++)
+            {
+                var collider = _raycastHits[index].collider;
+                if (collider == null || IsOwnedByAnyTarget(collider.transform))
+                {
+                    continue;
+                }
+
+                if (!IsFadeableCollider(collider))
+                {
+                    continue;
+                }
+
+                if (TryResolveVisual(collider, out var renderer) && renderer != null &&
+                    !IsOwnedByAnyTarget(renderer.transform))
+                {
+                    _activeOccluders.Add(renderer);
+                }
+            }
+
+            ProbeRendererBounds(probePosition, direction, distance);
+        }
+
+        private void ProbeRendererBounds(Vector3 probePosition, Vector3 direction, float distance)
+        {
+            var ray = new Ray(probePosition, direction);
+            for (var index = 0; index < _boundsOcclusionCandidates.Count; index++)
+            {
+                var renderer = _boundsOcclusionCandidates[index];
+                if (renderer == null || !renderer.enabled || IsOwnedByAnyTarget(renderer.transform))
+                {
+                    continue;
+                }
+
+                if (renderer.bounds.IntersectRay(ray, out var hitDistance) && hitDistance <= distance)
+                {
+                    _activeOccluders.Add(renderer);
+                }
+            }
+        }
+
+        private bool IsOwnedByAnyTarget(Transform candidate)
+        {
+            if (candidate == null)
+            {
+                return false;
+            }
+
+            if (_playerTarget != null && candidate.IsChildOf(_playerTarget))
+            {
+                return true;
+            }
+
+            for (var index = 0; index < _npcTargets.Count; index++)
+            {
+                var target = _npcTargets[index];
+                if (target != null && candidate.IsChildOf(target))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private void BuildRendererMap()
         {
             if (_rendererMapBuilt)
@@ -146,8 +310,7 @@ namespace Hearthvale.Presentation.CameraSystem
             {
                 var renderer = renderers[index];
                 if (renderer == null ||
-                    renderer is not MeshRenderer && renderer is not SkinnedMeshRenderer ||
-                    _target != null && renderer.transform.IsChildOf(_target))
+                    renderer is not MeshRenderer && renderer is not SkinnedMeshRenderer)
                 {
                     continue;
                 }
@@ -163,63 +326,6 @@ namespace Hearthvale.Presentation.CameraSystem
                 if (IsBoundsOcclusionCandidate(renderer))
                 {
                     _boundsOcclusionCandidates.Add(renderer);
-                }
-            }
-        }
-
-        private void ProbeOccluders(Vector3 cameraPosition, Vector3 targetPosition)
-        {
-            var toTarget = targetPosition - cameraPosition;
-            var distance = toTarget.magnitude;
-            if (distance <= 0.01f || distance > _config.MaximumOcclusionRayDistance)
-            {
-                return;
-            }
-
-            var direction = toTarget / distance;
-            var hitCount = Physics.RaycastNonAlloc(
-                cameraPosition,
-                direction,
-                _raycastHits,
-                distance,
-                ~0,
-                QueryTriggerInteraction.Ignore);
-            for (var index = 0; index < hitCount; index++)
-            {
-                var collider = _raycastHits[index].collider;
-                if (collider == null || collider.transform.IsChildOf(_target))
-                {
-                    continue;
-                }
-
-                if (!IsFadeableColliderPath(GetPath(collider.transform)))
-                {
-                    continue;
-                }
-
-                if (TryResolveVisual(collider, out var renderer))
-                {
-                    _activeOccluders.Add(renderer);
-                }
-            }
-
-            ProbeRendererBounds(cameraPosition, direction, distance);
-        }
-
-        private void ProbeRendererBounds(Vector3 cameraPosition, Vector3 direction, float distance)
-        {
-            var ray = new Ray(cameraPosition, direction);
-            for (var index = 0; index < _boundsOcclusionCandidates.Count; index++)
-            {
-                var renderer = _boundsOcclusionCandidates[index];
-                if (renderer == null || !renderer.enabled)
-                {
-                    continue;
-                }
-
-                if (renderer.bounds.IntersectRay(ray, out var hitDistance) && hitDistance <= distance)
-                {
-                    _activeOccluders.Add(renderer);
                 }
             }
         }
@@ -252,7 +358,7 @@ namespace Hearthvale.Presentation.CameraSystem
             for (var index = 0; index < candidates.Count; index++)
             {
                 var candidate = candidates[index];
-                if (candidate == null)
+                if (candidate == null || IsOwnedByAnyTarget(candidate.transform))
                 {
                     continue;
                 }
@@ -266,6 +372,29 @@ namespace Hearthvale.Presentation.CameraSystem
             }
 
             return renderer != null;
+        }
+
+        private bool IsFadeableCollider(Collider collider)
+        {
+            var path = GetCachedPath(collider);
+            return IsFadeableColliderPath(path);
+        }
+
+        private string GetCachedPath(Collider collider)
+        {
+            if (collider == null)
+            {
+                return string.Empty;
+            }
+
+            if (_pathCache.TryGetValue(collider, out var cached))
+            {
+                return cached;
+            }
+
+            var computed = GetPath(collider.transform);
+            _pathCache.Add(collider, computed);
+            return computed;
         }
 
         private static bool IsFadeableColliderPath(string path)

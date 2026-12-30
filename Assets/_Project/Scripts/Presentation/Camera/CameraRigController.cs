@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Hearthvale.Presentation.CameraSystem
@@ -11,7 +12,6 @@ namespace Hearthvale.Presentation.CameraSystem
         private const float GroundProbeTop = 120f;
         private const float GroundProbeDistance = 240f;
         private const float ObserverLiftEpsilon = 0.001f;
-        private const float FocusLiftStep = 0.5f;
 
         [SerializeField] private UnityEngine.Camera targetCamera;
         [SerializeField] private Transform followTarget;
@@ -20,6 +20,7 @@ namespace Hearthvale.Presentation.CameraSystem
 
         private readonly RaycastHit[] _hitBuffer = new RaycastHit[RaycastHitCapacity];
         private readonly Collider[] _overlapBuffer = new Collider[OverlapCapacity];
+        private readonly Dictionary<Collider, string> _pathCache = new Dictionary<Collider, string>();
 
         private CameraTransitionPhase _phase = CameraTransitionPhase.StableResident;
         private ObserverCameraPose _observerPose;
@@ -218,34 +219,14 @@ namespace Hearthvale.Presentation.CameraSystem
                 return false;
             }
 
-            var lift = 0f;
-            var position = targetPose.CameraPosition;
-            var resolved = false;
-            while (lift <= config.ObserverCollisionLiftMaxHeight + ObserverLiftEpsilon)
-            {
-                position = targetPose.CameraPosition + Vector3.up * lift;
-                if (ObserverCameraMath.IsFinite(position) && IsCameraPositionClear(position))
-                {
-                    resolved = true;
-                    break;
-                }
-
-                lift += FocusLiftStep;
-            }
-
-            if (!resolved)
-            {
-                failureReason = "no clear observer position within lift limit at focus point";
-                return false;
-            }
-
+            // Focus only applies the map-bounds + ground-height clamp from ResolveObserverPivot.
+            // Trees/Buildings/Props/LargeObstacles/Bridges are pass-through, so focus must not lift
+            // or fail because of them.
             _observerPose = targetPose;
             _observerZoomTargetDistance = targetPose.Distance;
             _observerZoomVelocity = 0f;
-            _observerLift = lift;
-            _observerLiftVelocity = 0f;
-            var rotation = CalculateObserverRotation(targetPose, position, lift);
-            SetCameraTransform(position, rotation);
+            ResetObserverLift();
+            SetCameraTransform(targetPose.CameraPosition, targetPose.Rotation);
             return true;
         }
 
@@ -254,6 +235,14 @@ namespace Hearthvale.Presentation.CameraSystem
             if (occlusionFade != null)
             {
                 occlusionFade.ReleaseAll();
+            }
+        }
+
+        public void SetOcclusionTargets(IReadOnlyList<Transform> npcTargets)
+        {
+            if (occlusionFade != null)
+            {
+                occlusionFade.SetAdditionalTargets(npcTargets);
             }
         }
 
@@ -302,21 +291,12 @@ namespace Hearthvale.Presentation.CameraSystem
 
             if (occlusionFade != null)
             {
-                occlusionFade.Tick(
-                    safe,
-                    followTarget.position + Vector3.up * config.HeadProbeHeight,
-                    followTarget.position + Vector3.up * config.TorsoProbeHeight,
-                    deltaTime);
+                occlusionFade.Tick(targetCamera, deltaTime);
             }
         }
 
         private void TickObserver(float deltaTime)
         {
-            if (occlusionFade != null)
-            {
-                occlusionFade.ReleaseAll();
-            }
-
             var step = Mathf.Max(0f, deltaTime);
             var pose = _observerPose;
             var planarDirection = ObserverCameraMath.ResolvePlanarDirection(_observerInput.Move, pose.Yaw);
@@ -377,6 +357,11 @@ namespace Hearthvale.Presentation.CameraSystem
                 {
                     SetCameraTransform(liftedPosition, liftedRotation);
                 }
+            }
+
+            if (occlusionFade != null)
+            {
+                occlusionFade.Tick(targetCamera, deltaTime);
             }
 
             _observerInput = default;
@@ -493,55 +478,13 @@ namespace Hearthvale.Presentation.CameraSystem
             out Vector3 position,
             out Quaternion rotation)
         {
+            // Retained for call-site/state compatibility but intentionally inactive. Trees, Buildings,
+            // Props, LargeObstacles and Bridges are pass-through, so the observer never lifts over them;
+            // Ground/Cliffs are handled by slide-then-hold in TickObserver. CurrentObserverLift stays 0.
+            // observerCollisionLiftMaxHeight/SmoothTime remain validated config fields (deprecated).
             position = transform.position;
             rotation = transform.rotation;
-            if (blocking.Collider == null)
-            {
-                return false;
-            }
-
-            if (GetPath(blocking.Collider.transform).StartsWith("Village/Environment/Collision/Ground/", StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            var requiredClearanceY = blocking.Collider.bounds.max.y + config.CameraCollisionRadius + config.CameraCollisionPadding;
-            var requiredLift = requiredClearanceY - requestedPose.CameraPosition.y;
-            if (requiredLift <= _observerLift + ObserverLiftEpsilon ||
-                requiredLift > config.ObserverCollisionLiftMaxHeight + ObserverLiftEpsilon)
-            {
-                return false;
-            }
-
-            if (_observerLiftVelocity < 0f)
-            {
-                _observerLiftVelocity = 0f;
-            }
-
-            var targetLift = Mathf.Min(config.ObserverCollisionLiftMaxHeight, requiredLift);
-            var nextLift = Mathf.SmoothDamp(
-                _observerLift,
-                targetLift,
-                ref _observerLiftVelocity,
-                config.ObserverCollisionLiftSmoothTime,
-                Mathf.Infinity,
-                Mathf.Max(0f, deltaTime));
-            if (nextLift <= _observerLift + 0.00001f)
-            {
-                return false;
-            }
-
-            var liftedPosition = pose.CameraPosition + Vector3.up * nextLift;
-            if (!ObserverCameraMath.IsFinite(liftedPosition) ||
-                !TrySweepObserverCamera(transform.position, liftedPosition, out _))
-            {
-                return false;
-            }
-
-            _observerLift = nextLift;
-            position = liftedPosition;
-            rotation = CalculateObserverRotation(pose, liftedPosition, _observerLift);
-            return true;
+            return false;
         }
 
         private bool TrySweepObserverCamera(Vector3 from, Vector3 to, out CameraObstacleContact blocking)
@@ -654,11 +597,6 @@ namespace Hearthvale.Presentation.CameraSystem
         }
         private void TickTransition(float deltaTime)
         {
-            if (occlusionFade != null)
-            {
-                occlusionFade.ReleaseAll();
-            }
-
             _transitionElapsed += Mathf.Max(0f, deltaTime);
             if (_phase == CameraTransitionPhase.ReturningResident)
             {
@@ -676,6 +614,11 @@ namespace Hearthvale.Presentation.CameraSystem
             var safe = ClampCameraMotion(transform.position, interpolated);
             var rotation = Quaternion.Slerp(_transitionStartRotation, _transitionTargetRotation, eased);
             SetCameraTransform(safe, rotation);
+
+            if (occlusionFade != null)
+            {
+                occlusionFade.Tick(targetCamera, deltaTime);
+            }
 
             var arrived = Vector3.Distance(safe, _transitionTargetPosition) <= config.ArrivalTolerance &&
                           Quaternion.Angle(rotation, _transitionTargetRotation) <= 1f;
@@ -876,14 +819,29 @@ namespace Hearthvale.Presentation.CameraSystem
                 return false;
             }
 
-            var path = GetPath(collider.transform);
+            // Pass-through contract: only Ground and Cliffs remain geometric blockers. Trees,
+            // Buildings, Props, LargeObstacles and Bridges no longer pull the camera in, block the
+            // observer or fail focus; they are handled by the all-mode occlusion fade instead.
+            var path = GetCachedPath(collider);
             return path.StartsWith("Village/Environment/Collision/Ground/", StringComparison.Ordinal) ||
-                   path.StartsWith("Village/Environment/Collision/Trees/", StringComparison.Ordinal) ||
-                   path.StartsWith("Village/Environment/Collision/LargeObstacles/", StringComparison.Ordinal) ||
-                   path.StartsWith("Village/Environment/Collision/Bridges/", StringComparison.Ordinal) ||
-                   path.StartsWith("Village/Environment/Collision/Cliffs/", StringComparison.Ordinal) ||
-                   path.Contains("/Collision/Buildings/", StringComparison.Ordinal) ||
-                   path.Contains("/Collision/Props/", StringComparison.Ordinal);
+                   path.StartsWith("Village/Environment/Collision/Cliffs/", StringComparison.Ordinal);
+        }
+
+        private string GetCachedPath(Collider collider)
+        {
+            if (collider == null)
+            {
+                return string.Empty;
+            }
+
+            if (_pathCache.TryGetValue(collider, out var cached))
+            {
+                return cached;
+            }
+
+            var computed = GetPath(collider.transform);
+            _pathCache.Add(collider, computed);
+            return computed;
         }
 
         private bool TryResolveGroundHeight(Vector3 pivot, out float height)
@@ -905,7 +863,7 @@ namespace Hearthvale.Presentation.CameraSystem
                     continue;
                 }
 
-                var path = GetPath(hit.collider.transform);
+                var path = GetCachedPath(hit.collider);
                 if (path.StartsWith("Village/Environment/Collision/Ground/", StringComparison.Ordinal) ||
                     path.StartsWith("Village/Environment/Collision/Paths/", StringComparison.Ordinal) ||
                     path.StartsWith("Village/Environment/Collision/Bridges/", StringComparison.Ordinal))
