@@ -30,7 +30,8 @@ namespace Hearthvale.LLM
     {
         Player = 0,
         Npc = 1,
-        System = 2
+        System = 2,
+        OtherNpc = 3
     }
 
     public enum DialogueSourceKind
@@ -39,7 +40,8 @@ namespace Hearthvale.LLM
         MockProvider = 1,
         ExternalProvider = 2,
         System = 3,
-        FreeText = 4
+        FreeText = 4,
+        NpcConversation = 5
     }
 
     public enum DialogueFailureKind
@@ -246,7 +248,9 @@ namespace Hearthvale.LLM
             DialogueFailureKind failureKind,
             string failureReason,
             long requestId,
-            int attempts)
+            int attempts,
+            string counterpartNpcId = null,
+            string counterpartDisplayName = null)
         {
             MessageId = messageId;
             NpcId = npcId ?? string.Empty;
@@ -261,6 +265,8 @@ namespace Hearthvale.LLM
             FailureReason = failureReason ?? string.Empty;
             RequestId = requestId;
             Attempts = attempts;
+            CounterpartNpcId = counterpartNpcId ?? string.Empty;
+            CounterpartDisplayName = counterpartDisplayName ?? string.Empty;
         }
 
         public long MessageId { get; }
@@ -276,6 +282,8 @@ namespace Hearthvale.LLM
         public string FailureReason { get; }
         public long RequestId { get; }
         public int Attempts { get; }
+        public string CounterpartNpcId { get; }
+        public string CounterpartDisplayName { get; }
     }
 
     public sealed class DialoguePendingInfo
@@ -368,6 +376,35 @@ namespace Hearthvale.LLM
                     return "对话已停止。";
                 default:
                     return "对话请求未完成；可再次点击快捷短语或发送消息重试。";
+            }
+        }
+
+        /// <summary>
+        /// Neutral NPC-to-NPC failure text. An NPC conversation has no player retry action, so this
+        /// must never reuse the player-facing "click a quick phrase or send a message to retry" hint.
+        /// The structured failure kind/reason remain on the record.
+        /// </summary>
+        public static string ForNpcConversationMessage(DialogueFailureKind failureKind, string failureReason)
+        {
+            switch (failureKind)
+            {
+                case DialogueFailureKind.InvalidOutput:
+                    return "NPC 对话中断：台词校验失败（" +
+                           (string.IsNullOrEmpty(failureReason) ? "InvalidOutput" : failureReason) + "）";
+                case DialogueFailureKind.QueueFull:
+                    return "NPC 对话中断：请求过多。";
+                case DialogueFailureKind.Timeout:
+                    return "NPC 对话中断：未收到回复（Timeout）。";
+                case DialogueFailureKind.Cancelled:
+                    return "NPC 对话中断：请求已取消。";
+                case DialogueFailureKind.ProviderUnavailable:
+                    return "NPC 对话中断：服务不可用。";
+                case DialogueFailureKind.UnexpectedFailure:
+                    return "NPC 对话中断：请求异常。";
+                case DialogueFailureKind.Disposed:
+                    return "NPC 对话已停止。";
+                default:
+                    return "NPC 对话中断：请求未完成。";
             }
         }
     }

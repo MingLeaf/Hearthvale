@@ -10741,7 +10741,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 380, y: -354}
-  m_SizeDelta: {x: 360, y: 18}
+  m_SizeDelta: {x: 360, y: 22}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &368344235
 MonoBehaviour:
@@ -10798,7 +10798,7 @@ MonoBehaviour:
   m_fontSizeMax: 72
   m_fontStyle: 0
   m_HorizontalAlignment: 1
-  m_VerticalAlignment: 512
+  m_VerticalAlignment: 256
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_wordSpacing: 0
@@ -10808,7 +10808,7 @@ MonoBehaviour:
   m_charWidthMaxAdj: 0
   m_enableWordWrapping: 0
   m_wordWrappingRatios: 0.4
-  m_overflowMode: 0
+  m_overflowMode: 1
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
@@ -14020,8 +14020,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 380, y: -372}
-  m_SizeDelta: {x: 360, y: 92}
+  m_AnchoredPosition: {x: 380, y: -382}
+  m_SizeDelta: {x: 360, y: 116}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &460702186
 MonoBehaviour:
@@ -14078,7 +14078,7 @@ MonoBehaviour:
   m_fontSizeMax: 72
   m_fontStyle: 0
   m_HorizontalAlignment: 1
-  m_VerticalAlignment: 512
+  m_VerticalAlignment: 256
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_wordSpacing: 0
@@ -14088,7 +14088,7 @@ MonoBehaviour:
   m_charWidthMaxAdj: 0
   m_enableWordWrapping: 1
   m_wordWrappingRatios: 0.4
-  m_overflowMode: 0
+  m_overflowMode: 1
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
@@ -24638,6 +24638,7 @@ MonoBehaviour:
   playerController: {fileID: 1609506490}
   cameraSystem: {fileID: 532024773}
   approachController: {fileID: 1609506492}
+  simulationCoordinator: {fileID: 228892681}
 --- !u!1 &784176882
 GameObject:
   m_ObjectHideFlags: 0

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Hearthvale.Core.WorldTime;
 
 namespace Hearthvale.LLM
@@ -34,6 +35,7 @@ namespace Hearthvale.LLM
 
         public Guid RuntimeSessionId => _runtimeSessionId;
         public int DiscardedCompletionCount => _discardedCompletionCount;
+        public bool IsDisposed => _disposed;
         internal DialogueConversationStore StoreForTests => _store;
         internal LLMDialogueScheduler SchedulerForTests => _scheduler;
 
@@ -187,6 +189,65 @@ namespace Hearthvale.LLM
             return _store.GetMessageCount(npcId);
         }
 
+        public IReadOnlyList<string> GetRecentNpcReplies(string npcId, int maxCount)
+        {
+            EnsureOwnerThread();
+            return _store.GetRecentNpcReplies(npcId, maxCount);
+        }
+
+        public bool AppendNpcConversationLine(
+            string speakerNpcId,
+            string speakerDisplayName,
+            string listenerNpcId,
+            string listenerDisplayName,
+            DialogueResponse response,
+            string providerId,
+            LLMProviderKind providerKind,
+            WorldTimeSnapshot timestamp)
+        {
+            EnsureOwnerThread();
+            if (_disposed || response == null || string.IsNullOrEmpty(speakerNpcId) ||
+                string.IsNullOrEmpty(listenerNpcId))
+            {
+                return false;
+            }
+
+            // Speaker's own history: the owner spoke (Npc) and the counterpart is the listener.
+            _store.AppendNpcConversationLine(
+                speakerNpcId, response.Text, response.Intent, DialogueSpeaker.Npc,
+                listenerNpcId, listenerDisplayName, providerId, providerKind, timestamp);
+            // Listener's history: another NPC spoke (OtherNpc) and the counterpart is the speaker.
+            _store.AppendNpcConversationLine(
+                listenerNpcId, response.Text, response.Intent, DialogueSpeaker.OtherNpc,
+                speakerNpcId, speakerDisplayName, providerId, providerKind, timestamp);
+            return true;
+        }
+
+        public bool AppendNpcConversationFailure(
+            string speakerNpcId,
+            string speakerDisplayName,
+            string listenerNpcId,
+            string listenerDisplayName,
+            DialogueFailureKind failureKind,
+            string failureReason,
+            string providerId,
+            LLMProviderKind providerKind,
+            WorldTimeSnapshot timestamp)
+        {
+            EnsureOwnerThread();
+            if (_disposed || string.IsNullOrEmpty(speakerNpcId) || string.IsNullOrEmpty(listenerNpcId))
+            {
+                return false;
+            }
+
+            _store.AppendNpcConversationSystemFailure(
+                speakerNpcId, failureKind, failureReason, listenerNpcId, listenerDisplayName,
+                providerId, providerKind, timestamp);
+            _store.AppendNpcConversationSystemFailure(
+                listenerNpcId, failureKind, failureReason, speakerNpcId, speakerDisplayName,
+                providerId, providerKind, timestamp);
+            return true;
+        }
         public void Dispose()
         {
             EnsureOwnerThread();

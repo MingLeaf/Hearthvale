@@ -4,6 +4,7 @@ using Hearthvale.Agents;
 using Hearthvale.Core.WorldTime;
 using Hearthvale.LLM;
 using Hearthvale.Presentation.CameraSystem;
+using Hearthvale.Presentation.Navigation;
 using Hearthvale.Presentation.Player;
 using Hearthvale.World;
 using TMPro;
@@ -38,8 +39,10 @@ namespace Hearthvale.Presentation.Npc
         [SerializeField] private PlayerController playerController;
         [SerializeField] private CameraSystemController cameraSystem;
         [SerializeField] private PlayerApproachController approachController;
+        [SerializeField] private NpcSimulationCoordinator simulationCoordinator;
 
         private LLMDialogueOptions _options = new LLMDialogueOptions();
+        private bool _ownsRuntime;
         private DialogueRuntime _runtime;
         private UnityAction[] _buttonActions;
         private UnityAction _sendAction;
@@ -111,10 +114,7 @@ namespace Hearthvale.Presentation.Npc
 
         private void OnEnable()
         {
-            if (_runtime == null)
-            {
-                _runtime = new DialogueRuntime(new MockLLMProvider(), _options);
-            }
+            ResolveRuntime();
 
             AttachListeners();
             ResetSelectionCache();
@@ -128,8 +128,35 @@ namespace Hearthvale.Presentation.Npc
             RefreshDialogueModePresentation();
         }
 
+        private void ResolveRuntime()
+        {
+            if (simulationCoordinator != null)
+            {
+                _runtime = simulationCoordinator.DialogueRuntime;
+                _ownsRuntime = false;
+                return;
+            }
+
+            if (_runtime == null || _runtime.IsDisposed)
+            {
+                _runtime = new DialogueRuntime(new MockLLMProvider(), _options);
+                _ownsRuntime = true;
+            }
+        }
         private void Update()
         {
+            if (simulationCoordinator != null)
+            {
+                var shared = simulationCoordinator.DialogueRuntime;
+                if (!ReferenceEquals(shared, _runtime))
+                {
+                    _runtime = shared;
+                    _lastRenderedRevision = long.MinValue;
+                    _lastRenderedPendingRequestId = long.MinValue;
+                    _lastHistoryPanelKey = null;
+                }
+            }
+
             if (_runtime == null)
             {
                 return;
@@ -214,9 +241,19 @@ namespace Hearthvale.Presentation.Npc
                 throw new ArgumentNullException(nameof(provider));
             }
 
-            DisposeRuntime();
             _options = options ?? new LLMDialogueOptions();
-            _runtime = new DialogueRuntime(provider, _options, delay ?? new TaskDelayLLMDelay());
+            if (simulationCoordinator != null)
+            {
+                simulationCoordinator.ReplaceDialogueRuntimeForTests(provider, delay, _options);
+                _runtime = simulationCoordinator.DialogueRuntime;
+                _ownsRuntime = false;
+            }
+            else
+            {
+                DisposeRuntime();
+                _runtime = new DialogueRuntime(provider, _options, delay ?? new TaskDelayLLMDelay());
+                _ownsRuntime = true;
+            }
             ResetSelectionCache();
             SetHistoryText("暂无对话记录");
             RefreshSelectionState();
@@ -354,6 +391,12 @@ namespace Hearthvale.Presentation.Npc
                 return;
             }
 
+            if (IsTargetBusyInNpcConversation(out var busyPartner))
+            {
+                SetStatus(BuildBusyNpcStatus(busyPartner));
+                return;
+            }
+
             if (!TryGetWorldSnapshot(out var snapshot))
             {
                 _worldReady = false;
@@ -460,6 +503,13 @@ namespace Hearthvale.Presentation.Npc
                     if (!CanInitiateDialogue(out _))
                     {
                         ClearPendingApproachRequest();
+                        return;
+                    }
+
+                    if (IsTargetBusyInNpcConversation(out var busyArrivalPartner))
+                    {
+                        ClearPendingApproachRequest();
+                        SetStatus(BuildBusyNpcStatus(busyArrivalPartner));
                         return;
                     }
 
@@ -857,11 +907,33 @@ namespace Hearthvale.Presentation.Npc
 
             if (message.Speaker == DialogueSpeaker.Npc)
             {
+                if (message.SourceKind == DialogueSourceKind.NpcConversation)
+                {
+                    var counterpart = string.IsNullOrEmpty(message.CounterpartDisplayName)
+                        ? "其他村民"
+                        : message.CounterpartDisplayName;
+                    builder.Append(npcDisplayName).Append("（NPC 对话 · 对方：").Append(counterpart)
+                        .Append(" · 意图：").Append(message.Intent == DialogueIntent.Leave ? "离开" : "继续")
+                        .Append("）> ").Append(message.Text);
+                    return;
+                }
+
                 builder.Append(npcDisplayName).Append('（');
                 AppendProviderKind(builder, message.ProviderKind);
                 builder.Append(" · ").Append(message.ProviderId).Append(" · 意图：");
                 builder.Append(message.Intent == DialogueIntent.Leave ? "离开" : "继续");
                 builder.Append("）> ").Append(message.Text);
+                return;
+            }
+
+            if (message.Speaker == DialogueSpeaker.OtherNpc)
+            {
+                var speakerName = string.IsNullOrEmpty(message.CounterpartDisplayName)
+                    ? "其他村民"
+                    : message.CounterpartDisplayName;
+                builder.Append(speakerName).Append("（NPC 对话 · 意图：")
+                    .Append(message.Intent == DialogueIntent.Leave ? "离开" : "继续")
+                    .Append("）> ").Append(message.Text);
                 return;
             }
 
@@ -1124,15 +1196,67 @@ namespace Hearthvale.Presentation.Npc
             _lastHistoryPanelKey = null;
         }
 
+        internal void SimulateApproachArrivedForTests(string utterance, DialogueOption? hint, DialogueSourceKind sourceKind)
+        {
+            _pendingUtterance = utterance;
+            _pendingHint = hint;
+            _pendingSourceKind = sourceKind;
+            _hasPendingApproachRequest = true;
+            OnApproachFinished(new ApproachOutcome(ApproachOutcomeKind.Arrived, default, default));
+        }
         private void DisposeRuntime()
         {
-            if (_runtime != null)
+            if (_runtime != null && _ownsRuntime)
             {
                 _runtime.Dispose();
-                _runtime = null;
             }
+
+            _runtime = null;
         }
 
+        internal bool IsTargetBusyInNpcConversation(out string partnerDisplayName)
+        {
+            partnerDisplayName = null;
+            var director = simulationCoordinator != null ? simulationCoordinator.ConversationDirector : null;
+            if (director == null || string.IsNullOrEmpty(_selectedNpcId))
+            {
+                return false;
+            }
+
+            if (!director.TryGetConversationPartner(_selectedNpcId, out var partnerId))
+            {
+                return false;
+            }
+
+            partnerDisplayName = ResolveNpcDisplayName(partnerId) ?? partnerId;
+            return true;
+        }
+
+        private string BuildBusyNpcStatus(string partnerDisplayName)
+        {
+            var name = _selectedProfile.DisplayName;
+            var other = string.IsNullOrEmpty(partnerDisplayName) ? "其他村民" : partnerDisplayName;
+            return name + "正在和" + other + "交谈，稍后再试";
+        }
+
+        private string ResolveNpcDisplayName(string npcId)
+        {
+            if (simulationCoordinator == null || simulationCoordinator.Agents == null)
+            {
+                return null;
+            }
+
+            for (var index = 0; index < simulationCoordinator.Agents.Count; index++)
+            {
+                var agent = simulationCoordinator.Agents[index];
+                if (agent != null && agent.HasResolvedDefinition && agent.NpcId.Value == npcId)
+                {
+                    return agent.Definition.DisplayName;
+                }
+            }
+
+            return null;
+        }
         private static void ClearSelection()
         {
             if (UnityEngine.EventSystems.EventSystem.current != null &&

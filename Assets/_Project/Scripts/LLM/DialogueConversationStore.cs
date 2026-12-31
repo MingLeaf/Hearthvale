@@ -270,6 +270,91 @@ namespace Hearthvale.LLM
             return true;
         }
 
+        internal DialogueMessage AppendNpcConversationLine(
+            string ownerNpcId,
+            string text,
+            DialogueIntent intent,
+            DialogueSpeaker speakerKind,
+            string counterpartNpcId,
+            string counterpartDisplayName,
+            string providerId,
+            LLMProviderKind providerKind,
+            WorldTimeSnapshot timestamp)
+        {
+            if (string.IsNullOrEmpty(ownerNpcId))
+            {
+                throw new ArgumentException("NPC id is required.", nameof(ownerNpcId));
+            }
+
+            var state = GetOrCreateState(ownerNpcId);
+            var message = new DialogueMessage(
+                ++_nextMessageId,
+                ownerNpcId,
+                speakerKind,
+                text,
+                intent,
+                DialogueSourceKind.NpcConversation,
+                providerId,
+                providerKind,
+                timestamp,
+                DialogueFailureKind.None,
+                string.Empty,
+                0,
+                1,
+                counterpartNpcId,
+                counterpartDisplayName);
+            Append(state, message);
+            state.Revision++;
+            return message;
+        }
+
+        internal DialogueMessage AppendNpcConversationSystemFailure(
+            string ownerNpcId,
+            DialogueFailureKind failureKind,
+            string failureReason,
+            string counterpartNpcId,
+            string counterpartDisplayName,
+            string providerId,
+            LLMProviderKind providerKind,
+            WorldTimeSnapshot timestamp)
+        {
+            if (string.IsNullOrEmpty(ownerNpcId))
+            {
+                throw new ArgumentException("NPC id is required.", nameof(ownerNpcId));
+            }
+
+            var state = GetOrCreateState(ownerNpcId);
+            var message = new DialogueMessage(
+                ++_nextMessageId,
+                ownerNpcId,
+                DialogueSpeaker.System,
+                DialogueFailureText.ForNpcConversationMessage(failureKind, failureReason),
+                null,
+                DialogueSourceKind.NpcConversation,
+                providerId,
+                providerKind,
+                timestamp,
+                failureKind,
+                failureReason ?? string.Empty,
+                0,
+                0,
+                counterpartNpcId,
+                counterpartDisplayName);
+            Append(state, message);
+            state.Revision++;
+            return message;
+        }
+
+        private ConversationState GetOrCreateState(string npcId)
+        {
+            if (!_conversations.TryGetValue(npcId, out var state))
+            {
+                state = new ConversationState();
+                _conversations.Add(npcId, state);
+            }
+
+            return state;
+        }
         internal void Clear()
         {
             _conversations.Clear();

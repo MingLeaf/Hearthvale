@@ -303,6 +303,18 @@
 - 已知限制：未来角色处于建筑 Collider 内部（室内状态）时，角色→相机射线起点在 Collider 内、不会命中该建筑，待室内状态实现时再处理；当前玩家与 5 名 NPC 均在室外。
 - 风险：相机穿入建筑的近裁剪/内壁观感、6 角色×2 探针开销与 Bounds 射线成本、动态材质恢复与泄漏、旧测试迁移量大；均由自动化与人工 Game View 观感验收把关。
 
+## D-036 NPC↔NPC 社交对话：确定性选择层/台词层 seam、最小 hold、双向镜像历史与玩家双重拒绝
+
+- 背景/需求：负责人 2026-12-30 确认“玩家只是村里一员、不是任务中心；不接入真实大模型、不做任务/委托系统；村落在玩家不参与（含观察/上帝模式）时必须照常运转，NPC 自己会去找人聊天”。本 Change V1 交付 NPC↔NPC 成对短对话（2 人），选择层与台词层均为确定性离线 Mock，真实模型以后只替换这两层。
+- 状态：`phase3-npc-social-conversation` 已于 2026-12-31 人工 Game View 验收通过（功能 + 状态行/历史不重叠 UI 复验）并归档（`openspec/changes/archive/2026-12-31-phase3-npc-social-conversation/`）。
+- 选择层：纯 C# `NpcSocialConversationDirector`（无 UnityEngine）确定性选择——双方 `Doing` 且排除 `HomeRest`/`LeaveRest`、都不在对话、冷却已过、水平 XZ 距离 ≤4m、至少一方 `CurrentNeeds.Social ≤ SocialSeekThreshold`（默认 70）；距离升序 + `NpcId` tie-break；发起者单低由低者、双低取较小 `NpcId`；低频（5 模拟秒/抵达 Doing 事件）评估而非每帧轮询；不修改 Needs/Utility 速率、占用或 Transform。
+- 邀请/会话节拍：邀请后原地等待，10 模拟秒超时取消（拒绝/超时无副作用）；接受后 2 人 `Active`，按权威模拟时间 1.5 秒/句、4–6 句或 ≤20 模拟秒或 `leave` 结束；暂停冻结、1x/2x/4x/10x 由模拟 delta 缩放、无第二时钟；结束进入 60 模拟秒冷却。
+- 台词层：`Hearthvale.LLM` 的同步 `INpcConversationLineSource` + `MockNpcConversationLineSource`（离线确定性、复用 `DialogueResponseValidator` 的 4,096/1–200/括号/动作/控制/最近自身台词去重）；从 `(speaker,listener,turn)` 哈希起点顺序尝试模板，仅当失败为重复最近自身台词时试下一条，其它校验错误如实失败，全部模板重复时如实失败不伪造；同输入同输出、无随机/时钟/网络。**未来真实 LLM 必须把该 seam 扩展为异步**（或包装 `LLMDialogueScheduler`），director 节拍/世界规则不变，不是即插即用替换。
+- 最小 hold：`NpcRoutineDriver.BeginConversationHold()`（仅 bound `Doing` 且非休息生效）在 hold 期间跳过 `Update`/`HandleHourChanged`；`EndConversationHold()` 后下一次 `Update` 由既有 `TryAdvanceTo` 补算 Needs 并重决策；`Unbind/RecordUnavailable/Shutdown/ForceRebind` 清除 hold；不改 Needs/Utility/占用/Transform。`NpcSimulationCoordinator` 拥有单一共享 `DialogueRuntime`，在非暂停真实帧推进 director 并映射 hold/历史事件（单一所有者 Dispose、重载不残留）。
+- 历史契约扩展：`DialogueSpeaker` 追加 `OtherNpc`、`DialogueSourceKind` 追加 `NpcConversation`、`DialogueMessage` 追加可选 `CounterpartNpcId`/`CounterpartDisplayName`；每句双向镜像（说话者 `Npc`/对方 `OtherNpc`、对方标识/显示名），每 NPC 仍隔离、上限 128、仅内存、场景重载清空、不进入 Needs/Utility/认知。NPC↔NPC 系统失败记录使用中性文案（如“NPC 对话中断：台词校验失败（原因）”），不复用玩家“可再次点击快捷短语或发送消息重试”提示；`village-npc-roster-ui` 历史区/独立历史面板只读展示这些记录（对方、来源“NPC 对话”、意图、时间）。
+- 玩家接入限制：玩家提交在启动自动接近前检查目标是否 `Active`/`Inviting`，到达回调再二次校验；忙碌时显示可见原因（如“{name}正在和{other}交谈，稍后再试”），保留草稿、不写历史、不提交、不打断该 NPC↔NPC 对话；NPC 仍不主动向玩家发起对话，玩家不自动被邀请/加入。**V1 不新增名册详情“交谈中”标签**（最小 UI），NPC↔NPC 状态只通过历史记录体现。
+- UI：`DialogueStatus` 与 `History` 不得重叠——状态行 Top 对齐/单行/Ellipsis、`History` Top 对齐/Ellipsis 且高度容纳约 3 条双行记录；场景仅经 Unity Editor/MCP 调整 RectTransform/TMP 属性，保留 GUID、不新增对象/组件、`RuntimeScenePolicy` 不变。
+- 明确非范围：真实 LLM/网络/API Key、记忆/反思持久化、好感度/关系数值、任务/委托系统、玩家被邀请或加入、>2 人多会话、为碰面新增寻路/锚点、经济/存档。
 ## 待决问题
 
 以下问题尚未形成已决架构，需由后续 OpenSpec Change 经人工审核：

@@ -257,6 +257,69 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
+        public void DialogueStatusRowClearsHistoryAndEllipsizesSingleLine()
+        {
+            var root = _scene.GetRootGameObjects()[0].transform;
+            var panel = root.Find("DebugCanvas/NpcRosterPanel");
+            var body = panel.Find("Body");
+            Assert.That(body, Is.Not.Null, "Body");
+            var status = body.Find("DialogueStatus");
+            var history = body.Find("History");
+            var focusNote = body.Find("FocusNote");
+            var input = body.Find("DialogueInput");
+            Assert.That(status, Is.Not.Null, "DialogueStatus");
+            Assert.That(history, Is.Not.Null, "History");
+            Assert.That(focusNote, Is.Not.Null, "FocusNote");
+            Assert.That(input, Is.Not.Null, "DialogueInput");
+
+            var panelRect = panel.GetComponent<RectTransform>();
+            var statusRect = status.GetComponent<RectTransform>();
+            var historyRect = history.GetComponent<RectTransform>();
+            var focusRect = focusNote.GetComponent<RectTransform>();
+            var inputRect = input.GetComponent<RectTransform>();
+
+            foreach (var rect in new[] { statusRect, historyRect, focusRect, inputRect })
+            {
+                Assert.That(rect.anchorMin, Is.EqualTo(new Vector2(0f, 1f)));
+                Assert.That(rect.anchorMax, Is.EqualTo(new Vector2(0f, 1f)));
+                Assert.That(rect.pivot, Is.EqualTo(new Vector2(0f, 1f)));
+            }
+
+            // Top-left anchored rect: top = anchoredPosition.y, bottom = top - sizeDelta.y.
+            var inputBottom = inputRect.anchoredPosition.y - inputRect.sizeDelta.y;
+            var statusTop = statusRect.anchoredPosition.y;
+            var statusBottom = statusTop - statusRect.sizeDelta.y;
+            var historyTop = historyRect.anchoredPosition.y;
+            var historyBottom = historyTop - historyRect.sizeDelta.y;
+            var focusTop = focusRect.anchoredPosition.y;
+            var focusBottom = focusTop - focusRect.sizeDelta.y;
+
+            Assert.That(statusTop, Is.LessThanOrEqualTo(inputBottom), "status row must start below the input row");
+            Assert.That(statusRect.sizeDelta.y, Is.GreaterThanOrEqualTo(20f), "status row keeps room for 12pt text");
+            Assert.That(statusBottom, Is.GreaterThanOrEqualTo(historyTop), "status rect must end at or above history rect (y-up: status bottom is higher)");
+            Assert.That(statusBottom - historyTop, Is.GreaterThanOrEqualTo(4f), "status-to-history gap must be >= 4px");
+            Assert.That(historyBottom, Is.GreaterThanOrEqualTo(focusTop), "history rect must end at or above the focus note");
+            Assert.That(focusBottom, Is.GreaterThanOrEqualTo(-panelRect.rect.height), "focus note must stay inside the panel");
+
+            var statusText = status.GetComponent<TMP_Text>();
+            Assert.That(statusText, Is.Not.Null, "DialogueStatus TMP");
+            Assert.That(statusText.fontSize, Is.EqualTo(12f));
+            Assert.That(statusText.enableWordWrapping, Is.False, "status must stay on one line");
+            Assert.That(statusText.verticalAlignment, Is.EqualTo(VerticalAlignmentOptions.Top), "status must be top-aligned");
+            Assert.That(statusText.overflowMode, Is.EqualTo(TextOverflowModes.Ellipsis),
+                "long status text must ellipsize instead of overflowing into history");
+            Assert.That(statusRect.rect.width, Is.EqualTo(360f).Within(0.01f), "status row keeps the 360px content width");
+
+            var historyText = history.GetComponent<TMP_Text>();
+            Assert.That(historyText, Is.Not.Null, "History TMP");
+            Assert.That(historyText.verticalAlignment, Is.EqualTo(VerticalAlignmentOptions.Top),
+                "history must be top-aligned so tall content cannot grow upward over the status row");
+            Assert.That(historyText.overflowMode, Is.Not.EqualTo(TextOverflowModes.Overflow),
+                "history overflow must clip or ellipsize instead of spilling upward");
+            Assert.That(historyRect.sizeDelta.y, Is.GreaterThanOrEqualTo(100f), "history row keeps room for ~3 two-line records");
+        }
+
+        [Test]
         public void PortraitsAre512SquareWithMeta()
         {
             foreach (var row in ApprovedRoster)

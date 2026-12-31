@@ -1,9 +1,9 @@
 # Hearthvale 开发路线与里程碑 V1.1
 
 - 文档状态：当前开发阶段、阶段顺序、完成状态、下一里程碑与阶段退出条件的唯一来源
-- 最后更新：2026-12-30
-- 已完成：`phase1-project-foundation`（2026-12-05）、`phase1-village-art-integration`（2026-12-06）、`phase1-world-runtime`（2026-12-09，已归档，carryover 已由 2026-12-15 补充验收覆盖）、`phase1-engineering-regression-guards`（2026-12-09）、`phase1-village-scene-replacement`（2026-12-13，已归档，人工验收通过）、`phase1-player-controller`（2026-12-14，已归档，自动化与人工验收通过）、`phase1-camera-system`（2026-12-15，已归档，自动化、Windows 构建与人工验收通过）、`phase2-npc-runtime-navigation`（2026-12-20，已归档并 push 至 `231cee1`，人工验收通过）、`phase2-observer-camera-collision-fix`（2026-12-20，已归档并 push 至 `231cee1`，人工验收通过）、`phase2-npc-daily-routine`（2026-12-21，已归档，人工验收通过）、`phase2-npc-needs-utility`（2026-12-25，已归档，人工验收通过）、`phase2-village-npc-roster`（2026-12-26，已归档，人工验收通过）、`phase2-npc-roster-behavior`（2026-12-28，已归档，人工验收通过）、`phase3-llm-provider-dialogue`（2026-12-28，已归档，人工验收通过）、`phase3-dialogue-input-approach`（2026-12-30，已归档，人工复验通过）、`phase3-camera-occlusion-pass-through`（2026-12-30，已归档，人工验收通过）
-- 当前 Change：无；Phase 1 已结项，Phase 2 的运行时/作息/需求/名册/五名完整 agent 行为已结项，Phase 3 进行中（`phase3-llm-provider-dialogue` 于 2026-12-28 结项，`phase3-dialogue-input-approach` 于 2026-12-30 结项）
+- 最后更新：2026-12-31
+- 已完成：`phase1-project-foundation`（2026-12-05）、`phase1-village-art-integration`（2026-12-06）、`phase1-world-runtime`（2026-12-09，已归档，carryover 已由 2026-12-15 补充验收覆盖）、`phase1-engineering-regression-guards`（2026-12-09）、`phase1-village-scene-replacement`（2026-12-13，已归档，人工验收通过）、`phase1-player-controller`（2026-12-14，已归档，自动化与人工验收通过）、`phase1-camera-system`（2026-12-15，已归档，自动化、Windows 构建与人工验收通过）、`phase2-npc-runtime-navigation`（2026-12-20，已归档并 push 至 `231cee1`，人工验收通过）、`phase2-observer-camera-collision-fix`（2026-12-20，已归档并 push 至 `231cee1`，人工验收通过）、`phase2-npc-daily-routine`（2026-12-21，已归档，人工验收通过）、`phase2-npc-needs-utility`（2026-12-25，已归档，人工验收通过）、`phase2-village-npc-roster`（2026-12-26，已归档，人工验收通过）、`phase2-npc-roster-behavior`（2026-12-28，已归档，人工验收通过）、`phase3-llm-provider-dialogue`（2026-12-28，已归档，人工验收通过）、`phase3-dialogue-input-approach`（2026-12-30，已归档，人工复验通过）、`phase3-camera-occlusion-pass-through`（2026-12-30，已归档，人工验收通过）、`phase3-npc-social-conversation`（2026-12-31，已归档，人工验收通过）
+- 当前 Change：无；Phase 1 已结项，Phase 2 的运行时/作息/需求/名册/五名完整 agent 行为已结项，Phase 3 进行中（`phase3-llm-provider-dialogue` 于 2026-12-28 结项，`phase3-dialogue-input-approach` 于 2026-12-30 结项，`phase3-npc-social-conversation` 于 2026-12-31 结项）
 - 下一里程碑：基于已验证的五名完整 NPC 日常行为、离线 Mock LLM Provider/调度/结构化对话/内存历史、模拟时间、调试 UI 与双模式相机，另行创建下一项后续 Proposal（如真实 Provider、Behavior Tree、认知/记忆、自由输入或委托/存档）；不得提前实施未批准功能
 - 目标：以可玩纵向闭环为主线推进，逐步扩展至完整 MVP。
 
@@ -136,7 +136,7 @@
 - LLM 不可直接修改世界，非法或过期结果不可执行。
 - 至少一条自然语言请求触发可观察的合法游戏行为。
 
-**当前进展（2026-12-30）**：`phase3-llm-provider-dialogue`（2026-12-28）与 `phase3-dialogue-input-approach`（2026-12-30）已完成并归档。前者落地纯 C# `Hearthvale.LLM`、确定性 Mock Provider、有界异步调度、严格结构化校验与一次修复、每 NPC 内存历史与四按钮 Mock 对话；后者新增中文自由输入（TMP InputField + 回车/发送）、模型按文本判意图（continue/leave）、四个快捷短语、独立历史面板（上限 128）、居民模式限定与 `PlayerApproachController` 自动接近后提交（SprintSpeed 4.8、XZ 2.5 m、拐角越过/前瞻/净进展停滞、有界失败、最多一次重算、暂停/倍率约束）、IME 两条已接受限制、RuntimeScenePolicy TMP 窄豁免、模式原因走 placeholder。真实 LLM Provider/API、NPC↔NPC 对话、记忆/RAG、委托执行与持久化尚未实现，Phase 3 未整体结项。
+**当前进展（2026-12-31）**：`phase3-llm-provider-dialogue`（2026-12-28）与 `phase3-dialogue-input-approach`（2026-12-30）已完成并归档。前者落地纯 C# `Hearthvale.LLM`、确定性 Mock Provider、有界异步调度、严格结构化校验与一次修复、每 NPC 内存历史与四按钮 Mock 对话；后者新增中文自由输入（TMP InputField + 回车/发送）、模型按文本判意图（continue/leave）、四个快捷短语、独立历史面板（上限 128）、居民模式限定与 `PlayerApproachController` 自动接近后提交（SprintSpeed 4.8、XZ 2.5 m、拐角越过/前瞻/净进展停滞、有界失败、最多一次重算、暂停/倍率约束）、IME 两条已接受限制、RuntimeScenePolicy TMP 窄豁免、模式原因走 placeholder。NPC↔NPC 社交对话已由 `phase3-npc-social-conversation`（2026-12-31 归档，人工验收通过）落地：纯 C# 确定性 director（选择层/台词层 seam）、候选需 Doing 非休息/距离 ≤4m/冷却/社交门槛、邀请 10s 超时与接受拒绝、1.5s/句 4–6 句 ≤20s 的模拟时间节拍、最小 hold 与释放后 Needs 补算、双向镜像历史（OtherNpc/NpcConversation/对方标注）、玩家接近前与到达时双重拒绝、Mock 台词避开最近自身台词与 NPC 失败中性文案。真实 LLM Provider/API、记忆/RAG、委托执行与持久化尚未实现，Phase 3 未整体结项。
 
 ### Phase 4：独立知识库、历史会话、长期记忆、RAG
 

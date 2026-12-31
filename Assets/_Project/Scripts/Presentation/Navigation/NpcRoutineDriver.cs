@@ -28,6 +28,7 @@ namespace Hearthvale.Presentation.Navigation
         private bool _hasSupplementalSubmission;
         private string _routineError;
         private bool _callbackFailed;
+        private bool _conversationHold;
         private bool _processingDecisions;
         private long _submittedRevision;
         private AnchorId? _submittedAnchorId;
@@ -45,6 +46,7 @@ namespace Hearthvale.Presentation.Navigation
         public long SubmittedRevision => _submittedRevision;
         public AnchorId? SubmittedAnchorId => _submittedAnchorId;
         public bool CallbackFailed => _callbackFailed;
+        public bool IsConversationHeld => _conversationHold;
         internal NpcActivityStateMachine StateMachineForTests => _stateMachine;
         internal bool ThrowInHourCallbackForTests { get; set; }
         internal bool ForceNextSubmitContextFailureForTests { get; set; }
@@ -75,6 +77,11 @@ namespace Hearthvale.Presentation.Navigation
             if (_boundSession.IsDisposed)
             {
                 Unbind();
+                return;
+            }
+
+            if (_conversationHold)
+            {
                 return;
             }
 
@@ -208,6 +215,11 @@ namespace Hearthvale.Presentation.Navigation
             try
             {
                 if (!IsBound)
+                {
+                    return;
+                }
+
+                if (_conversationHold)
                 {
                     return;
                 }
@@ -487,6 +499,32 @@ namespace Hearthvale.Presentation.Navigation
                    failure == NpcNavigationFailure.TargetOffNavMesh;
         }
 
+        /// <summary>
+        /// Minimal conversation hold: only a bound, settled (Doing) non-resting NPC can be paused.
+        /// While held, Update and hour-boundary handling are skipped; on release the existing
+        /// TryAdvanceTo catch-up integrates Needs and re-decides.
+        /// </summary>
+        public bool BeginConversationHold()
+        {
+            if (!IsBound || _stateMachine == null || _stateMachine.Phase != NpcActivityPhase.Doing)
+            {
+                return false;
+            }
+
+            var activity = _stateMachine.CurrentActivity;
+            if (activity == NpcActivityKind.HomeRest || activity == NpcActivityKind.LeaveRest)
+            {
+                return false;
+            }
+
+            _conversationHold = true;
+            return true;
+        }
+
+        public void EndConversationHold()
+        {
+            _conversationHold = false;
+        }
         private void Unbind()
         {
             _hourSubscription?.Dispose();
@@ -501,6 +539,7 @@ namespace Hearthvale.Presentation.Navigation
             _submittedRevision = 0;
             _submittedAnchorId = null;
             _callbackFailed = false;
+            _conversationHold = false;
         }
 
         private bool RecordUnavailable(string message)
@@ -511,6 +550,7 @@ namespace Hearthvale.Presentation.Navigation
             _stateMachine?.Shutdown();
             _stateMachine = null;
             _boundSession = null;
+            _conversationHold = false;
             return false;
         }
     }
