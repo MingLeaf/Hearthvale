@@ -65,6 +65,8 @@ namespace Hearthvale.LLM
             return npcId != null && _conversations.TryGetValue(npcId, out var state) ? state.Revision : 0;
         }
 
+        internal DialoguePendingInfo GetPending(string npcId) => _conversations[npcId].Pending;
+
         public long GetPendingRequestId(string npcId)
         {
             return npcId != null && _conversations.TryGetValue(npcId, out var state) && state.Pending != null
@@ -120,6 +122,7 @@ namespace Hearthvale.LLM
             {
                 var oldPending = state.Pending;
                 supersededRequestId = oldPending.RequestId;
+                var origin = oldPending.Actual;
                 var cancellationMessage = new DialogueMessage(
                     ++_nextMessageId,
                     npcId,
@@ -127,13 +130,13 @@ namespace Hearthvale.LLM
                     DialogueFailureText.ForMessage(DialogueFailureKind.Cancelled, "SupersededByNewRequest"),
                     null,
                     DialogueSourceKind.System,
-                    oldPending.ProviderId,
-                    oldPending.ProviderKind,
+                    origin?.Id ?? oldPending.ProviderId,
+                    origin?.Kind ?? oldPending.ProviderKind,
                     timestamp,
                     DialogueFailureKind.Cancelled,
                     "SupersededByNewRequest",
                     oldPending.RequestId,
-                    0);
+                    0, fallback: origin?.Fallback);
                 Append(state, cancellationMessage);
                 state.Pending = null;
                 state.Revision++;
@@ -241,7 +244,7 @@ namespace Hearthvale.LLM
                     DialogueFailureKind.None,
                     string.Empty,
                     completion.Request.RequestId,
-                    Math.Max(1, completion.AttemptCount));
+                    Math.Max(1, completion.AttemptCount), fallback: completion.Fallback);
             }
             else
             {
@@ -252,7 +255,7 @@ namespace Hearthvale.LLM
                     ++_nextMessageId,
                     npcId,
                     DialogueSpeaker.System,
-                    DialogueFailureText.ForMessage(completion.FailureKind, reason),
+                    DialogueFailureText.ForMessage(completion.FailureKind, reason, completion.ProviderKind),
                     null,
                     DialogueSourceKind.System,
                     completion.ProviderId,
@@ -261,7 +264,7 @@ namespace Hearthvale.LLM
                     completion.FailureKind,
                     reason,
                     completion.Request.RequestId,
-                    Math.Max(0, completion.AttemptCount));
+                    Math.Max(0, completion.AttemptCount), fallback: completion.Fallback);
             }
 
             Append(state, message);

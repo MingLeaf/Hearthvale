@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using System.Collections.Generic;
 using Hearthvale.Agents;
 using Hearthvale.LLM;
@@ -26,6 +27,7 @@ namespace Hearthvale.Presentation.Navigation
         private readonly AnchorOccupancy _anchorOccupancy = new AnchorOccupancy();
 
         private DialogueRuntime _dialogueRuntime;
+        private Task<DialogueProviderSettings> _dialogueSettings;
         private INpcConversationLineSource _lineSource;
         private NpcSocialConversationDirector _conversationDirector;
         private NpcSocialConversationConfig _socialConfig = new NpcSocialConversationConfig();
@@ -77,6 +79,7 @@ namespace Hearthvale.Presentation.Navigation
                 return;
             }
 
+            EnsureDialogueRuntime();
             _isBound = false;
             _boundSession = null;
             _lastConsumedSimulationFrameIndex = long.MinValue;
@@ -84,6 +87,8 @@ namespace Hearthvale.Presentation.Navigation
 
         private void Update()
         {
+            if (_dialogueRuntime == null && _dialogueSettings != null && _dialogueSettings.IsCompleted)
+                EnsureDialogueRuntime();
             if (!_isBound)
             {
                 if (!TryBindIfPossible())
@@ -202,6 +207,7 @@ namespace Hearthvale.Presentation.Navigation
             _boundSession = worldRuntime.Session;
             _lastConsumedSimulationFrameIndex = _boundSession.SimulationFrameIndex;
             LastConsumedSimulationDeltaSeconds = 0d;
+            EnsureDialogueRuntime();
             _isBound = true;
             _initializationError = null;
             _failureReported = false;
@@ -316,7 +322,9 @@ namespace Hearthvale.Presentation.Navigation
         {
             if (_dialogueRuntime == null || _dialogueRuntime.IsDisposed)
             {
-                _dialogueRuntime = new DialogueRuntime(new MockLLMProvider(), new LLMDialogueOptions());
+                _dialogueSettings ??= DialogueProviderSettings.CaptureAsync(Application.persistentDataPath);
+                if (!_dialogueSettings.IsCompleted) return;
+                _dialogueRuntime = _dialogueSettings.GetAwaiter().GetResult().CreateRuntime();
             }
         }
 
@@ -388,6 +396,7 @@ namespace Hearthvale.Presentation.Navigation
             }
 
             EnsureDialogueRuntime();
+            if (_dialogueRuntime == null) return;
             EnsureConversationDirector();
             EnsureRoutineDriverArray();
 

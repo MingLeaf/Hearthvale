@@ -1,7 +1,7 @@
 # Hearthvale 技术设计文档 V1.0
 
 - 文档状态：长期技术设计基线；当前实施进度与阶段顺序见 `docs/ROADMAP.md`
-- 最后更新：2026-12-28
+- 最后更新：2026-12-31
 - 技术基线：Windows + Unity 2022.3.62f3c1 LTS + URP 14.0.12 + Input System 1.14.2
 - 说明：本文定义整体设计原则和稳定边界；具体接口签名、数据表和算法在同功能 OpenSpec Change 中定稿，本文不承载具体 Change 的实现细节。
 
@@ -20,7 +20,7 @@
 
 - Unity Editor 版本文件记录为 `2022.3.62f3c1`，修订号 `1623fc0bbb97`。
 - Packages 已解析 URP `14.0.12` 和 Input System `1.14.2`，并保留 UGUI `1.0.0`、TextMeshPro `3.0.7`、Test Framework `1.1.33`。
-- AI Navigation `1.1.7` 已由 `phase2-npc-runtime-navigation` 安装并验证；Newtonsoft.Json 和 SQLite 尚未安装，等待后续对应 Change。
+- AI Navigation `1.1.7` 已由 `phase2-npc-runtime-navigation` 安装并验证；锁文件中 Newtonsoft.Json 3.2.1 为间接依赖，LLM 不引用。SQLite 尚未接入。
 - Graphics 与全部 Quality Level 引用同一 URP Asset；使用单一 Forward Universal Renderer，无自定义 Renderer Feature。
 - Player Settings 使用 Input System only；玩家控制使用项目自有 `Gameplay` Action Map（Move/Sprint），没有旧 Input Manager API。
 - Force Text 和 Visible Meta Files 已启用；第三方模型、纹理、自研 Prefab、材质、渲染设置与测试资源的 `.meta` 审计完整。
@@ -65,7 +65,7 @@
 - `Player`：玩家命令、交互和模式状态。
 - `Agents`：需求、感知、Utility AI、目标、计划、Behavior Tree、动作执行。
 - `Cognition`：知识、记忆、检索、反思、信念、关系、上下文构建。
-- `LLM`（已落地为 `Hearthvale.LLM`）：Provider 抽象、确定性 Mock、请求调度、结构化输出校验/修复、每 NPC 内存历史与降级；`noEngineReferences`，仅依赖 Core。
+- `LLM`（已落地为 `Hearthvale.LLM`）：Provider 抽象、确定性 Mock、可选 DeepSeek/Ollama、请求调度、结构化输出校验/修复、每 NPC 内存历史与降级；`noEngineReferences`，仅依赖 Core。
 - `Economy`：库存、生产、交易和价格规则。
 - `Quests`：委托状态机、条件、承诺和结果。
 - `Persistence`：世界/NPC 认知快照、SQLite 仓库、迁移与恢复。
@@ -132,14 +132,25 @@
 
 ### 7.1 Provider
 
-计划支持：
+玩家对话逐项按非空进程环境变量、`Application.persistentDataPath/llm.local.json`、默认值解析。文件字段见 README。主线程只取得目录，线程池读取最多 64 KiB 的 UTF-8 JSON 对象，缺文件使用默认层，损坏仅提示配置名，显式环境 mock 跳过文件。文件明文依赖用户目录权限。场景所有者仅在首次装配时取快照。Windows 可用 `setx HEARTHVALE_LLM_PROVIDER deepseek`，在本机用户环境中安全设置 `DEEPSEEK_API_KEY`，完全重启 Hub/Editor 或从新终端启动 Player。恢复默认可用 `setx HEARTHVALE_LLM_PROVIDER mock`。
 
-- DeepSeek API 对话与推理；
+| 模式 | 端点、模型与故障处理 |
+|---|---|
+| mock（默认） | 不读 Key，不创建网络客户端，固定离线模板 |
+| deepseek | `DEEPSEEK_BASE_URL` 默认 `https://api.deepseek.com`，追加 `/chat/completions`。`DEEPSEEK_MODEL` 默认 `deepseek-flash`。仅允许 HTTPS 或字面 127.0.0.1/localhost HTTP，拒绝用户信息、查询、片段。仅本请求携带 Bearer，缺 Key 可见失败 |
+| ollama | `OLLAMA_HOST` 默认 `http://127.0.0.1:11434`，追加 `/v1/chat/completions`。`OLLAMA_MODEL` 默认 `qwen2.5:3b`。无鉴权，按需 `ollama serve` 和 `ollama pull qwen2.5:3b`，404 只提示人工操作 |
+| auto | 缺 Key 直达 Ollama。有 Key 优先 DeepSeek，网络、子超时、非成功状态或非法响应可单向回退。失败不切 Mock |
+
+共用可注入 handler 的异步 HttpClient，每个运行时持有一个客户端。框架 DataContractJsonSerializer 写 UTF-8 请求，JSON reader 校验外层类型，最多读取 64 KiB，只交付首个 `choices[0].message.content` 非空字符串。中文 system 给出继续与告别各一条 JSON 示例，玩家结束对话须 leave，否则 continue，不用本地关键词改判。system/user 只用下述当次上下文，`stream=false`、`temperature=0.3`，不发送 stop 或工具。禁重定向和 Cookie。未通过业务校验前不得展示。
+
+后续范围包括
+
+- 后续独立设计的推理服务；
 - Ollama Embedding；
-- Mock Provider 用于离线开发和测试；
+- 独立于玩家对话的 NPC 异步台词来源；
 - 后续可增加完全本地 LLM/Embedding 实现。
 
-模型名称、端点、上下文窗口和响应格式必须由对应 Change 在兼容性验证后确定，不得提前猜测。
+自动化回归注入假环境、假文件和假传输，PlayMode 通过 `OfflineDialogueTestRun` 隔离本机配置。负责人于 2027-01-01 在 Windows Development Build 完成[真实对话与回退验收](evidence/phase3-real-llm-provider/MANUAL_VERIFICATION.md)。
 
 ### 7.2 提示上下文
 
@@ -162,7 +173,7 @@
 
 - 程序集与依赖：`Hearthvale.LLM` 为纯 C# 程序集，`noEngineReferences=true` 且仅引用 `Hearthvale.Core`；不引用 Unity、Presentation、Agents、网络 SDK、Newtonsoft.Json 或 SQLite。依赖方向为 `Core <- LLM`、`Core, World, Agents, LLM <- Presentation`，测试程序集单向引用；不因本轮对话预建 `Cognition` 程序集。
 - Provider 与 Mock 请求：`ILLMProvider` 请求只含 NPC 显示名、职业、玩家本次发言文本（自由输入或快捷短语固定台词）、可空 `QuickOptionHint`、尝试序号与通用修复反馈；不携带历史、记忆、好感度、Needs 或位置。`intent`（continue/leave）只由模型响应决定，Mock 按输入文本告别词确定性判定且模板只按解析后意图选择。`MockLLMProvider` 确定性、离线、不读 API Key，来源类型为 Mock，并支持测试注入门控/延迟、异常、非法输出和脚本耗尽失败。
-- 调度参数与终态：默认并发上限 2、排队上限 8、自接受起算 5 秒总超时（覆盖排队与最多两次 Provider 调用）、修复最多 1 次；FIFO，超时/取消/Provider 完成竞争时首个终态获胜。Provider 在线程池执行，后台只写线程安全完成队列；所有者线程每帧最多排空 4 条，稳定帧不调用 Provider、不格式化。Dispose 幂等并丢弃迟到结果；不协作取消的 Provider 在 Task 真正退出前保留并发槽。
+- 调度参数与终态：默认并发上限 2、排队上限 8、自接受起算真实时间，Mock 默认 5 秒，真实模式 `HEARTHVALE_LLM_TIMEOUT_SECONDS` 默认 30 秒（整数 1–300）。排队、传输、读取、回退及最多一次修复共用截止点。auto 有双候选时 DeepSeek 子时限为出队余量一半，只有外层或传输失败时保留修复机会，内层非法则由 Ollama 执行唯一修复。最多两轮、三次 HTTP，总超时和外部取消禁止继续；FIFO，超时/取消/Provider 完成竞争时首个终态获胜。Provider 在线程池执行，后台只写线程安全完成队列；所有者线程每帧最多排空 4 条，稳定帧不调用 Provider、不格式化。Dispose 幂等并丢弃迟到结果；不协作取消的 Provider 在 Task 真正退出前保留并发槽。
 - 响应校验与修复：严格平面 JSON `{text,intent("continue"|"leave")}`；原始上限 4,096 字符、台词 1–200 个 Unicode 文本元素、只清除一个匹配 NPC 名的 ASCII/全角冒号前缀、拒绝控制/换行、ASCII/中文括号与星号动作、拒绝与同 NPC 最近 3 条成功台词规范化后完全相同的文本。仅解析/校验失败触发一次修复；最终失败显示可见系统失败，不发布非法台词、不伪装正常回复、不使用固定兜底。
 - 历史与过期隔离：每 NPC 独立内存历史最多 128 条，记录说话者、文本、意图、来源（快捷短语/自由输入/Provider 类型与标识）、权威世界时间快照与失败原因；主面板保留最近 3 个显示位置 + “… 更早 N 条”，独立历史面板显示完整内存历史；场景重载清空且不持久化，历史不进入 Provider 上下文。请求携带会话 ID、NpcId、修订号、请求 ID，完成仅在全部匹配且未重复时提交；切 NPC 不重定向，旧场景/旧修订/重复完成丢弃。
 - Unity 主线程接线：`NpcDialoguePanelController` 是唯一适配器，挂载于 `Village/DebugCanvas/NpcRosterPanel`；`OnEnable` 负责初始“暂无对话记录”与四按钮 `interactable`，`NpcRosterView` 不写历史或控制按钮；`RuntimeScenePolicy` 仅批准该精确路径并窄豁免 TMP 运行时 `DontSave` 辅助对象。`DialoguePlayerInputValidator` 做 Trim/非空/≤100 文本元素/拒绝控制字符；观察/过渡/控制不可用原因经输入框 placeholder 显示而不写状态行，禁用时暂存草稿、恢复时还原。对话链路不触碰 `WorldClock`、`WorldRuntimeSession`、Needs/Utility、日程、导航、锚点占用、NPC 或 Camera；玩家自动接近由 `PlayerApproachController` 经 `CharacterController` 单独驱动，不属对话请求链路。
@@ -295,14 +306,14 @@
 - 所有依赖必须兼容 Unity 2022.3。
 - `Packages/manifest.json` 和 `Packages/packages-lock.json` 纳入 Git。
 - 新增依赖前需要说明用途、版本、许可证、原生库、平台兼容性和回滚方案。
-- URP `14.0.12` 与 Input System `1.14.2` 已由 Phase 1 工程基础 Change 锁定并验证；AI Navigation `1.1.7` 由 `phase2-npc-runtime-navigation` 锁定并验证（Unity Companion License，依赖 `com.unity.modules.ai 1.0.0`，registry 包）；Newtonsoft.Json、SQLite 的具体版本仍待对应 Change 锁定。
+- URP `14.0.12` 与 Input System `1.14.2` 已由 Phase 1 工程基础 Change 锁定并验证；AI Navigation `1.1.7` 由 `phase2-npc-runtime-navigation` 锁定并验证（Unity Companion License，依赖 `com.unity.modules.ai 1.0.0`，registry 包）；`Packages/packages-lock.json` 中 Newtonsoft.Json 3.2.1 由工具链间接解析，未增设运行时直接依赖。SQLite 留待对应 Change。
 - Assembly Definition 按真实模块边界逐步引入，避免循环依赖和空程序集。
-- 当前新增 `Hearthvale.LLM` 为 `noEngineReferences` 程序集并仅引用 `Hearthvale.Core`；`Hearthvale.Presentation` 单向引用它承载主线程对话适配，未引入第三方包、网络/API Key 或持久化依赖。
+- 当前新增 `Hearthvale.LLM` 为 `noEngineReferences` 程序集并仅引用 `Hearthvale.Core`；`Hearthvale.Presentation` 单向引用它承载主线程对话适配，网络与 JSON 使用框架 API，无新增第三方包或持久化依赖。
 - 禁止修改 `Assets/ThirdParty/` 中第三方源码；需要补丁时优先隔离适配层并记录原因。
 
 ## 12. 安全与隐私
 
-- API Key 只从环境变量或被忽略的本地配置读取。
+- 本次对话 Key 只在 deepseek / auto 从环境或仓库外本地文件取用。不得记录原始异常、提示、响应、配置值或请求头。错误使用本地分类、状态码和不超过 80 字符的安全摘要，发现凭据回显时拒绝发布。
 - 禁止写入源码、ScriptableObject 资产、日志、异常消息或发布包。
 - 日志默认记录请求 ID、状态、耗时和错误类别，不记录完整敏感请求头或私人记忆原文。
 - 本地配置需提供不含秘密的示例文件时才允许提交示例。

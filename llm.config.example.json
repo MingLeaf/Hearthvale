@@ -1,0 +1,9 @@
+{
+  "provider": "mock",
+  "deepseekApiKey": "",
+  "deepseekModel": "deepseek-flash",
+  "deepseekBaseUrl": "https://api.deepseek.com",
+  "ollamaHost": "http://127.0.0.1:11434",
+  "ollamaModel": "qwen2.5:3b",
+  "timeoutSeconds": 30
+}

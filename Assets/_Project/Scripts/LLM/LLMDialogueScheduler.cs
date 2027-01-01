@@ -9,6 +9,9 @@ namespace Hearthvale.LLM
     public sealed class LLMDialogueScheduler : IDisposable
     {
         private readonly ILLMProvider _provider;
+        private readonly ILLMProvider _fallback;
+        private readonly DialogueProviderSettings _settings;
+        private readonly Func<TimeSpan> _now;
         private readonly ILLMDelay _delay;
         private readonly LLMDialogueOptions _options;
         private readonly DialogueResponseValidator _validator;
@@ -21,7 +24,8 @@ namespace Hearthvale.LLM
         private int _runningCount;
         private bool _disposed;
 
-        public LLMDialogueScheduler(ILLMProvider provider, LLMDialogueOptions options, ILLMDelay delay = null)
+        public LLMDialogueScheduler(ILLMProvider provider, LLMDialogueOptions options, ILLMDelay delay = null,
+            ILLMProvider fallback = null, DialogueProviderSettings settings = null, Func<TimeSpan> now = null)
         {
             _provider = provider ?? throw new ArgumentNullException(nameof(provider));
             _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -30,12 +34,16 @@ namespace Hearthvale.LLM
                 throw new ArgumentException(error, nameof(options));
             }
 
+            _settings = settings;
+            _fallback = fallback;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            _now = now ?? (() => clock.Elapsed);
             _delay = delay ?? new TaskDelayLLMDelay();
             _validator = new DialogueResponseValidator(options);
             _ownerThreadId = Environment.CurrentManagedThreadId;
         }
 
-        public string ProviderId => _provider.ProviderId;
+        public string ProviderId => _settings?.Mode == "auto" ? "auto" : _provider.ProviderId;
         public LLMProviderKind ProviderKind => _provider.ProviderKind;
 
         public int RunningCount
@@ -89,13 +97,18 @@ namespace Hearthvale.LLM
                 var linked = cancellationToken.CanBeCanceled
                     ? CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token, cancellationToken)
                     : CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token);
-                entry = new RequestEntry(request, linked);
+                entry = new RequestEntry(request, linked)
+                {
+                    Deadline = _now() + _options.RequestTimeout,
+                    Origin = new DialogueOrigin(_settings == null ? ProviderId : "调度", ProviderKind)
+                };
+                if (request.Pending != null) request.Pending.Actual = entry.Origin;
+                _entries.Add(request.RequestId, entry);
                 if (cancellationToken.CanBeCanceled)
                 {
                     entry.CallerRegistration = cancellationToken.Register(
                         () => TryFinalize(entry, CreateFailure(entry, DialogueFailureKind.Cancelled, "Cancelled")));
                 }
-                _entries.Add(request.RequestId, entry);
                 _ = MonitorTimeoutAsync(entry);
                 if (hasSlot)
                 {
@@ -140,36 +153,31 @@ namespace Hearthvale.LLM
         public void Dispose()
         {
             EnsureOwnerThread();
+            RequestEntry[] queued;
             lock (_gate)
             {
-                if (_disposed)
-                {
-                    return;
-                }
-
+                if (_disposed) return;
                 _disposed = true;
-                _queue.Clear();
                 foreach (var entry in _entries.Values)
-                {
                     Interlocked.Exchange(ref entry.TerminalSet, 1);
-                    CancelSafely(entry.Cts);
-                }
 
+                queued = _queue.ToArray();
+                _queue.Clear();
                 _entries.Clear();
-                while (_completions.TryDequeue(out _))
-                {
-                }
-
-                _lifetimeCts.Cancel();
-                _lifetimeCts.Dispose();
+                while (_completions.TryDequeue(out _)) { }
             }
+
+            _lifetimeCts.Cancel();
+            _lifetimeCts.Dispose();
+            foreach (var entry in queued) entry.Release();
         }
 
         private async Task MonitorTimeoutAsync(RequestEntry entry)
         {
             try
             {
-                await _delay.DelayAsync(_options.RequestTimeout, entry.Cts.Token).ConfigureAwait(false);
+                entry.TimeoutTask = _delay.DelayAsync(_options.RequestTimeout, entry.Cts.Token);
+                await entry.TimeoutTask.ConfigureAwait(false);
                 TryFinalize(entry, CreateFailure(entry, DialogueFailureKind.Timeout, "Timeout"));
             }
             catch (OperationCanceledException)
@@ -185,117 +193,127 @@ namespace Hearthvale.LLM
         {
             try
             {
-                Volatile.Write(ref entry.Started, 1);
-                var feedback = entry.Request.ProviderRequest.ValidationFeedbackCode;
-                for (var attempt = 1; attempt <= _options.MaxProviderAttempts; attempt++)
+                var request = entry.Request;
+                var input = request.ProviderRequest;
+                var provider = _provider;
+                var attempt = 1;
+                var feedback = input.ValidationFeedbackCode;
+                string fallbackReason = null;
+                while (CanContinue(entry))
                 {
-                    if (Volatile.Read(ref entry.TerminalSet) != 0)
-                    {
-                        return;
-                    }
-
+                    var current = new DialogueOrigin(provider.ProviderId, provider.ProviderKind, fallbackReason);
+                    entry.Origin = current;
+                    if (request.Pending != null) request.Pending.Actual = current;
                     Volatile.Write(ref entry.AttemptCount, attempt);
-                    var attemptRequest = new LLMProviderRequest(
-                        entry.Request.ProviderRequest.Profile,
-                        entry.Request.ProviderRequest.QuickOptionHint,
-                        entry.Request.ProviderRequest.PlayerUtterance,
-                        attempt,
-                        feedback);
-
-                    LLMProviderResponse providerResponse;
+                    var candidate = new LLMProviderRequest(input.Profile, input.QuickOptionHint,
+                        input.PlayerUtterance, attempt, feedback);
+                    var canSwitch = _fallback != null && ReferenceEquals(provider, _provider);
+                    LLMProviderResponse generated;
                     try
                     {
-                        providerResponse = await _provider.GenerateAsync(attemptRequest, entry.Cts.Token).ConfigureAwait(false);
+                        generated = canSwitch && _settings?.Ollama?.Error == null
+                            ? await GeneratePrimaryAsync(entry, candidate).ConfigureAwait(false)
+                            : await provider.GenerateAsync(candidate, entry.Cts.Token).ConfigureAwait(false);
                     }
-                    catch (OperationCanceledException exception)
+                    catch (ChatFailure failure)
                     {
-                        if (Volatile.Read(ref entry.TerminalSet) != 0)
+                        if (!CanContinue(entry)) return;
+                        if (!canSwitch || failure.Kind == DialogueFailureKind.UnexpectedFailure)
                         {
+                            TryFinalize(entry, CreateFailure(entry, failure.Kind, failure.Message));
                             return;
                         }
 
-                        TryFinalize(entry, CreateFailure(
-                            entry,
-                            DialogueFailureKind.UnexpectedFailure,
-                            exception.GetType().Name));
-                        return;
+                        fallbackReason = current.Id + " " + failure.Message;
+                        provider = _fallback;
+                        continue;
                     }
-                    catch (LLMProviderUnavailableException exception)
-                    {
-                        if (Volatile.Read(ref entry.TerminalSet) != 0)
-                        {
-                            return;
-                        }
 
-                        TryFinalize(entry, CreateFailure(
-                            entry,
-                            DialogueFailureKind.ProviderUnavailable,
-                            exception.GetType().Name));
-                        return;
-                    }
-                    catch (Exception exception)
+                    if (!CanContinue(entry)) return;
+                    var valid = _validator.TryValidate(generated?.RawContent, input.Profile, request.RecentNpcReplies,
+                        out var response, out var error, out _);
+                    if (!CanContinue(entry)) return;
+                    if (valid && _settings?.Sensitive(response.Text) == true)
                     {
-                        if (Volatile.Read(ref entry.TerminalSet) != 0)
-                        {
-                            return;
-                        }
-
-                        TryFinalize(entry, CreateFailure(
-                            entry,
-                            DialogueFailureKind.UnexpectedFailure,
-                            exception.GetType().Name));
+                        TryFinalize(entry, CreateFailure(entry, DialogueFailureKind.InvalidOutput, "含敏感内容"));
                         return;
                     }
 
-                    var raw = providerResponse != null ? providerResponse.RawContent : null;
-                    if (_validator.TryValidate(
-                            raw,
-                            entry.Request.ProviderRequest.Profile,
-                            entry.Request.RecentNpcReplies,
-                            out var response,
-                            out var validationError,
-                            out var validationReason))
+                    if (valid || attempt == _options.MaxProviderAttempts)
                     {
-                        TryFinalize(entry, new DialogueCompletion(
-                            entry.Request,
-                            true,
-                            response,
-                            DialogueFailureKind.None,
-                            DialogueValidationError.None,
-                            string.Empty,
-                            attempt,
-                            _provider.ProviderId,
-                            _provider.ProviderKind));
+                        TryFinalize(entry, new DialogueCompletion(request, valid, response,
+                            valid ? DialogueFailureKind.None : DialogueFailureKind.InvalidOutput,
+                            error, valid ? string.Empty : error.ToString(), attempt, current.Id, current.Kind, current.Fallback));
                         return;
                     }
 
-                    feedback = validationError.ToString();
-                    if (attempt >= _options.MaxProviderAttempts)
+                    // Only invalid inner dialogue consumes the one repair, even if it changes service.
+                    feedback = error.ToString();
+                    attempt++;
+                    if (canSwitch)
                     {
-                        TryFinalize(entry, new DialogueCompletion(
-                            entry.Request,
-                            false,
-                            null,
-                            DialogueFailureKind.InvalidOutput,
-                            validationError,
-                            validationError.ToString(),
-                            attempt,
-                            _provider.ProviderId,
-                            _provider.ProviderKind));
-                        return;
+                        fallbackReason = current.Id + " " + feedback;
+                        provider = _fallback;
                     }
                 }
             }
+            catch (LLMProviderUnavailableException)
+            {
+                TryFinalize(entry, CreateFailure(entry, DialogueFailureKind.ProviderUnavailable,
+                    nameof(LLMProviderUnavailableException)));
+            }
             catch (Exception exception)
             {
-                TryFinalize(entry, CreateFailure(
-                    entry,
-                    DialogueFailureKind.UnexpectedFailure,
-                    exception.GetType().Name));
+                if (CanContinue(entry))
+                    TryFinalize(entry, CreateFailure(entry, DialogueFailureKind.UnexpectedFailure, exception.GetType().Name));
             }
             finally
             {
                 OnWorkExited(entry);
+            }
+        }
+
+        private bool CanContinue(RequestEntry entry)
+        {
+            if (Volatile.Read(ref entry.TerminalSet) != 0) return false;
+            if (entry.Cts.IsCancellationRequested)
+            {
+                TryFinalize(entry, CreateFailure(entry, DialogueFailureKind.Cancelled, "Cancelled"));
+                return false;
+            }
+
+            // The delay may have completed before its continuation ran on the pool.
+            if (entry.TimeoutTask.Status != TaskStatus.RanToCompletion && _now() < entry.Deadline) return true;
+            TryFinalize(entry, CreateFailure(entry, DialogueFailureKind.Timeout, "Timeout"));
+            return false;
+        }
+
+        private async Task<LLMProviderResponse> GeneratePrimaryAsync(RequestEntry entry, LLMProviderRequest request)
+        {
+            var start = _now();
+            var limit = TimeSpan.FromTicks(Math.Max(1, (entry.Deadline - start).Ticks / 2));
+            using var child = CancellationTokenSource.CreateLinkedTokenSource(entry.Cts.Token);
+            var timer = _delay.DelayAsync(limit, child.Token);
+            try
+            {
+                var work = _provider.GenerateAsync(request, child.Token);
+                var first = await Task.WhenAny(work, timer).ConfigureAwait(false);
+                if (first == work && _now() < start + limit) return await work.ConfigureAwait(false);
+
+                // Do not start a second transport while an uncooperative first call still holds the slot.
+                child.Cancel();
+                try { await work.ConfigureAwait(false); }
+                catch (Exception ex) when (ex is OperationCanceledException || ex is ChatFailure)
+                {
+                    // A child deadline supersedes a late transport result. Root cancellation wins below.
+                }
+                entry.Cts.Token.ThrowIfCancellationRequested();
+                if (timer.IsFaulted) await timer.ConfigureAwait(false);
+                throw new ChatFailure("Timeout", DialogueFailureKind.Timeout);
+            }
+            finally
+            {
+                child.Cancel();
             }
         }
 
@@ -307,6 +325,7 @@ namespace Hearthvale.LLM
                 if (Volatile.Read(ref next.TerminalSet) != 0)
                 {
                     _entries.Remove(next.Request.RequestId);
+                    _ = Task.Run(next.Release);
                     continue;
                 }
 
@@ -332,6 +351,7 @@ namespace Hearthvale.LLM
                 else
                 {
                     _entries.Remove(entry.Request.RequestId);
+                    _ = Task.Run(entry.Release);
                 }
             }
 
@@ -363,8 +383,7 @@ namespace Hearthvale.LLM
                 }
             }
 
-            entry.DisposeRegistration();
-            entry.DisposeCts();
+            entry.Release();
         }
 
         private bool TryFinalize(RequestEntry entry, DialogueCompletion completion)
@@ -374,7 +393,6 @@ namespace Hearthvale.LLM
                 return false;
             }
 
-            entry.TerminalCompletion = completion;
             lock (_gate)
             {
                 if (!_disposed)
@@ -389,6 +407,7 @@ namespace Hearthvale.LLM
 
         private DialogueCompletion CreateFailure(RequestEntry entry, DialogueFailureKind failureKind, string reason)
         {
+            var origin = entry.Origin;
             return new DialogueCompletion(
                 entry.Request,
                 false,
@@ -397,8 +416,9 @@ namespace Hearthvale.LLM
                 DialogueValidationError.None,
                 reason ?? failureKind.ToString(),
                 Math.Max(0, Volatile.Read(ref entry.AttemptCount)),
-                _provider.ProviderId,
-                _provider.ProviderKind);
+                origin.Id,
+                origin.Kind,
+                origin.Fallback);
         }
 
         private void EnsureOwnerThread()
@@ -436,25 +456,16 @@ namespace Hearthvale.LLM
             internal ScheduledDialogueRequest Request { get; }
             internal CancellationTokenSource Cts { get; }
             internal int TerminalSet;
-            internal int Started;
+            internal TimeSpan Deadline;
+            internal Task TimeoutTask;
+            internal volatile DialogueOrigin Origin;
             internal int AttemptCount;
-            internal DialogueCompletion TerminalCompletion;
             internal CancellationTokenRegistration CallerRegistration;
 
-            internal void DisposeRegistration()
+            internal void Release()
             {
                 CallerRegistration.Dispose();
-            }
-
-            internal void DisposeCts()
-            {
-                try
-                {
-                    Cts.Dispose();
-                }
-                catch (ObjectDisposedException)
-                {
-                }
+                Cts.Dispose();
             }
         }
     }

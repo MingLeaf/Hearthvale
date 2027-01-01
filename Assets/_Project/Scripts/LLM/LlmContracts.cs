@@ -169,6 +169,20 @@ namespace Hearthvale.LLM
         public DialogueIntent Intent { get; }
     }
 
+    internal sealed class DialogueOrigin
+    {
+        internal DialogueOrigin(string id, LLMProviderKind kind, string fallback = null)
+        {
+            Id = id;
+            Kind = kind;
+            Fallback = fallback;
+        }
+
+        internal string Id { get; }
+        internal LLMProviderKind Kind { get; }
+        internal string Fallback { get; }
+    }
+
     public sealed class ScheduledDialogueRequest
     {
         public ScheduledDialogueRequest(
@@ -196,6 +210,7 @@ namespace Hearthvale.LLM
         public DialogueOption? OptionHint { get; }
         public LLMProviderRequest ProviderRequest { get; }
         public IReadOnlyList<string> RecentNpcReplies { get; }
+        internal DialoguePendingInfo Pending { get; set; }
     }
 
     public sealed class DialogueCompletion
@@ -209,7 +224,8 @@ namespace Hearthvale.LLM
             string failureReason,
             int attemptCount,
             string providerId,
-            LLMProviderKind providerKind)
+            LLMProviderKind providerKind,
+            string fallback = null)
         {
             Request = request ?? throw new ArgumentNullException(nameof(request));
             Succeeded = succeeded;
@@ -218,6 +234,7 @@ namespace Hearthvale.LLM
             ValidationError = validationError;
             FailureReason = failureReason ?? string.Empty;
             AttemptCount = attemptCount;
+            Fallback = fallback;
             ProviderId = providerId ?? string.Empty;
             ProviderKind = providerKind;
         }
@@ -229,6 +246,7 @@ namespace Hearthvale.LLM
         public DialogueValidationError ValidationError { get; }
         public string FailureReason { get; }
         public int AttemptCount { get; }
+        public string Fallback { get; }
         public string ProviderId { get; }
         public LLMProviderKind ProviderKind { get; }
     }
@@ -250,7 +268,8 @@ namespace Hearthvale.LLM
             long requestId,
             int attempts,
             string counterpartNpcId = null,
-            string counterpartDisplayName = null)
+            string counterpartDisplayName = null,
+            string fallback = null)
         {
             MessageId = messageId;
             NpcId = npcId ?? string.Empty;
@@ -265,6 +284,7 @@ namespace Hearthvale.LLM
             FailureReason = failureReason ?? string.Empty;
             RequestId = requestId;
             Attempts = attempts;
+            Fallback = fallback;
             CounterpartNpcId = counterpartNpcId ?? string.Empty;
             CounterpartDisplayName = counterpartDisplayName ?? string.Empty;
         }
@@ -282,6 +302,7 @@ namespace Hearthvale.LLM
         public string FailureReason { get; }
         public long RequestId { get; }
         public int Attempts { get; }
+        public string Fallback { get; }
         public string CounterpartNpcId { get; }
         public string CounterpartDisplayName { get; }
     }
@@ -308,6 +329,7 @@ namespace Hearthvale.LLM
         public long RequestRevision { get; }
         public DialogueOption? OptionHint { get; }
         public long PlayerMessageId { get; }
+        internal volatile DialogueOrigin Actual;
         public string ProviderId { get; }
         public LLMProviderKind ProviderKind { get; }
     }
@@ -355,7 +377,7 @@ namespace Hearthvale.LLM
 
     internal static class DialogueFailureText
     {
-        public static string ForMessage(DialogueFailureKind failureKind, string failureReason)
+        public static string ForMessage(DialogueFailureKind failureKind, string failureReason, LLMProviderKind? kind = null)
         {
             switch (failureKind)
             {
@@ -366,6 +388,8 @@ namespace Hearthvale.LLM
                 case DialogueFailureKind.Cancelled:
                     return "该请求已取消或被新请求取代；可再次点击快捷短语或发送消息重试。";
                 case DialogueFailureKind.ProviderUnavailable:
+                    if (kind == LLMProviderKind.External)
+                        return failureReason + "；可再次发送消息重试。";
                     return "Mock 服务不可用；可再次点击快捷短语或发送消息重试。";
                 case DialogueFailureKind.UnexpectedFailure:
                     return "对话请求异常；可再次点击快捷短语或发送消息重试。";

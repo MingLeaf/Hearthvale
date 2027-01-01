@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using System.Text;
 using Hearthvale.Agents;
 using Hearthvale.Core.WorldTime;
@@ -43,6 +44,7 @@ namespace Hearthvale.Presentation.Npc
 
         private LLMDialogueOptions _options = new LLMDialogueOptions();
         private bool _ownsRuntime;
+        private Task<DialogueProviderSettings> _localSettings;
         private DialogueRuntime _runtime;
         private UnityAction[] _buttonActions;
         private UnityAction _sendAction;
@@ -62,6 +64,7 @@ namespace Hearthvale.Presentation.Npc
         private int _historyFormatCount;
         private int _historyPanelFormatCount;
         private string _lastHistoryPanelKey;
+        private long _lastPanelRevision;
         private bool _historyPanelOpen;
         private string _statusMessage = string.Empty;
         private string _lastStatusMessage;
@@ -114,6 +117,8 @@ namespace Hearthvale.Presentation.Npc
 
         private void OnEnable()
         {
+            if (historyText != null) historyText.richText = false;
+            if (historyBodyText != null) historyBodyText.richText = false;
             ResolveRuntime();
 
             AttachListeners();
@@ -139,7 +144,9 @@ namespace Hearthvale.Presentation.Npc
 
             if (_runtime == null || _runtime.IsDisposed)
             {
-                _runtime = new DialogueRuntime(new MockLLMProvider(), _options);
+                _localSettings ??= DialogueProviderSettings.CaptureAsync(Application.persistentDataPath);
+                if (!_localSettings.IsCompleted) return;
+                _runtime = _localSettings.GetAwaiter().GetResult().CreateRuntime();
                 _ownsRuntime = true;
             }
         }
@@ -156,6 +163,9 @@ namespace Hearthvale.Presentation.Npc
                     _lastHistoryPanelKey = null;
                 }
             }
+
+            if (simulationCoordinator == null && _runtime == null && _localSettings != null && _localSettings.IsCompleted)
+                ResolveRuntime();
 
             if (_runtime == null)
             {
@@ -373,6 +383,13 @@ namespace Hearthvale.Presentation.Npc
             }
 
             var validation = DialoguePlayerInputValidator.Validate(utterance);
+            if (_runtime.ContainsSensitiveData(utterance))
+            {
+                if (dialogueInputField != null) dialogueInputField.text = string.Empty;
+                SetStatus("消息含敏感信息，未发送。");
+                return;
+            }
+
             if (!validation.IsValid)
             {
                 SetStatus(validation.ErrorReason);
@@ -754,15 +771,15 @@ namespace Hearthvale.Presentation.Npc
                 return;
             }
 
-            var conversation = _runtime.GetConversation(_selectedNpcId);
-            var pendingRequestId = conversation.Pending != null ? conversation.Pending.RequestId : 0;
-            var key = _selectedNpcId + "|" + conversation.Revision + "|" + pendingRequestId + "|" + conversation.Messages.Count + "|open";
-            if (!force && key == _lastHistoryPanelKey)
+            var revision = _runtime.GetConversationRevision(_selectedNpcId);
+            if (!force && _selectedNpcId == _lastHistoryPanelKey && revision == _lastPanelRevision)
             {
                 return;
             }
 
-            _lastHistoryPanelKey = key;
+            _lastHistoryPanelKey = _selectedNpcId;
+            _lastPanelRevision = revision;
+            var conversation = _runtime.GetConversation(_selectedNpcId);
             var title = _selectedProfile.DisplayName + " 的完整历史（" + conversation.Messages.Count + " 条）";
             if (conversation.Messages.Count == 0 && conversation.Pending == null)
             {
@@ -920,7 +937,9 @@ namespace Hearthvale.Presentation.Npc
 
                 builder.Append(npcDisplayName).Append('（');
                 AppendProviderKind(builder, message.ProviderKind);
-                builder.Append(" · ").Append(message.ProviderId).Append(" · 意图：");
+                builder.Append(" · ").Append(message.ProviderId);
+                if (!string.IsNullOrEmpty(message.Fallback)) builder.Append(" · 回退自 ").Append(message.Fallback);
+                builder.Append(" · 意图：");
                 builder.Append(message.Intent == DialogueIntent.Leave ? "离开" : "继续");
                 builder.Append("）> ").Append(message.Text);
                 return;
@@ -938,6 +957,7 @@ namespace Hearthvale.Presentation.Npc
             }
 
             builder.Append("系统（");
+            if (!string.IsNullOrEmpty(message.Fallback)) builder.Append(message.Fallback).Append(" → ");
             AppendProviderKind(builder, message.ProviderKind);
             builder.Append(" · ").Append(message.ProviderId).Append(" · ");
             if (message.FailureKind == DialogueFailureKind.Cancelled &&

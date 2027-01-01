@@ -315,13 +315,23 @@
 - 玩家接入限制：玩家提交在启动自动接近前检查目标是否 `Active`/`Inviting`，到达回调再二次校验；忙碌时显示可见原因（如“{name}正在和{other}交谈，稍后再试”），保留草稿、不写历史、不提交、不打断该 NPC↔NPC 对话；NPC 仍不主动向玩家发起对话，玩家不自动被邀请/加入。**V1 不新增名册详情“交谈中”标签**（最小 UI），NPC↔NPC 状态只通过历史记录体现。
 - UI：`DialogueStatus` 与 `History` 不得重叠——状态行 Top 对齐/单行/Ellipsis、`History` Top 对齐/Ellipsis 且高度容纳约 3 条双行记录；场景仅经 Unity Editor/MCP 调整 RectTransform/TMP 属性，保留 GUID、不新增对象/组件、`RuntimeScenePolicy` 不变。
 - 明确非范围：真实 LLM/网络/API Key、记忆/反思持久化、好感度/关系数值、任务/委托系统、玩家被邀请或加入、>2 人多会话、为碰面新增寻路/锚点、经济/存档。
+## D-037 玩家对话可显式接入 DeepSeek 与 Ollama
+
+- 2026-12-31，负责人批准 `phase3-real-llm-provider`，指定默认云模型 `deepseek-flash`。真实中文对话须经负责人确认，之后才验收 Ollama 与故障回退。该次批准不表示联调通过。
+- 2027-01-01 负责人批准本地文件与开源示例。按环境变量 > 用户目录 `llm.local.json` > 默认值逐项解析。明文依赖用户目录权限，示例无密钥。云端强制 HTTPS，仅字面 localhost/127.0.0.1 可用 HTTP，禁用户信息、查询、片段和重定向。按模型能力问题处理口语意图误判，Ollama 默认 `qwen2.5:3b`，仅补告别说明及示例，保留模型判意、结构校验与原修复上限。
+- 演进 D-033/034 的玩家链路。未配置时保留离线 Mock 和 5 秒时限。`setx HEARTHVALE_LLM_PROVIDER deepseek` 配合本机安全设置的 `DEEPSEEK_API_KEY`，模型由 `DEEPSEEK_MODEL` 覆盖。`ollama` 使用 `OLLAMA_HOST` 和 `OLLAMA_MODEL`，按需 `ollama serve`、`ollama pull qwen2.5:3b`。完整默认值和端点见 TDD 7.1。修改后重启 Hub/Editor 或从新终端启动 Player，回滚选择 `mock`。
+- 显式 `auto` 有 Key 时先 DeepSeek，缺 Key 直接 Ollama。为给第二个服务留时间，首段最多占出队余量的一半。真实总预算 `HEARTHVALE_LLM_TIMEOUT_SECONDS` 默认 30 秒，包含排队和修复。只允许一次向 Ollama 切换，传输故障不重发同服务，台词校验失败最多修复一次，合计最多三次 HTTP。总超时、取消、释放不再换服务。
+- `Hearthvale.LLM` 继续只直接引用 Core，使用框架 HttpClient 和 JSON API，不新增包。运行时共享客户端，鉴权只加在单次 DeepSeek 请求，不跨服务转发。错误正文与原始异常不进入历史、日志、UI 或证据。历史以 `External` 和实际服务名记录结果，可见失败不转 Mock。
+- D-036 的 NPC 间同步台词、共享历史与忙碌双检不变。测试使用注入环境与假传输，真实证据单列。模型不执行世界动作。
+- 2027-01-01 负责人验收通过并归档（archive/2027-01-01-phase3-real-llm-provider），已知限制见 [MANUAL_VERIFICATION.md](evidence/phase3-real-llm-provider/MANUAL_VERIFICATION.md)。
+
 ## 待决问题
 
 以下问题尚未形成已决架构，需由后续 OpenSpec Change 经人工审核：
 
 1. SQLite 具体实现、线程模型、加密与完整性策略。
 2. 多 NPC 规模的 NavMesh 数据版本、存档与迁移方式（单 NPC 的 AI Navigation 1.1.7、本地烘焙与运行时加载已由 D-027 决定；本 Change 未涉及存档）。
-3. DeepSeek/Ollama 端点、模型、Embedding 维度、Token 预算和重试策略。
+3. 未来 Embedding 端点、模型、维度与检索 Token 预算。
 4. EventBus 的最小实现、事件作用域和取消订阅生命周期。
 5. Utility 评分、需求衰减、经济配方和委托模板的具体参数。
 6. 五名 NPC 的身份、性格、初始关系、日程和村庄布局。

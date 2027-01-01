@@ -7,6 +7,8 @@ namespace Hearthvale.LLM
     public sealed class DialogueRuntime : IDisposable
     {
         private readonly LLMDialogueOptions _options;
+        private readonly IDisposable _ownedClient;
+        private readonly DialogueProviderSettings _settings;
         private readonly DialogueConversationStore _store;
         private readonly LLMDialogueScheduler _scheduler;
         private readonly Guid _runtimeSessionId;
@@ -19,7 +21,10 @@ namespace Hearthvale.LLM
             ILLMProvider provider,
             LLMDialogueOptions options = null,
             ILLMDelay delay = null,
-            Guid? runtimeSessionId = null)
+            Guid? runtimeSessionId = null,
+            ILLMProvider fallback = null,
+            DialogueProviderSettings settings = null,
+            IDisposable ownedClient = null)
         {
             _options = options ?? new LLMDialogueOptions();
             if (!_options.TryValidate(out var error))
@@ -28,7 +33,9 @@ namespace Hearthvale.LLM
             }
 
             _store = new DialogueConversationStore(_options);
-            _scheduler = new LLMDialogueScheduler(provider, _options, delay);
+            _settings = settings;
+            _ownedClient = ownedClient;
+            _scheduler = new LLMDialogueScheduler(provider, _options, delay, fallback, settings);
             _runtimeSessionId = runtimeSessionId ?? Guid.NewGuid();
             _ownerThreadId = Environment.CurrentManagedThreadId;
         }
@@ -80,7 +87,8 @@ namespace Hearthvale.LLM
             }
 
             var normalizedUtterance = (playerUtterance ?? string.Empty).Trim();
-            if (normalizedUtterance.Length == 0)
+            if (normalizedUtterance.Length == 0 || ContainsSensitiveData(normalizedUtterance) ||
+                ContainsSensitiveData(profile.DisplayName) || ContainsSensitiveData(profile.Occupation))
             {
                 return DialogueSubmitStatus.Invalid;
             }
@@ -112,7 +120,7 @@ namespace Hearthvale.LLM
                 start.Revision,
                 quickOptionHint,
                 providerRequest,
-                recentReplies);
+                recentReplies) { Pending = _store.GetPending(npcId) };
 
             var submitStatus = _scheduler.TrySubmit(scheduled);
             if (submitStatus == DialogueSubmitStatus.Accepted)
@@ -129,12 +137,14 @@ namespace Hearthvale.LLM
                 start.Revision,
                 failureKind,
                 submitStatus.ToString(),
-                providerId,
+                _settings == null ? providerId : "调度",
                 providerKind,
                 timestamp,
                 out _);
             return submitStatus;
         }
+
+        public bool ContainsSensitiveData(string text) => _settings?.Sensitive(text) == true;
 
         public int DrainCompleted(int maxCompletions, WorldTimeSnapshot completionTimestamp)
         {
@@ -258,6 +268,7 @@ namespace Hearthvale.LLM
 
             _disposed = true;
             _scheduler.Dispose();
+            _ownedClient?.Dispose();
             _store.Clear();
         }
 
