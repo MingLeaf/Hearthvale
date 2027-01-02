@@ -188,7 +188,7 @@ namespace Hearthvale.Presentation.Npc
             }
 
             var hasSnapshot = TryGetWorldSnapshot(out var snapshot);
-            if (hasSnapshot && _selectionResolved)
+            if (_ownsRuntime && hasSnapshot && _selectionResolved)
             {
                 _runtime.DrainCompleted(_options.MaxCompletionsDrainedPerFrame, snapshot);
             }
@@ -225,6 +225,7 @@ namespace Hearthvale.Presentation.Npc
 
         private void OnDisable()
         {
+            simulationCoordinator?.ReleasePlayerDialogue(this);
             CancelApproach(DialogueApproachCancelReason.Disposed);
             ClearPendingApproachRequest();
             ClearSelection();
@@ -234,6 +235,7 @@ namespace Hearthvale.Presentation.Npc
 
         private void OnDestroy()
         {
+            simulationCoordinator?.ReleasePlayerDialogue(this);
             CancelApproach(DialogueApproachCancelReason.Disposed);
             ClearPendingApproachRequest();
             ClearSelection();
@@ -475,9 +477,12 @@ namespace Hearthvale.Presentation.Npc
                 return;
             }
 
-            var status = _runtime.SubmitUtterance(_selectedNpcId, _selectedProfile, text, quickOptionHint, sourceKind, snapshot);
+            var shared = simulationCoordinator != null && !_ownsRuntime;
+            var status = _runtime.SubmitUtterance(_selectedNpcId, _selectedProfile, text, quickOptionHint,
+                sourceKind, snapshot, shared ? NpcPublicPlaces.Labels : null);
             if (status == DialogueSubmitStatus.Accepted)
             {
+                if (shared) simulationCoordinator.RegisterPlayerTurn(this, _selectedNpcId);
                 if (clearInputOnSuccess && dialogueInputField != null)
                 {
                     dialogueInputField.text = string.Empty;
@@ -580,6 +585,19 @@ namespace Hearthvale.Presentation.Npc
             _pendingUtterance = null;
             _pendingHint = null;
             _pendingSourceKind = DialogueSourceKind.FixedOption;
+        }
+
+        internal bool IsRequestBindingValid(string npcId)
+        {
+            if (!isActiveAndEnabled || !_selectionResolved || _selectedNpcId != npcId ||
+                (rosterView != null && (rosterView.SelectedIndex != _lastSelectedIndex ||
+                    (rosterView.PanelRoot != null && !rosterView.PanelRoot.gameObject.activeInHierarchy))) ||
+                !CanInitiateDialogue(out _)) return false;
+
+            var target = ResolveSelectedNpcTransform();
+            return target != null && (playerController == null ||
+                ApproachDockingMath.IsWithinTalkDistance(playerController.transform.position, target.position,
+                    approachController != null ? approachController.TalkDistanceMeters : 2.5f));
         }
 
         private Transform ResolveSelectedNpcTransform()
@@ -953,6 +971,12 @@ namespace Hearthvale.Presentation.Npc
                 builder.Append(speakerName).Append("（NPC 对话 · 意图：")
                     .Append(message.Intent == DialogueIntent.Leave ? "离开" : "继续")
                     .Append("）> ").Append(message.Text);
+                return;
+            }
+
+            if (message.Speaker == DialogueSpeaker.System && message.FailureKind == DialogueFailureKind.None)
+            {
+                builder.Append("系统> ").Append(message.Text);
                 return;
             }
 

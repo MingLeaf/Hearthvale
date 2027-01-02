@@ -39,7 +39,8 @@ namespace Hearthvale.LLM
             IReadOnlyList<string> recentNpcReplies,
             out DialogueResponse response,
             out DialogueValidationError error,
-            out string failureReason)
+            out string failureReason,
+            IReadOnlyDictionary<string, string> requestPlaces = null)
         {
             response = null;
             error = DialogueValidationError.None;
@@ -57,8 +58,8 @@ namespace Hearthvale.LLM
                     out error, out failureReason);
             }
 
-            var parser = new FlatObjectParser(rawContent);
-            if (!parser.TryParse(out var text, out var intent, out error, out failureReason))
+            var parser = new ResponseParser(rawContent, requestPlaces);
+            if (!parser.TryParse(out var text, out var intent, out var requestPlace, out error, out failureReason))
             {
                 response = null;
                 return false;
@@ -131,7 +132,7 @@ namespace Hearthvale.LLM
             var parsedIntent = string.Equals(intent, "leave", StringComparison.Ordinal)
                 ? DialogueIntent.Leave
                 : DialogueIntent.Continue;
-            response = new DialogueResponse(text, parsedIntent);
+            response = new DialogueResponse(text, parsedIntent, requestPlace);
             return true;
         }
 
@@ -194,24 +195,28 @@ namespace Hearthvale.LLM
             return false;
         }
 
-        private sealed class FlatObjectParser
+        private sealed class ResponseParser
         {
             private readonly string _content;
             private int _index;
+            private readonly IReadOnlyDictionary<string, string> _requestPlaces;
 
-            internal FlatObjectParser(string content)
+            internal ResponseParser(string content, IReadOnlyDictionary<string, string> requestPlaces)
             {
                 _content = content;
+                _requestPlaces = requestPlaces;
             }
 
             internal bool TryParse(
                 out string text,
                 out string intent,
+                out string requestPlace,
                 out DialogueValidationError error,
                 out string reason)
             {
                 text = null;
                 intent = null;
+                requestPlace = null;
                 error = DialogueValidationError.None;
                 reason = null;
 
@@ -227,8 +232,6 @@ namespace Hearthvale.LLM
                     return Fail(DialogueValidationError.MissingField, "Expected text and intent.", out error, out reason);
                 }
 
-                var hasText = false;
-                var hasIntent = false;
                 while (true)
                 {
                     SkipWhitespace();
@@ -237,48 +240,30 @@ namespace Hearthvale.LLM
                         return Fail(DialogueValidationError.MalformedJson, "Expected a property name.", out error, out reason);
                     }
 
-                    if (!string.Equals(key, "text", StringComparison.Ordinal) &&
-                        !string.Equals(key, "intent", StringComparison.Ordinal))
+                    var isRequest = key == "request" && _requestPlaces != null;
+                    if (key != "text" && key != "intent" && !isRequest)
                     {
-                        return Fail(DialogueValidationError.ExtraField, "Unexpected property: " + key, out error, out reason);
+                        return Fail(DialogueValidationError.ExtraField, "Unexpected property.", out error, out reason);
                     }
 
                     SkipWhitespace();
                     if (!Consume(':'))
                     {
-                        return Fail(DialogueValidationError.MalformedJson, "Expected ':' after property name.", out error, out reason);
+                        return Fail(isRequest ? DialogueValidationError.InvalidRequest : DialogueValidationError.MalformedJson,
+                            "Expected ':' after property name.", out error, out reason);
                     }
 
                     SkipWhitespace();
-                    if (!Peek('"'))
+                    if (isRequest)
                     {
-                        return Fail(DialogueValidationError.WrongFieldType, "Property value must be a string.", out error, out reason);
-                    }
-
-                    if (!TryReadString(out var value))
-                    {
-                        return Fail(DialogueValidationError.MalformedJson, "Invalid JSON string.", out error, out reason);
-                    }
-
-                    if (string.Equals(key, "text", StringComparison.Ordinal))
-                    {
-                        if (hasText)
+                        if (requestPlace != null || !TryReadRequest(out requestPlace))
                         {
-                            return Fail(DialogueValidationError.DuplicateField, "Duplicate text property.", out error, out reason);
+                            return Fail(DialogueValidationError.InvalidRequest, "Invalid request proposal.", out error, out reason);
                         }
-
-                        hasText = true;
-                        text = value;
                     }
-                    else
+                    else if (!TryReadDialogueField(key, ref text, ref intent, out error, out reason))
                     {
-                        if (hasIntent)
-                        {
-                            return Fail(DialogueValidationError.DuplicateField, "Duplicate intent property.", out error, out reason);
-                        }
-
-                        hasIntent = true;
-                        intent = value;
+                        return false;
                     }
 
                     SkipWhitespace();
@@ -301,9 +286,63 @@ namespace Hearthvale.LLM
                     return Fail(DialogueValidationError.MalformedJson, "Unexpected trailing content.", out error, out reason);
                 }
 
-                if (!hasText || !hasIntent)
+                if (text == null || intent == null)
                 {
                     return Fail(DialogueValidationError.MissingField, "Both text and intent are required.", out error, out reason);
+                }
+
+                return true;
+            }
+
+            private bool TryReadRequest(out string place)
+            {
+                place = null;
+                string type = null;
+                if (!Consume('{')) return false;
+                for (var field = 0; field < 2; field++)
+                {
+                    SkipWhitespace();
+                    if (!TryReadString(out var key)) return false;
+                    SkipWhitespace();
+                    if (!Consume(':')) return false;
+                    SkipWhitespace();
+                    if (!TryReadString(out var value)) return false;
+                    if (key == "type" && type == null) type = value;
+                    else if (key == "place" && place == null) place = value;
+                    else return false;
+                    SkipWhitespace();
+                    if (!Consume(field == 0 ? ',' : '}')) return false;
+                }
+
+                return type == "go_to" && place != null && _requestPlaces.ContainsKey(place);
+            }
+
+            private bool TryReadDialogueField(string key, ref string text, ref string intent,
+                out DialogueValidationError error, out string reason)
+            {
+                error = DialogueValidationError.None;
+                reason = null;
+                if (!Peek('"'))
+                {
+                    return Fail(DialogueValidationError.WrongFieldType, "Property value must be a string.", out error, out reason);
+                }
+
+                if (!TryReadString(out var value))
+                {
+                    return Fail(DialogueValidationError.MalformedJson, "Invalid JSON string.", out error, out reason);
+                }
+
+                if (key == "text")
+                {
+                    if (text != null)
+                        return Fail(DialogueValidationError.DuplicateField, "Duplicate text property.", out error, out reason);
+                    text = value;
+                }
+                else
+                {
+                    if (intent != null)
+                        return Fail(DialogueValidationError.DuplicateField, "Duplicate intent property.", out error, out reason);
+                    intent = value;
                 }
 
                 return true;

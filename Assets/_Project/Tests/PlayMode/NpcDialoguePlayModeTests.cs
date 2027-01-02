@@ -187,7 +187,7 @@ namespace Hearthvale.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator SwitchingNpcRoutesPendingReplyToOriginalNpcOnly()
+        public IEnumerator SwitchingNpcCancelsPendingTurnInOriginalHistoryOnly()
         {
             var context = InspectVillage();
             var view = GetView(context);
@@ -218,9 +218,12 @@ namespace Hearthvale.Tests.PlayMode
             view.Select(0);
             yield return null;
             Assert.That(controller.SelectedNpcIdForTests, Is.EqualTo(MiraId));
-            Assert.That(controller.HistoryText.text, Does.Contain("米拉延迟回复"));
-            Assert.That(controller.HistoryText.text, Does.Contain("PROVIDER"));
-            Assert.That(controller.HistoryText.text, Does.Contain("SwitchProvider"));
+            var cancelled = controller.RuntimeForTests.GetConversation(MiraId).Messages;
+            Assert.That(cancelled.Select(message => message.Speaker),
+                Is.EqualTo(new[] { DialogueSpeaker.Player, DialogueSpeaker.System }));
+            Assert.That(cancelled[1].FailureKind, Is.EqualTo(DialogueFailureKind.Cancelled));
+            Assert.That(controller.HistoryText.text, Does.Contain("Cancelled"));
+            Assert.That(controller.HistoryText.text, Does.Not.Contain("米拉延迟回复"));
             Assert.That(controller.RuntimeForTests.GetConversation(SelaId).Messages.Count, Is.EqualTo(0));
             Assert.That(controller.ApproachController.PlanCallCount, Is.EqualTo(0), "in-range submits must not pathfind");
             Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"));

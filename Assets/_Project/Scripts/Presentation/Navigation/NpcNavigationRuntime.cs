@@ -703,9 +703,44 @@ namespace Hearthvale.Presentation.Navigation
             _currentSegmentRayChecked = false;
         }
 
+        internal bool CanReach(AnchorId anchorId)
+        {
+            return TryIsContextHealthy(out _) &&
+                   TryCalculateCompletePath(anchorId, new NavMeshPath(), out _, out _, out _);
+        }
+
         private bool TryResolveCurrentPath(out NpcNavigationFailure failure)
         {
-            if (!_stateMachine.TargetAnchorId.HasValue || !TryGetAnchor(_stateMachine.TargetAnchorId.Value, out var anchor))
+            if (!TryCalculateCompletePath(_stateMachine.TargetAnchorId, _path, out var anchor, out var corners, out failure))
+                return false;
+
+            _corners = corners;
+            _targetNavPoint = corners[corners.Length - 1];
+            _targetYawDegrees = anchor.YawDegrees;
+            _cornerIndex = corners.Length > 1 ? 1 : 0;
+            while (_cornerIndex < _corners.Length &&
+                   HorizontalDistance(transform.position, _corners[_cornerIndex]) <= config.CornerSwitchTolerance)
+            {
+                _cornerIndex++;
+            }
+
+            _currentSegmentRayChecked = false;
+            _hasPath = true;
+            if (!_stateMachine.TryBeginMoving())
+            {
+                failure = NpcNavigationFailure.InvalidPath;
+                return false;
+            }
+
+            return true;
+        }
+
+        private bool TryCalculateCompletePath(AnchorId? anchorId, NavMeshPath path, out AnchorSnapshot anchor,
+            out Vector3[] corners, out NpcNavigationFailure failure)
+        {
+            corners = null;
+            anchor = null;
+            if (!anchorId.HasValue || !TryGetAnchor(anchorId.Value, out anchor))
             {
                 failure = NpcNavigationFailure.MissingAnchor;
                 return false;
@@ -723,44 +758,26 @@ namespace Hearthvale.Presentation.Navigation
             }
 
             if (!NavMesh.CalculatePath(originCheck.NavMeshPosition, targetCheck.NavMeshPosition,
-                    NpcSimulationPolicy.WalkableAreaMask, _path))
+                    NpcSimulationPolicy.WalkableAreaMask, path))
             {
                 failure = NpcNavigationFailure.InvalidPath;
                 return false;
             }
 
-            if (_path.status == NavMeshPathStatus.PathPartial)
+            if (path.status == NavMeshPathStatus.PathPartial)
             {
                 failure = NpcNavigationFailure.PartialPath;
                 return false;
             }
 
-            if (_path.status != NavMeshPathStatus.PathComplete)
+            if (path.status != NavMeshPathStatus.PathComplete)
             {
                 failure = NpcNavigationFailure.InvalidPath;
                 return false;
             }
 
-            var corners = _path.corners;
+            corners = path.corners;
             if (corners == null || corners.Length == 0)
-            {
-                failure = NpcNavigationFailure.InvalidPath;
-                return false;
-            }
-
-            _corners = corners;
-            _targetNavPoint = corners[corners.Length - 1];
-            _targetYawDegrees = anchor.YawDegrees;
-            _cornerIndex = corners.Length > 1 ? 1 : 0;
-            while (_cornerIndex < _corners.Length &&
-                   HorizontalDistance(transform.position, _corners[_cornerIndex]) <= config.CornerSwitchTolerance)
-            {
-                _cornerIndex++;
-            }
-
-            _currentSegmentRayChecked = false;
-            _hasPath = true;
-            if (!_stateMachine.TryBeginMoving())
             {
                 failure = NpcNavigationFailure.InvalidPath;
                 return false;

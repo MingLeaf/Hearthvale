@@ -206,7 +206,7 @@ namespace Hearthvale.LLM
                     if (request.Pending != null) request.Pending.Actual = current;
                     Volatile.Write(ref entry.AttemptCount, attempt);
                     var candidate = new LLMProviderRequest(input.Profile, input.QuickOptionHint,
-                        input.PlayerUtterance, attempt, feedback);
+                        input.PlayerUtterance, attempt, feedback, input.RequestPlaces);
                     var canSwitch = _fallback != null && ReferenceEquals(provider, _provider);
                     LLMProviderResponse generated;
                     try
@@ -231,7 +231,12 @@ namespace Hearthvale.LLM
 
                     if (!CanContinue(entry)) return;
                     var valid = _validator.TryValidate(generated?.RawContent, input.Profile, request.RecentNpcReplies,
-                        out var response, out var error, out _);
+                        out var response, out var error, out _, input.RequestPlaces);
+                    if (valid && feedback == nameof(DialogueValidationError.InvalidRequest) && response.RequestPlace == null)
+                    {
+                        valid = false;
+                        error = DialogueValidationError.InvalidRequest;
+                    }
                     if (!CanContinue(entry)) return;
                     if (valid && _settings?.Sensitive(response.Text) == true)
                     {

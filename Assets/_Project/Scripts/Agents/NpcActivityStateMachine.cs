@@ -68,6 +68,36 @@ namespace Hearthvale.Agents
             Phase = NpcActivityPhase.Idle;
         }
 
+        private bool _requestHold;
+        public bool RequestHoldEnteredRest { get; private set; }
+
+        public bool TryBeginRequestHold()
+        {
+            if (_requestHold || !CurrentActivity.HasValue ||
+                CurrentActivity == NpcActivityKind.HomeRest || CurrentActivity == NpcActivityKind.LeaveRest)
+                return false;
+
+            ReleaseCurrentTarget();
+            _requestHold = true;
+            RequestHoldEnteredRest = false;
+            Phase = NpcActivityPhase.Interrupted;
+            return true;
+        }
+
+        public void EndRequestHold(List<NpcActivityDecision> decisions, bool resumeNavigation)
+        {
+            if (!_requestHold) return;
+            _requestHold = false;
+            RequestHoldEnteredRest = false;
+            if (resumeNavigation)
+                EvaluateDecision(NpcActivityDecisionReason.Initial, decisions);
+            else
+            {
+                // The external owner keeps its command until a normal routine decision point.
+                Phase = NpcActivityPhase.Blocked;
+            }
+        }
+
         public NpcActivityPhase Phase { get; private set; }
         public NpcActivityKind? CurrentActivity => _currentActivity?.Activity;
         public AnchorId? CurrentTarget => _currentTarget;
@@ -197,7 +227,7 @@ namespace Hearthvale.Agents
 
         public bool NotifyArrived(AnchorId targetAnchorId, List<NpcActivityDecision> decisions = null)
         {
-            if (!_currentTarget.HasValue || _currentTarget.Value != targetAnchorId ||
+            if (_requestHold || !_currentTarget.HasValue || _currentTarget.Value != targetAnchorId ||
                 (_currentApproach.HasValue && !_approachReached))
             {
                 return false;
@@ -408,6 +438,19 @@ namespace Hearthvale.Agents
             if (!sameActivityAndTarget)
             {
                 ReleaseCurrentTarget();
+            }
+
+            if (_requestHold)
+            {
+                _currentActivity = selectedActivity;
+                _currentTarget = selectedTarget;
+                _currentApproach = selectedApproach;
+                _approachReached = false;
+                Phase = NpcActivityPhase.Interrupted;
+                Error = NpcActivityError.None;
+                RequestHoldEnteredRest |= selectedActivity.Activity == NpcActivityKind.HomeRest ||
+                                          selectedActivity.Activity == NpcActivityKind.LeaveRest;
+                return;
             }
 
             if (!TryAcquireTargetForDecision(selectedActivity, selectedTarget))

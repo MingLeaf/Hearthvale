@@ -29,6 +29,7 @@ namespace Hearthvale.Presentation.Navigation
         private string _routineError;
         private bool _callbackFailed;
         private bool _conversationHold;
+        private bool _requestHold;
         private bool _processingDecisions;
         private long _submittedRevision;
         private AnchorId? _submittedAnchorId;
@@ -47,6 +48,39 @@ namespace Hearthvale.Presentation.Navigation
         public AnchorId? SubmittedAnchorId => _submittedAnchorId;
         public bool CallbackFailed => _callbackFailed;
         public bool IsConversationHeld => _conversationHold;
+        internal NpcNavigationRuntime RequestNavigation => agent != null ? agent.NavigationRuntime : null;
+        internal bool IsRestingForRequest => CurrentActivity == NpcActivityKind.HomeRest ||
+            CurrentActivity == NpcActivityKind.LeaveRest || _stateMachine?.RequestHoldEnteredRest == true;
+
+        internal bool TryBeginRequestHold()
+        {
+            if (!IsBound || _conversationHold || !_stateMachine.TryBeginRequestHold()) return false;
+            _requestHold = true;
+            _hasSupplementalSubmission = false;
+            _submittedRevision = 0;
+            _submittedAnchorId = null;
+            return true;
+        }
+
+        internal bool RefreshRequestRoutine()
+        {
+            if (!IsBound) return false;
+            if (_conversationHold) return true;
+            _decisions.Clear();
+            var advanced = _stateMachine.TryAdvanceTo(_boundSession.CurrentSnapshot.TotalGameSeconds, _decisions);
+            if (!_requestHold) ProcessDecisions();
+            return advanced;
+        }
+
+        internal void EndRequestHold(bool resumeNavigation)
+        {
+            if (!_requestHold) return;
+            _requestHold = false;
+            if (!IsBound) return;
+            _decisions.Clear();
+            _stateMachine.EndRequestHold(_decisions, resumeNavigation);
+            ProcessDecisions();
+        }
         internal NpcActivityStateMachine StateMachineForTests => _stateMachine;
         internal bool ThrowInHourCallbackForTests { get; set; }
         internal bool ForceNextSubmitContextFailureForTests { get; set; }
@@ -80,7 +114,7 @@ namespace Hearthvale.Presentation.Navigation
                 return;
             }
 
-            if (_conversationHold)
+            if (_conversationHold || _requestHold)
             {
                 return;
             }
@@ -239,7 +273,7 @@ namespace Hearthvale.Presentation.Navigation
                 }
 
                 _stateMachine.TryRefreshDynamicTarget(_decisions);
-                ProcessDecisions();
+                if (!_requestHold) ProcessDecisions();
             }
             catch (Exception exception)
             {
@@ -506,7 +540,7 @@ namespace Hearthvale.Presentation.Navigation
         /// </summary>
         public bool BeginConversationHold()
         {
-            if (!IsBound || _stateMachine == null || _stateMachine.Phase != NpcActivityPhase.Doing)
+            if (!IsBound || _requestHold || _stateMachine.Phase != NpcActivityPhase.Doing)
             {
                 return false;
             }
@@ -540,6 +574,7 @@ namespace Hearthvale.Presentation.Navigation
             _submittedAnchorId = null;
             _callbackFailed = false;
             _conversationHold = false;
+            _requestHold = false;
         }
 
         private bool RecordUnavailable(string message)
@@ -551,6 +586,7 @@ namespace Hearthvale.Presentation.Navigation
             _stateMachine = null;
             _boundSession = null;
             _conversationHold = false;
+            _requestHold = false;
             return false;
         }
     }

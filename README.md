@@ -2,7 +2,7 @@
 
 一款面向 Windows PC 的 Unity 单机 AI 沙盒社会模拟游戏。玩家可以作为村庄居民参与生活，也可以切到观察模式查看 NPC 的需求、记忆、关系、计划和行为，并向世界投放事件。
 
-> 当前状态：**Phase 2 的运行时、观察相机修复、确定性日常作息、Needs/Utility、五名完整 NPC 行为与中文名册面板已完成；`phase3-llm-provider-dialogue`（2026-12-28）与 `phase3-dialogue-input-approach`（2026-12-30，人工复验通过）均已归档**。正式 Village 恰有 5 名完整 agent（米拉/布兰/塞拉/欧文/托马斯），按疲劳/社交双需求与 Utility 选择 Work/TavernSocial/HomeRest/LeaveRest，酒馆两座先到先得、`anchor.tavern.entrance` 为共享大厅、正式 Routine 有界绕行其他活跃 NPC；欧文 Work `16:00–02:30`、HomeRest `02:30–16:00`、`TavernSocial` 禁用；4 名新 NPC 有 Idle/Walk/Run 动画；1m 净空统一与人工复核 BoxCollider 建筑代理已生效。中文名册面板统一显示真实 NEEDS/ACTIVITY、头像和观察对焦，并已接入纯 C# `Hearthvale.LLM` 的离线 Mock 对话：中文自由输入（TMP InputField + 回车/发送）、四个快捷短语、模型按文本判意图（continue/leave）、独立历史面板（每 NPC 上限 128、主面板最近 3 条 + “… 更早 N 条”）、失败/超时/取消可见与重试、切 NPC/连点/场景重载隔离；仅居民模式可发起对话，超出交谈距离（XZ 2.5 m）时由 `PlayerApproachController` 自动接近后提交（SprintSpeed 4.8、有界失败、最多一次重算、受 WorldClock 暂停/倍率约束），观察/过渡/控制不可用原因经输入框 placeholder 显示；不修改 NPC 行为或权威世界。玩家对话另可显式选择 DeepSeek、Ollama 或自动回退，真实模型已于 2027-01-01 通过[负责人验收](docs/evidence/phase3-real-llm-provider/MANUAL_VERIFICATION.md)。NPC 间对话保持离线。工程继续使用 Unity `2022.3.62f3c1`、URP `14.0.12`、Input System `1.14.2` 与 AI Navigation `1.1.7`。
+> 当前状态：**Phase 2 的运行时、观察相机修复、确定性日常作息、Needs/Utility、五名完整 NPC 行为与中文名册面板已完成；`phase3-llm-provider-dialogue`（2026-12-28）与 `phase3-dialogue-input-approach`（2026-12-30，人工复验通过）均已归档**。正式 Village 恰有 5 名完整 agent（米拉/布兰/塞拉/欧文/托马斯），按疲劳/社交双需求与 Utility 选择 Work/TavernSocial/HomeRest/LeaveRest，酒馆两座先到先得、`anchor.tavern.entrance` 为共享大厅、正式 Routine 有界绕行其他活跃 NPC；欧文 Work `16:00–02:30`、HomeRest `02:30–16:00`、`TavernSocial` 禁用；4 名新 NPC 有 Idle/Walk/Run 动画；1m 净空统一与人工复核 BoxCollider 建筑代理已生效。中文名册面板统一显示真实 NEEDS/ACTIVITY、头像和观察对焦，并已接入纯 C# `Hearthvale.LLM` 的离线 Mock 对话：中文自由输入（TMP InputField + 回车/发送）、四个快捷短语、模型按文本判意图（continue/leave）、独立历史面板（每 NPC 上限 128、主面板最近 3 条 + “… 更早 N 条”）、失败/超时/取消可见与重试、切 NPC/连点/场景重载隔离；仅居民模式可发起对话，超出交谈距离（XZ 2.5 m）时由 `PlayerApproachController` 自动接近后提交（SprintSpeed 4.8、有界失败、最多一次重算、受 WorldClock 暂停/倍率约束），观察/过渡/控制不可用原因经输入框 placeholder 显示；普通对话不修改 NPC 行为或权威世界；赴约候选另由游戏受理和执行。玩家对话另可显式选择 DeepSeek、Ollama 或自动回退，真实模型已于 2027-01-01 通过[负责人验收](docs/evidence/phase3-real-llm-provider/MANUAL_VERIFICATION.md)。NPC 间对话保持离线。工程继续使用 Unity `2022.3.62f3c1`、URP `14.0.12`、Input System `1.14.2` 与 AI Navigation `1.1.7`。
 
 ## 项目目标
 
@@ -112,11 +112,13 @@ Hearthvale/
 1. 使用 Unity Hub 安装或选择 Unity `2022.3.62f3c1`。
 2. 用该版本打开仓库根目录。
 3. 首次打开会重新生成 `Library/` 等本地缓存，这些目录不会进入 Git。
-4. 当前可打开 Village 正式场景，用 WASD 与 Left Shift 操作居民角色，验证昼夜运行时、暂停/恢复、`1x/2x/4x/10x`、Resident/Observer 双模式相机、NPC 导航 Debug UI（NEEDS/ACTIVITY 行，含 VIA）与五名完整 NPC 按疲劳/社交需求 + Utility 选择的活动（工作/酒馆/在家/请假，酒馆先到先得、共享大厅与有界 NPC 绕行）；21 锚点、本地 NavMesh、双模式相机、Needs/Utility 活动、中文 NPC 名册面板（真实 NEEDS/ACTIVITY、头像、观察模式一次性对焦）与离线 Mock 对话（四按钮、来源/意图、失败/重试、按 NPC 隔离的内存历史，旧调试面板仍隐藏）已实现并验收；DeepSeek、Ollama 与自动回退已在 Windows Development Build 联调通过，Behavior Tree、记忆/RAG、委托执行与存档仍未实现。
+4. 当前可打开 Village 正式场景，用 WASD 与 Left Shift 操作居民角色，验证昼夜运行时、暂停/恢复、`1x/2x/4x/10x`、Resident/Observer 双模式相机、NPC 导航 Debug UI（NEEDS/ACTIVITY 行，含 VIA）与五名完整 NPC 按疲劳/社交需求 + Utility 选择的活动（工作/酒馆/在家/请假，酒馆先到先得、共享大厅与有界 NPC 绕行）；21 锚点、本地 NavMesh、双模式相机、Needs/Utility 活动、中文 NPC 名册面板（真实 NEEDS/ACTIVITY、头像、观察模式一次性对焦）与离线 Mock 对话（四按钮、来源/意图、失败/重试、按 NPC 隔离的内存历史，旧调试面板仍隐藏）已实现并验收；DeepSeek、Ollama 与自动回退已在 Windows Development Build 联调通过，Behavior Tree、记忆/RAG、通用委托系统与存档仍未实现。
 5. 玩家视觉证据入口为 `Tools/Hearthvale/Capture Player Visual Evidence`；自动化运行帧与 GIF 位于 `docs/evidence/phase1-player-controller/`。
 6. 锚点手工摆放辅助：Unity Editor 菜单 Hearthvale/Debug/Show Anchor Placement Overlay 开关 Editor-only Scene 视图叠层，显示本地烘焙 NavMesh 三角面（半透明蓝）、21 锚点世界坐标与 standing/1m 净空通过（绿）/失败（红）标签、以及启用 BoxCollider 轮廓；不写场景/资产/运行时，关闭后无残留（AnchorPlacementOverlay.cs）。
 
 ## 玩家对话配置
+
+居民模式下，可在村民对话框用自由文本提出「去酒馆等我」之类的赴约请求；可选真实模型理解五处公开地点，离线 Mock 只识别「去酒馆／去井边」搭配有限等待词。见[人工验收与截图](docs/evidence/phase3-npc-request-execution/MANUAL_VERIFICATION.md)。
 
 无需配置即可离线使用 `mock`。玩家对话逐项采用 **非空环境变量 > 本地文件 > 默认值**，未填写、空白或 null 跳到下一层。场景启动时异步读取一次。更改后完全重启 Unity Hub 与 Editor，或从新终端启动 Windows Player。已用 `setx` 设置的变量会覆盖文件，改用文件前请先移除对应的用户变量。
 

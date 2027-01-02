@@ -41,6 +41,7 @@ namespace Hearthvale.Presentation.Npc
         public bool IsResting;
         public float Social;
         public bool ExternallyBusy;
+        public bool RequestBusy;
     }
 
     public enum NpcSocialConversationPhase
@@ -409,7 +410,7 @@ namespace Hearthvale.Presentation.Npc
 
         private bool IsIndividuallyEligible(NpcSocialCandidate candidate, double nowSeconds)
         {
-            if (!candidate.IsDoing || candidate.IsResting || candidate.ExternallyBusy)
+            if (!candidate.IsDoing || candidate.IsResting || candidate.ExternallyBusy || candidate.RequestBusy)
             {
                 return false;
             }

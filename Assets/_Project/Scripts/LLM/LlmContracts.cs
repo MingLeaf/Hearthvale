@@ -71,7 +71,8 @@ namespace Hearthvale.LLM
         ControlCharacter = 9,
         BracketedAction = 10,
         DuplicateOwnReply = 11,
-        PayloadTooLarge = 12
+        PayloadTooLarge = 12,
+        InvalidRequest = 13
     }
 
     public enum DialogueSubmitStatus
@@ -120,13 +121,15 @@ namespace Hearthvale.LLM
             DialogueOption? quickOptionHint,
             string playerUtterance,
             int attempt,
-            string validationFeedbackCode)
+            string validationFeedbackCode,
+            IReadOnlyDictionary<string, string> requestPlaces = null)
         {
             Profile = profile;
             QuickOptionHint = quickOptionHint;
             PlayerUtterance = playerUtterance ?? string.Empty;
             Attempt = attempt;
             ValidationFeedbackCode = validationFeedbackCode;
+            RequestPlaces = requestPlaces;
         }
 
         public LLMNpcProfile Profile { get; }
@@ -134,6 +137,7 @@ namespace Hearthvale.LLM
         public string PlayerUtterance { get; }
         public int Attempt { get; }
         public string ValidationFeedbackCode { get; }
+        public IReadOnlyDictionary<string, string> RequestPlaces { get; }
     }
 
     public sealed class LLMProviderResponse
@@ -159,14 +163,16 @@ namespace Hearthvale.LLM
 
     public sealed class DialogueResponse
     {
-        public DialogueResponse(string text, DialogueIntent intent)
+        public DialogueResponse(string text, DialogueIntent intent, string requestPlace = null)
         {
             Text = text ?? string.Empty;
             Intent = intent;
+            RequestPlace = requestPlace;
         }
 
         public string Text { get; }
         public DialogueIntent Intent { get; }
+        public string RequestPlace { get; }
     }
 
     internal sealed class DialogueOrigin

@@ -210,7 +210,8 @@ namespace Hearthvale.LLM
         internal bool TryCommitCompletion(
             DialogueCompletion completion,
             WorldTimeSnapshot timestamp,
-            out DialogueMessage message)
+            out DialogueMessage message,
+            Func<string, long, string, (bool accepted, string notice)> admitRequest = null)
         {
             message = null;
             if (completion == null || completion.Request == null)
@@ -224,6 +225,21 @@ namespace Hearthvale.LLM
                 state.Pending.RequestRevision != completion.Request.ConversationRevision)
             {
                 return false;
+            }
+
+            string requestNotice = null;
+            if (completion.Succeeded && completion.Response?.RequestPlace != null)
+            {
+                var decision = admitRequest == null
+                    ? (accepted: false, notice: "请求已拒绝：当前对话不可受理。")
+                    : admitRequest(npcId, completion.Request.RequestId, completion.Response.RequestPlace);
+                requestNotice = decision.notice;
+                if (!decision.accepted)
+                {
+                    state.Pending = null;
+                    message = AppendRequestNotice(npcId, requestNotice, timestamp);
+                    return true;
+                }
             }
 
             if (completion.Succeeded && completion.Response != null)
@@ -270,7 +286,19 @@ namespace Hearthvale.LLM
             Append(state, message);
             state.Pending = null;
             state.Revision++;
+            if (requestNotice != null) AppendRequestNotice(npcId, requestNotice, timestamp);
             return true;
+        }
+
+        internal DialogueMessage AppendRequestNotice(string npcId, string text, WorldTimeSnapshot timestamp)
+        {
+            if (!_conversations.TryGetValue(npcId, out var state)) return null;
+            var message = new DialogueMessage(++_nextMessageId, npcId, DialogueSpeaker.System, text,
+                null, DialogueSourceKind.System, string.Empty, null, timestamp,
+                DialogueFailureKind.None, string.Empty, 0, 0);
+            Append(state, message);
+            state.Revision++;
+            return message;
         }
 
         internal DialogueMessage AppendNpcConversationLine(

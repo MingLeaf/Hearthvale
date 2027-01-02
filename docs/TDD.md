@@ -1,7 +1,7 @@
 # Hearthvale 技术设计文档 V1.0
 
 - 文档状态：长期技术设计基线；当前实施进度与阶段顺序见 `docs/ROADMAP.md`
-- 最后更新：2026-12-31
+- 最后更新：2027-01-02
 - 技术基线：Windows + Unity 2022.3.62f3c1 LTS + URP 14.0.12 + Input System 1.14.2
 - 说明：本文定义整体设计原则和稳定边界；具体接口签名、数据表和算法在同功能 OpenSpec Change 中定稿，本文不承载具体 Change 的实现细节。
 
@@ -172,12 +172,19 @@
 ### 7.4 当前 LLM 层实现边界
 
 - 程序集与依赖：`Hearthvale.LLM` 为纯 C# 程序集，`noEngineReferences=true` 且仅引用 `Hearthvale.Core`；不引用 Unity、Presentation、Agents、网络 SDK、Newtonsoft.Json 或 SQLite。依赖方向为 `Core <- LLM`、`Core, World, Agents, LLM <- Presentation`，测试程序集单向引用；不因本轮对话预建 `Cognition` 程序集。
-- Provider 与 Mock 请求：`ILLMProvider` 请求只含 NPC 显示名、职业、玩家本次发言文本（自由输入或快捷短语固定台词）、可空 `QuickOptionHint`、尝试序号与通用修复反馈；不携带历史、记忆、好感度、Needs 或位置。`intent`（continue/leave）只由模型响应决定，Mock 按输入文本告别词确定性判定且模板只按解析后意图选择。`MockLLMProvider` 确定性、离线、不读 API Key，来源类型为 Mock，并支持测试注入门控/延迟、异常、非法输出和脚本耗尽失败。
+- Provider 与 Mock 请求：`ILLMProvider` 请求只含 NPC 显示名、职业、玩家本次发言文本（自由输入或快捷短语固定台词）、可空 `QuickOptionHint`、尝试序号与通用修复反馈（赴约轮次的公开能力上下文见 §7.5）；不携带历史、记忆、好感度、Needs 或位置。`intent`（continue/leave）只由模型响应决定，Mock 按输入文本告别词确定性判定且模板只按解析后意图选择。`MockLLMProvider` 确定性、离线、不读 API Key，来源类型为 Mock，并支持测试注入门控/延迟、异常、非法输出和脚本耗尽失败。
 - 调度参数与终态：默认并发上限 2、排队上限 8、自接受起算真实时间，Mock 默认 5 秒，真实模式 `HEARTHVALE_LLM_TIMEOUT_SECONDS` 默认 30 秒（整数 1–300）。排队、传输、读取、回退及最多一次修复共用截止点。auto 有双候选时 DeepSeek 子时限为出队余量一半，只有外层或传输失败时保留修复机会，内层非法则由 Ollama 执行唯一修复。最多两轮、三次 HTTP，总超时和外部取消禁止继续；FIFO，超时/取消/Provider 完成竞争时首个终态获胜。Provider 在线程池执行，后台只写线程安全完成队列；所有者线程每帧最多排空 4 条，稳定帧不调用 Provider、不格式化。Dispose 幂等并丢弃迟到结果；不协作取消的 Provider 在 Task 真正退出前保留并发槽。
-- 响应校验与修复：严格平面 JSON `{text,intent("continue"|"leave")}`；原始上限 4,096 字符、台词 1–200 个 Unicode 文本元素、只清除一个匹配 NPC 名的 ASCII/全角冒号前缀、拒绝控制/换行、ASCII/中文括号与星号动作、拒绝与同 NPC 最近 3 条成功台词规范化后完全相同的文本。仅解析/校验失败触发一次修复；最终失败显示可见系统失败，不发布非法台词、不伪装正常回复、不使用固定兜底。
+- 响应校验与修复：普通对话为严格平面 JSON `{text,intent("continue"|"leave")}`，赴约候选为限能力的例外（见 §7.5）；原始上限 4,096 字符、台词 1–200 个 Unicode 文本元素、只清除一个匹配 NPC 名的 ASCII/全角冒号前缀、拒绝控制/换行、ASCII/中文括号与星号动作、拒绝与同 NPC 最近 3 条成功台词规范化后完全相同的文本。仅解析/校验失败触发一次修复；最终失败显示可见系统失败，不发布非法台词、不伪装正常回复、不使用固定兜底。
 - 历史与过期隔离：每 NPC 独立内存历史最多 128 条，记录说话者、文本、意图、来源（快捷短语/自由输入/Provider 类型与标识）、权威世界时间快照与失败原因；主面板保留最近 3 个显示位置 + “… 更早 N 条”，独立历史面板显示完整内存历史；场景重载清空且不持久化，历史不进入 Provider 上下文。请求携带会话 ID、NpcId、修订号、请求 ID，完成仅在全部匹配且未重复时提交；切 NPC 不重定向，旧场景/旧修订/重复完成丢弃。
-- Unity 主线程接线：`NpcDialoguePanelController` 是唯一适配器，挂载于 `Village/DebugCanvas/NpcRosterPanel`；`OnEnable` 负责初始“暂无对话记录”与四按钮 `interactable`，`NpcRosterView` 不写历史或控制按钮；`RuntimeScenePolicy` 仅批准该精确路径并窄豁免 TMP 运行时 `DontSave` 辅助对象。`DialoguePlayerInputValidator` 做 Trim/非空/≤100 文本元素/拒绝控制字符；观察/过渡/控制不可用原因经输入框 placeholder 显示而不写状态行，禁用时暂存草稿、恢复时还原。对话链路不触碰 `WorldClock`、`WorldRuntimeSession`、Needs/Utility、日程、导航、锚点占用、NPC 或 Camera；玩家自动接近由 `PlayerApproachController` 经 `CharacterController` 单独驱动，不属对话请求链路。
+- Unity 主线程接线：`NpcDialoguePanelController` 是唯一适配器，挂载于 `Village/DebugCanvas/NpcRosterPanel`；`OnEnable` 负责初始“暂无对话记录”与四按钮 `interactable`，`NpcRosterView` 不写历史或控制按钮；`RuntimeScenePolicy` 仅批准该精确路径并窄豁免 TMP 运行时 `DontSave` 辅助对象。`DialoguePlayerInputValidator` 做 Trim/非空/≤100 文本元素/拒绝控制字符；观察/过渡/控制不可用原因经输入框 placeholder 显示而不写状态行，禁用时暂存草稿、恢复时还原。对话层不直接写世界；普通对话链路不触碰 `WorldClock`、`WorldRuntimeSession`、Needs/Utility、日程、导航、锚点占用、NPC 或 Camera；玩家自动接近由 `PlayerApproachController` 经 `CharacterController` 单独驱动，不属对话请求链路。
 - NPC↔NPC 社交对话（`phase3-npc-social-conversation`，2026-12-31 归档，人工验收通过）：`NpcSimulationCoordinator` 在 `Awake` 创建并拥有单一共享 `DialogueRuntime`，非暂停真实帧在导航 tick 后按 `LastSimulationDeltaSeconds` 推进纯 C# `NpcSocialConversationDirector`（选择层：候选/发起者/接受拒绝/超时/冷却；台词层：`INpcConversationLineSource` 同步 Mock seam，未来真实 LLM 需扩展为异步），并把事件映射为 `NpcRoutineDriver.Begin/EndConversationHold` 与历史写入；hold 期间跳过 `Update`/`HandleHourChanged`，释放后由既有 `TryAdvanceTo` 补算 Needs 并重决策，不改 Needs/Utility/占用/Transform。历史契约扩展 `DialogueSpeaker.OtherNpc`、`DialogueSourceKind.NpcConversation` 与可选 `CounterpartNpcId/CounterpartDisplayName`，每句双向镜像、128 上限/隔离/仅内存不变；Mock 台词从 `(speaker,listener,turn)` 哈希起点顺序跳过与最近 3 条自身台词重复的模板，全部重复时如实失败；NPC↔NPC 失败记录使用中性文案（不复用玩家“可再次点击快捷短语或发送消息重试”提示）。
+
+### 7.5 玩家赴约请求的执行边界
+
+- 向后兼容：普通对话及 NPC↔NPC 仍用双字段。启用能力的玩家自由文本可额外返回 `request` 候选，提示只增加候选格式和允许的公开地点键与称呼，不含历史或私人数据。LLM 不决定时长，也不下发 NPC 导航或世界命令。
+- 两阶段受理：`Hearthvale.LLM` 后台校验结构与允许键，非法候选整条进入至多一次修复；`DialogueRuntime` 在所有者线程核对完成项，发布台词前由场景 Coordinator 校验原绑定、例程状态、单条容量和路径。只有受理才发布候选台词；游戏拒绝只记录中性 System 原因。
+- `Hearthvale.Agents` 拥有纯 C# 地点目录与单 NPC 状态机，不依赖 LLM。Presentation 的 `NpcSimulationCoordinator` 持有并排空共享对话运行时（暂停或面板禁用也排空），桥接状态机、现有导航和例程；独立面板仍自行排空其运行时。Waiting 连续 5 模拟秒无玩家轮次 pending 且无 NPC↔NPC 邀请或活跃才出发，面板绑定本身不影响计时。Travelling 最多 90 模拟秒，同命令确认抵达后进入 Dwelling，停留 30 模拟秒后恢复当前例程。三段均消费权威模拟帧，不走墙钟；Provider 调度截止点仍是独立的真实时间预算。
+- 接受、拒绝、完成、取消、失败用现有隔离的每 NPC 内存历史 System 记录呈现，不新增控件或持久化。导航清理只处理请求拥有的 revision。详见[正式规格](../openspec/specs/npc-request-execution/spec.md)。
 
 ## 8. 认知系统
 

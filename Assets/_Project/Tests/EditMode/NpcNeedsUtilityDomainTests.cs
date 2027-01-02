@@ -364,6 +364,34 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
+        public void RequestHoldReleasesSeatAndResumesAtRestWithoutSecondNeedsIntegration()
+        {
+            var machine = CreateMachine(CreateDeclaration(), out var occupancy);
+            Assert.That(machine.TryInitialize(21d * SecondsPerHour, _decisions), Is.True);
+            ProcessArrivals(machine, _decisions);
+            var seat = AnchorId.Create("anchor.tavern.seating_01");
+            Assert.That(occupancy.TryGetOwner(seat, out _), Is.True);
+            var needs = machine.Needs;
+
+            Assert.That(machine.TryBeginRequestHold(), Is.True);
+            Assert.That(occupancy.TryGetOwner(seat, out _), Is.False);
+            Assert.That(machine.NotifyArrived(seat), Is.False);
+            Assert.That(machine.TryAdvanceTo(22d * SecondsPerHour, _decisions), Is.True);
+            Assert.That(machine.CurrentActivity, Is.EqualTo(NpcActivityKind.HomeRest));
+            Assert.That(machine.RequestHoldEnteredRest, Is.True);
+            Assert.That(machine.Needs, Is.EqualTo(needs));
+            Assert.That(_decisions, Is.Empty);
+
+            machine.EndRequestHold(_decisions, resumeNavigation: true);
+            Assert.That(_decisions.Count, Is.EqualTo(1));
+            Assert.That(_decisions[0].Activity, Is.EqualTo(NpcActivityKind.HomeRest));
+            Assert.That(machine.TryAdvanceTo(22d * SecondsPerHour, _decisions), Is.True);
+            Assert.That(_decisions.Count, Is.EqualTo(1));
+            Assert.That(machine.Needs, Is.EqualTo(needs));
+            Assert.That(occupancy.TryGetOwner(seat, out _), Is.False);
+        }
+
+        [Test]
         public void TavernSocialApproachProducesTwoLegDecisionWithoutLockingSeatBeforeArrival()
         {
             _decisions.Clear();

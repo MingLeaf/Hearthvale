@@ -325,6 +325,15 @@
 - D-036 的 NPC 间同步台词、共享历史与忙碌双检不变。测试使用注入环境与假传输，真实证据单列。模型不执行世界动作。
 - 2027-01-01 负责人验收通过并归档（archive/2027-01-01-phase3-real-llm-provider），已知限制见 [MANUAL_VERIFICATION.md](evidence/phase3-real-llm-provider/MANUAL_VERIFICATION.md)。
 
+## D-038 玩家赴约请求
+
+- 状态：已批准；负责人于 2027-01-02 确认验收通过并批准归档。
+- 仅当前玩家自由文本轮次可由 Provider 提议可选 `request: {type:"go_to", place:"..."}`。游戏独占公开地点目录：酒馆入口 `tavern`、集市水井 `market_well`、集市篝火 `market_bonfire`、铁匠铺入口 `smithy`、农场马厩入口 `farm_stable`；住宅和私人锚点不在目录内。
+- 两阶段校验：后台校验结构与允许键；非法候选整条拒绝发布，沿用同一截止点及最多一次修复。所有者线程再检查原会话归属及绑定、休息状态、每 NPC 单条容量与可达性。游戏不受理时用中性 System 记录代替候选台词，不显示未受理的承诺。
+- Waiting 在连续 5 模拟秒无玩家轮次 pending、无 NPC↔NPC 邀请或活跃后出发；面板绑定本身不影响出发，`leave` 不释放绑定。行走上限 90 模拟秒，到点停留 30 模拟秒，随后回归当前日常；暂停冻结行为计时。最长代表路线实测行走约 59 模拟秒，距上限约余 31 秒。
+- 既有 NPC↔NPC 邀请与会话优先，赴约者不参与新配对；休息时拒绝或取消赴约。行走或停留中，对同一 NPC 成功提交新对话会在下一导航步之前取消赴约。结果复用每 NPC 内存历史的 System 记录，不新增控件或持久化。
+- Mock 仅识别「去酒馆／去井边」搭配有限等待词；DeepSeek `deepseek-flash` 人工联调通过，Ollama 本 Change 未联调。真实模型自行婉拒私人地点，未产出非法候选，该路径由离线注入验证。见[验收记录](evidence/phase3-npc-request-execution/MANUAL_VERIFICATION.md)与[归档](../openspec/changes/archive/2027-01-02-phase3-npc-request-execution/)。
+
 ## 待决问题
 
 以下问题尚未形成已决架构，需由后续 OpenSpec Change 经人工审核：

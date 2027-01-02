@@ -27,6 +27,7 @@ namespace Hearthvale.Presentation.Navigation
         private readonly AnchorOccupancy _anchorOccupancy = new AnchorOccupancy();
 
         private DialogueRuntime _dialogueRuntime;
+        private WorldRuntimeSession _dialogueWorldSession;
         private Task<DialogueProviderSettings> _dialogueSettings;
         private INpcConversationLineSource _lineSource;
         private NpcSocialConversationDirector _conversationDirector;
@@ -41,6 +42,12 @@ namespace Hearthvale.Presentation.Navigation
         private readonly List<NpcSocialCandidate> _candidates = new List<NpcSocialCandidate>();
         private readonly NpcSocialTickResult _socialTickResult = new NpcSocialTickResult();
         private double _socialNowSeconds;
+
+        private readonly Dictionary<string, NpcPublicRequest> _requests =
+            new Dictionary<string, NpcPublicRequest>(StringComparer.Ordinal);
+        private NpcDialoguePanelController _dialoguePanel;
+        private string _boundDialogueNpc;
+        private long _boundTurnId;
 
         public bool IsBound => _isBound;
         public AnchorOccupancy AnchorOccupancy => _anchorOccupancy;
@@ -118,6 +125,60 @@ namespace Hearthvale.Presentation.Navigation
             }
 
             ConsumeSimulationFrame(session.LastSimulationDeltaSeconds, unscaledDelta, snapshot.IsPaused, advanceSocial: true);
+        }
+
+        private void LateUpdate()
+        {
+            if (!HasDialogueRuntime || !_isBound || _boundSession == null || _boundSession.IsDisposed) return;
+            var snapshot = _boundSession.CurrentSnapshot;
+            if (_boundTurnId != 0 && (_dialoguePanel == null || !_dialoguePanel.IsRequestBindingValid(_boundDialogueNpc)))
+                ReleasePlayerDialogue(_dialoguePanel);
+
+            _dialogueRuntime.DrainCompleted(int.MaxValue, snapshot, TryAdmitRequest);
+        }
+
+        internal void RegisterPlayerTurn(NpcDialoguePanelController panel, string npcId)
+        {
+            if (_dialoguePanel != panel || _boundDialogueNpc != npcId) ReleasePlayerDialogue(_dialoguePanel);
+            _dialoguePanel = panel;
+            _boundDialogueNpc = npcId;
+            _boundTurnId = _dialogueRuntime.GetPendingRequestId(npcId);
+
+            if (!_requests.TryGetValue(npcId, out var request)) return;
+            if (request.Phase == NpcPublicRequestPhase.Waiting)
+                request.ObserveConversation();
+            else
+                request.Finish(NpcPublicRequestOutcome.Conversation);
+        }
+
+        internal void ReleasePlayerDialogue(NpcDialoguePanelController panel)
+        {
+            if (_dialoguePanel != panel) return;
+            if (_boundTurnId != 0 && HasDialogueRuntime && _boundSession != null && !_boundSession.IsDisposed)
+                _dialogueRuntime.CancelPendingTurn(_boundDialogueNpc, _boundTurnId, _boundSession.CurrentSnapshot);
+            _dialoguePanel = null;
+            _boundDialogueNpc = null;
+            _boundTurnId = 0;
+        }
+
+        private (bool accepted, string notice) TryAdmitRequest(string npcId, long turnId, string key)
+        {
+            if (_boundTurnId != turnId || _boundDialogueNpc != npcId)
+                return (false, "请求已拒绝：原对话已结束。");
+
+            var driver = FindDriver(npcId);
+            var navigation = driver?.RequestNavigation;
+            if (!_isBound || driver == null || !driver.IsBound || navigation == null || !navigation.IsBound)
+                return (false, "请求已拒绝：村民当前无法出发。");
+            if (_requests.ContainsKey(npcId)) return (false, "请求已拒绝：已有赴约请求。");
+            if (driver.IsRestingForRequest || !driver.CurrentActivity.HasValue)
+                return (false, "请求已拒绝：村民正在休息或无法出发。");
+            if (!NpcPublicPlaces.TryResolve(key, locationRegistry.Registry, out var target) || !navigation.CanReach(target))
+                return (false, "请求已拒绝：目的地不可达。");
+
+            var label = NpcPublicPlaces.Labels[key];
+            _requests.Add(npcId, new NpcPublicRequest(target, label, _boundSession.SimulationFrameIndex));
+            return (true, "已接受：稍后前往" + label + "。");
         }
 
         private void OnDisable()
@@ -205,6 +266,9 @@ namespace Hearthvale.Presentation.Navigation
 
             _anchorOccupancy.Clear();
             _boundSession = worldRuntime.Session;
+            if (_dialogueWorldSession != null && !ReferenceEquals(_dialogueWorldSession, _boundSession))
+                DisposeDialogueRuntime();
+            _dialogueWorldSession = _boundSession;
             _lastConsumedSimulationFrameIndex = _boundSession.SimulationFrameIndex;
             LastConsumedSimulationDeltaSeconds = 0d;
             EnsureDialogueRuntime();
@@ -289,6 +353,7 @@ namespace Hearthvale.Presentation.Navigation
             LastConsumedSimulationDeltaSeconds = simulationDeltaSeconds;
             if (isPaused)
             {
+                AdvanceRequests(simulationDeltaSeconds, advance: false, beforeNavigation: true);
                 for (var index = 0; index < npcAgents.Length; index++)
                 {
                     npcAgents[index]?.NavigationRuntime?.TickPaused();
@@ -304,18 +369,87 @@ namespace Hearthvale.Presentation.Navigation
                     npcAgents[index]?.NavigationRuntime?.HandleInvalidSimulation(deltaFailure);
                 }
 
+                AdvanceRequests(0d, advance: false, beforeNavigation: false);
                 return;
             }
 
+            AdvanceRequests(simulationDeltaSeconds, advance: false, beforeNavigation: true);
             for (var index = 0; index < npcAgents.Length; index++)
             {
                 npcAgents[index]?.NavigationRuntime?.TickSimulation(simulationDeltaSeconds, unscaledFrameSeconds);
             }
 
+            AdvanceRequests(simulationDeltaSeconds, advance: true, beforeNavigation: false);
             if (advanceSocial)
             {
                 AdvanceSocialConversations(simulationDeltaSeconds);
             }
+        }
+
+        private void AdvanceRequests(double seconds, bool advance, bool beforeNavigation)
+        {
+            if (_requests.Count == 0) return;
+            EnsureRoutineDriverArray();
+            for (var i = 0; i < _npcIdCache.Length; i++)
+            {
+                var npcId = _npcIdCache[i];
+                if (npcId == null || !_requests.TryGetValue(npcId, out var request)) continue;
+
+                var driver = _routineDrivers[i];
+                var navigation = driver != null ? driver.RequestNavigation : null;
+                if (driver == null || !driver.IsBound || navigation == null || !navigation.IsBound)
+                    request.Finish(NpcPublicRequestOutcome.Unavailable);
+                else if (request.NavigationRevision != 0 && (navigation.Revision != request.NavigationRevision ||
+                         navigation.TargetAnchorId != request.Target))
+                    request.Finish(NpcPublicRequestOutcome.NavigationReplaced);
+                else if (beforeNavigation && (!driver.RefreshRequestRoutine() || driver.IsRestingForRequest))
+                    request.Finish(NpcPublicRequestOutcome.Resting);
+                else if (request.NavigationRevision != 0 &&
+                         (navigation.State == NpcNavigationState.Failed || navigation.State == NpcNavigationState.Cancelled))
+                    request.Finish(NpcPublicRequestOutcome.NavigationFailed);
+
+                if (advance && request.Phase != NpcPublicRequestPhase.Finished)
+                {
+                    var busy = _dialogueRuntime.GetPendingRequestId(npcId) != 0 ||
+                               _conversationDirector?.IsInConversation(npcId) == true;
+                    if (request.Advance(LastConsumedSimulationFrameIndex, seconds, busy, navigation.State))
+                    {
+                        if (!driver.TryBeginRequestHold())
+                            request.Finish(NpcPublicRequestOutcome.Unavailable);
+                        else if (!navigation.TryMoveTo(request.Target, request.AllowsSharedArrival, allowsNpcDetour: true))
+                            request.Finish(NpcPublicRequestOutcome.NavigationFailed);
+                        else
+                            request.StartTravel(navigation.Revision);
+                    }
+                }
+
+                if (request.Phase == NpcPublicRequestPhase.Finished)
+                    FinishRequest(npcId, request, driver, navigation);
+            }
+        }
+
+        private void FinishRequest(string npcId, NpcPublicRequest request, NpcRoutineDriver driver,
+            NpcNavigationRuntime navigation)
+        {
+            _requests.Remove(npcId);
+            var ownsNavigation = request.NavigationRevision != 0 && navigation != null &&
+                                 navigation.Revision == request.NavigationRevision &&
+                                 navigation.TargetAnchorId == request.Target;
+            if (ownsNavigation && request.Outcome != NpcPublicRequestOutcome.Completed) navigation.TryCancel();
+            var replaced = request.NavigationRevision != 0 && navigation != null && !ownsNavigation;
+            driver?.EndRequestHold(resumeNavigation: !replaced);
+            var result = request.Outcome switch
+            {
+                NpcPublicRequestOutcome.Completed => "请求已完成",
+                NpcPublicRequestOutcome.Resting => "请求已取消：村民需要休息",
+                NpcPublicRequestOutcome.Conversation => "请求已取消：开始新的交谈",
+                NpcPublicRequestOutcome.NavigationReplaced => "请求已取消：导航已被替换",
+                NpcPublicRequestOutcome.TravelTimeout => "请求失败：行走超时",
+                NpcPublicRequestOutcome.Unavailable => "请求失败：村民暂不可用",
+                _ => "请求失败：未能抵达"
+            };
+            _dialogueRuntime?.AppendRequestNotice(npcId, result + "（" + request.Label + "）。",
+                _boundSession.CurrentSnapshot);
         }
 
         private void EnsureDialogueRuntime()
@@ -467,6 +601,7 @@ namespace Hearthvale.Presentation.Navigation
                 candidate.IsResting = resting;
                 candidate.Social = social;
                 candidate.ExternallyBusy = _dialogueRuntime.GetPendingRequestId(npcId) != 0;
+                candidate.RequestBusy = _requests.ContainsKey(npcId);
             }
         }
 
@@ -631,8 +766,13 @@ namespace Hearthvale.Presentation.Navigation
             ApplyHold(npcA, true);
             ApplyHold(npcB, true);
         }
-        private void ShutdownBoundRuntime()
+        private void ShutdownBoundRuntime(bool preserveDialogue = false)
         {
+            foreach (var pair in _requests) FindDriver(pair.Key)?.EndRequestHold(resumeNavigation: false);
+            _requests.Clear();
+            _dialoguePanel = null;
+            _boundDialogueNpc = null;
+            _boundTurnId = 0;
             if (npcAgents != null)
             {
                 for (var index = npcAgents.Length - 1; index >= 0; index--)
@@ -650,13 +790,34 @@ namespace Hearthvale.Presentation.Navigation
             _lastConsumedSimulationFrameIndex = long.MinValue;
             LastConsumedSimulationDeltaSeconds = 0d;
             ResetSocialState();
-            DisposeDialogueRuntime();
+            if (!preserveDialogue)
+            {
+                DisposeDialogueRuntime();
+                _dialogueWorldSession = null;
+            }
+
             _isBound = false;
         }
 
         private void UnbindWithFailure(NpcNavigationFailure failure)
         {
-            ShutdownBoundRuntime();
+            // A local navigation failure can still be reported to the current dialogue history.
+            // A replaced or disposed world session instead tears down the old history and scheduler.
+            var preserveDialogue = _requests.Count != 0 && _boundSession != null &&
+                !_boundSession.IsDisposed && worldRuntime != null &&
+                ReferenceEquals(_boundSession, worldRuntime.Session);
+            if (preserveDialogue)
+            {
+                foreach (var pair in _requests)
+                {
+                    _dialogueRuntime?.AppendRequestNotice(pair.Key,
+                        "请求失败：导航暂不可用（" + pair.Value.Label + "）。", _boundSession.CurrentSnapshot);
+                }
+
+                ReleasePlayerDialogue(_dialoguePanel);
+            }
+
+            ShutdownBoundRuntime(preserveDialogue);
             for (var index = 0; index < npcAgents.Length; index++)
             {
                 var runtime = npcAgents[index]?.NavigationRuntime;

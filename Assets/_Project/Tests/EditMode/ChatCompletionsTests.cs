@@ -116,6 +116,38 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(http.Disposals, Is.EqualTo(1));
         }
 
+        [TestCase("deepseek")]
+        [TestCase("ollama")]
+        public void FreeTextRequestAddsOnlyPublicPlaceKeysAndUsesGameAdmission(string mode)
+        {
+            const string npc = "npc.test";
+            const string oldLine = "不发送到模型的旧台词";
+            var http = new FakeHttp(Valid(oldLine),
+                Envelope("{\"text\":\"好，我这就去\",\"intent\":\"continue\",\"request\":{\"type\":\"go_to\",\"place\":\"market_well\"}}"));
+            using var runtime = Create(http, mode);
+            Assert.That(Submit(runtime).Text, Is.EqualTo(oldLine));
+            Assert.That(runtime.SubmitUtterance(npc, Mira, "去井边等我", null,
+                DialogueSourceKind.FreeText, default, Hearthvale.Agents.NpcPublicPlaces.Labels),
+                Is.EqualTo(DialogueSubmitStatus.Accepted));
+            Assert.That(SpinWait.SpinUntil(() =>
+            {
+                runtime.DrainCompleted(4, default, (id, turn, place) =>
+                {
+                    Assert.That(id, Is.EqualTo(npc));
+                    Assert.That(place, Is.EqualTo("market_well"));
+                    return (false, "请求已拒绝");
+                });
+                return runtime.GetPendingRequestId(npc) == 0;
+            }, 4000), Is.True);
+
+            Assert.That(http.Bodies[0], Does.Not.Contain("market_well"));
+            Assert.That(http.Bodies[1], Does.Contain("去井边等我").And.Contain("go_to").And.Contain("market_well")
+                .And.Contain("farm_stable").And.Not.Contain(oldLine).And.Not.Contain("anchor.").And.Not.Contain(Marker));
+            var result = runtime.GetConversation(npc).Messages.Last();
+            Assert.That(result.Speaker, Is.EqualTo(DialogueSpeaker.System));
+            Assert.That(result.Text, Is.EqualTo("请求已拒绝"));
+        }
+
         [TestCase("", "llm.local.json")]
         [TestCase("not json", "llm.local.json")]
         [TestCase("[]", "llm.local.json")]

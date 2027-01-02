@@ -48,6 +48,30 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
+        public void PublicRequestKeysResolveOnlyToApprovedVillageAnchors()
+        {
+            var scene = UnityEngine.Object.FindObjectOfType<LocationRegistryScene>();
+            Assert.That(scene.TryRebuild(out var error), Is.True, error);
+            var expected = new Dictionary<string, string>
+            {
+                ["tavern"] = "anchor.tavern.entrance",
+                ["market_well"] = "anchor.market.well",
+                ["market_bonfire"] = "anchor.market.bonfire",
+                ["smithy"] = "anchor.smithy.entrance",
+                ["farm_stable"] = "anchor.farm.stable_entrance"
+            };
+            Assert.That(NpcPublicPlaces.Labels.Keys, Is.EquivalentTo(expected.Keys));
+            foreach (var pair in expected)
+            {
+                Assert.That(NpcPublicPlaces.TryResolve(pair.Key, scene.Registry, out var target), Is.True, pair.Key);
+                Assert.That(target.Value, Is.EqualTo(pair.Value));
+            }
+
+            Assert.That(NpcPublicPlaces.TryResolve("anchor.farm.house_entrance", scene.Registry, out _), Is.False);
+            Assert.That(NpcPublicPlaces.TryResolve("anchor.tavern.keeper_door", scene.Registry, out _), Is.False);
+        }
+
+        [Test]
         public void LocalNavMeshBuildPrecheckPassesAndGeneratedDataIsIgnored()
         {
             Assert.That(VillageNavMeshBaker.TryValidateLocalForBuild(out var error), Is.True, error);

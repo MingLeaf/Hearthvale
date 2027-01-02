@@ -52,10 +52,10 @@ namespace Hearthvale.LLM
             },
             new[]
             {
-                "我现在只是 Mock 对话，没办法替你办事或安排行动。不过谢谢你来问。",
+                "这里是 Mock 对话。你可以告诉我想去哪里。",
                 "这轮还不支持委托；我只能陪你聊几句，不会改变任何日程。",
                 "暂时没有能交给你的行动。这里只是 Mock 对话。",
-                "我听到了你的询问，但 Mock 不会执行委托。你可以稍后再聊。"
+                "这件事我还没听明白，你可以再说具体些。"
             },
             new[]
             {
@@ -147,6 +147,24 @@ namespace Hearthvale.LLM
             }
 
             var resolvedIntent = ResolveIntent(request.PlayerUtterance);
+            var requestPlace = ResolveRequestPlace(request);
+            if (requestPlace != null)
+            {
+                var name = request.RequestPlaces[requestPlace];
+                var variant = NextVariantIndex(request.Profile, resolvedIntent, 4);
+                var reply = new[]
+                {
+                    "如果方便，我可以去" + name + "等你。",
+                    "我可以考虑去" + name + "待一会儿。",
+                    "要是现在能走，我可以去" + name + "。",
+                    "我明白了，可以看看能否去" + name + "。"
+                }[variant];
+                var requestIntent = resolvedIntent == DialogueIntent.Leave ? "leave" : "continue";
+                return Task.FromResult(new LLMProviderResponse(
+                    "{\"text\":\"" + DialogueJsonText.Escape(reply) + "\",\"intent\":\"" + requestIntent +
+                    "\",\"request\":{\"type\":\"go_to\",\"place\":\"" + requestPlace + "\"}}"));
+            }
+
             var templates = resolvedIntent == DialogueIntent.Leave ? LeaveTemplates : ContinueTemplates;
             var slot = request.QuickOptionHint.HasValue ? (int)request.QuickOptionHint.Value : 3;
             var variantIndex = NextVariantIndex(request.Profile, resolvedIntent, slot);
@@ -177,6 +195,21 @@ namespace Hearthvale.LLM
             return DialogueIntent.Continue;
         }
 
+        private static string ResolveRequestPlace(LLMProviderRequest request)
+        {
+            var text = request.PlayerUtterance;
+            if (request.RequestPlaces == null ||
+                !(text.Contains("等我") || text.Contains("等一下") || text.Contains("待一会儿")) ||
+                text.Contains("不要") || text.Contains("别去") || text.Contains("不用"))
+                return null;
+
+            var tavern = text.Contains("去酒馆");
+            var well = text.Contains("去井边");
+            if (tavern == well) return null;
+            var key = tavern ? "tavern" : "market_well";
+            return request.RequestPlaces.ContainsKey(key) ? key : null;
+        }
+
         private int NextVariantIndex(LLMNpcProfile profile, DialogueIntent intent, int slot)
         {
             var key = profile.DisplayName + "\u001f" + profile.Occupation + "\u001f" +
@@ -190,7 +223,7 @@ namespace Hearthvale.LLM
                 }
 
                 _variantCounters[key] = count + 1;
-                var templateCount = intent == DialogueIntent.Leave ? LeaveTemplates[slot].Length : ContinueTemplates[slot].Length;
+                var templateCount = slot == 4 ? 4 : intent == DialogueIntent.Leave ? LeaveTemplates[slot].Length : ContinueTemplates[slot].Length;
                 return count % templateCount;
             }
         }

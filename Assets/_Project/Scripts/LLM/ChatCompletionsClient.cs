@@ -130,12 +130,23 @@ namespace Hearthvale.LLM
                        (request.QuickOptionHint.HasValue ? "\n快捷提示：" + request.QuickOptionHint.Value : "") +
                        "\n尝试序号：" + request.Attempt.ToString(CultureInfo.InvariantCulture) +
                        (string.IsNullOrEmpty(request.ValidationFeedbackCode) ? "" : "\n校验反馈：" + request.ValidationFeedbackCode);
+            var system = SystemPrompt;
+            if (request.RequestPlaces?.Count > 0)
+            {
+                system = system.Replace("恰含字符串 text 和 intent", "必含字符串 text 和 intent") +
+                    " 玩家请当前村民去单一公开地点等待时，可以添加 request 对象，恰含 type 和 place 两个字符串。" +
+                    " type 固定为 go_to，place 必须使用下列地点键。普通发言、地点不明确或无法映射时省略 request，并询问或拒绝。" +
+                    " 台词只表达有条件意愿，游戏负责受理，禁止宣称已接受或完成。地点键：";
+                foreach (var place in request.RequestPlaces)
+                    system += " " + place.Key + "（" + place.Value + "）";
+                system += "。输出示例：{\"text\":\"可以考虑去井边。\",\"intent\":\"continue\",\"request\":{\"type\":\"go_to\",\"place\":\"market_well\"}}";
+            }
             var payload = new Payload
             {
                 model = model, stream = false, temperature = 0.3,
                 messages = new[]
                 {
-                    new Message { role = "system", content = SystemPrompt },
+                    new Message { role = "system", content = system },
                     new Message { role = "user", content = user }
                 }
             };

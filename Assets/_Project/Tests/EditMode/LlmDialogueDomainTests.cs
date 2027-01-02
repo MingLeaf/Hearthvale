@@ -253,7 +253,7 @@ namespace Hearthvale.Tests.EditMode
             var propertyNames = typeof(LLMProviderRequest).GetProperties().Select(property => property.Name).OrderBy(name => name).ToArray();
             Assert.That(propertyNames, Is.EqualTo(new[]
             {
-                "Attempt", "PlayerUtterance", "Profile", "QuickOptionHint", "ValidationFeedbackCode"
+                "Attempt", "PlayerUtterance", "Profile", "QuickOptionHint", "RequestPlaces", "ValidationFeedbackCode"
             }));
             var profileProperties = typeof(LLMNpcProfile).GetProperties().Select(property => property.Name).OrderBy(name => name).ToArray();
             Assert.That(profileProperties, Is.EqualTo(new[] { "DisplayName", "IsValid", "Occupation" }));

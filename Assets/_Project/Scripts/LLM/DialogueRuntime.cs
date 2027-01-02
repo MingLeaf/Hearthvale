@@ -68,7 +68,8 @@ namespace Hearthvale.LLM
             string playerUtterance,
             DialogueOption? quickOptionHint,
             DialogueSourceKind sourceKind,
-            WorldTimeSnapshot timestamp)
+            WorldTimeSnapshot timestamp,
+            IReadOnlyDictionary<string, string> requestPlaces = null)
         {
             EnsureOwnerThread();
             if (_disposed)
@@ -112,7 +113,7 @@ namespace Hearthvale.LLM
                 providerKind,
                 timestamp);
             var recentReplies = _store.GetRecentNpcReplies(npcId, _options.RecentDuplicateWindow);
-            var providerRequest = new LLMProviderRequest(profile, quickOptionHint, normalizedUtterance, 1, null);
+            var providerRequest = new LLMProviderRequest(profile, quickOptionHint, normalizedUtterance, 1, null, sourceKind == DialogueSourceKind.FreeText ? requestPlaces : null);
             var scheduled = new ScheduledDialogueRequest(
                 requestId,
                 _runtimeSessionId,
@@ -146,7 +147,25 @@ namespace Hearthvale.LLM
 
         public bool ContainsSensitiveData(string text) => _settings?.Sensitive(text) == true;
 
-        public int DrainCompleted(int maxCompletions, WorldTimeSnapshot completionTimestamp)
+        public bool CancelPendingTurn(string npcId, long requestId, WorldTimeSnapshot timestamp)
+        {
+            EnsureOwnerThread();
+            var pending = _disposed || _store.GetPendingRequestId(npcId) != requestId
+                ? null : _store.GetPending(npcId);
+            if (pending == null || pending.RequestId != requestId) return false;
+            _scheduler.Cancel(requestId);
+            return _store.FailPending(npcId, requestId, pending.RequestRevision, DialogueFailureKind.Cancelled,
+                "对话已结束", "调度", pending.ProviderKind, timestamp, out _);
+        }
+
+        public void AppendRequestNotice(string npcId, string text, WorldTimeSnapshot timestamp)
+        {
+            EnsureOwnerThread();
+            if (!_disposed) _store.AppendRequestNotice(npcId, text, timestamp);
+        }
+
+        public int DrainCompleted(int maxCompletions, WorldTimeSnapshot completionTimestamp,
+            Func<string, long, string, (bool accepted, string notice)> admitRequest = null)
         {
             EnsureOwnerThread();
             if (_disposed || maxCompletions <= 0)
@@ -166,7 +185,7 @@ namespace Hearthvale.LLM
                     continue;
                 }
 
-                if (!_store.TryCommitCompletion(completion, completionTimestamp, out _))
+                if (!_store.TryCommitCompletion(completion, completionTimestamp, out _, admitRequest))
                 {
                     _discardedCompletionCount++;
                 }

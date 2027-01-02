@@ -81,6 +81,24 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
+        public void RequestBusyBlocksNewPairButDoesNotInvalidateExistingInvitation()
+        {
+            var director = new NpcSocialConversationDirector(new ScriptedSource(), DefaultConfig());
+            var candidates = new[] { Cand("a", 0f, 0f), Cand("b", 1f, 0f) };
+            candidates[0].RequestBusy = true;
+            Tick(director, 0d, 0.02d, candidates);
+            Assert.That(director.ConversationCount, Is.Zero);
+
+            candidates[0].RequestBusy = false;
+            director.RequestEvaluationNow();
+            Tick(director, 0.02d, 0.02d, candidates);
+            Assert.That(director.GetPhase("a"), Is.EqualTo(NpcSocialConversationPhase.Inviting));
+            candidates[0].RequestBusy = true;
+            Tick(director, 0.04d, 0.02d, candidates);
+            Assert.That(director.GetPhase("a"), Is.EqualTo(NpcSocialConversationPhase.Active));
+        }
+
+        [Test]
         public void SociallySatisfiedPairDoesNotConverseButUnmetNeedInitiates()
         {
             // Both high social -> no conversation.
