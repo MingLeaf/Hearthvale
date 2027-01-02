@@ -341,7 +341,7 @@ namespace Hearthvale.Presentation.Npc
                     SetText(needsText, "FATIGUE " + FormatHundredths(fatigue) + " | SOCIAL " + FormatHundredths(social));
                 }
 
-                var activity = driver.CurrentActivity.HasValue ? driver.CurrentActivity.Value.ToString() : "IDLE";
+                var activity = driver.Slacking ? "休息/摸鱼" : driver.CurrentActivity.HasValue ? driver.CurrentActivity.Value.ToString() : "IDLE";
                 var phase = driver.CurrentPhase.ToString();
                 var target = driver.CurrentTarget.HasValue ? driver.CurrentTarget.Value.Value : "-";
                 var error = driver.ActivityError.ToString();

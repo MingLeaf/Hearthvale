@@ -18,3 +18,17 @@ MonoBehaviour:
   initialAnchorId: anchor.tavern.keeper_post
   initialFatigue: 10
   initialSocial: 60
+  personality: "\u70ED\u5FC3\u548C\u6C14\u3001\u89C1\u8C01\u90FD\u62DB\u547C\uFF0C\u89C1\u5F97\u591A\u3001\u5634\u4E0A\u6253\u5706\u573A\u5FC3\u91CC\u6709\u6570"
+  likes:
+  - "\u7231\u70ED\u95F9"
+  - "\u5065\u8C08"
+  - "\u70ED\u5FC3"
+  dislikes:
+  - "\u95F7\u4E0D\u542D\u58F0"
+  - "\u6B7B\u8111\u7B4B"
+  speechStyle: "\u6162\u6761\u65AF\u7406\uFF0C\u7231\u8BF4\u201C\u5148\u5750\u4E0B\u6B47\u6B47\uFF0C\u559D\u53E3\u70ED\u7684\u201D\uFF0C\u4F1A\u63A5\u8BDD\u5706\u573A"
+  traits:
+  - "\u70ED\u5FC3"
+  - "\u5065\u8C08"
+  - "\u7231\u70ED\u95F9"
+  playerInitialAffinity: 60

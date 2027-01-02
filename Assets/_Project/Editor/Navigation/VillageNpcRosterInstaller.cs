@@ -596,6 +596,24 @@ namespace Hearthvale.Editor.Navigation
                    (run == null || (children[2].motion == run && Mathf.Abs(children[2].threshold - 4.8f) <= 0.0001f));
         }
 
+        public static void WritePersona(SerializedObject serialized, string npcId)
+        {
+            var card = NpcPersona.DefaultFor(npcId);
+            SetString(serialized, "personality", card.Personality);
+            SetString(serialized, "speechStyle", card.SpeechStyle);
+            serialized.FindProperty("playerInitialAffinity").intValue = card.PlayerInitialAffinity;
+            WriteTags("likes", card.Likes);
+            WriteTags("dislikes", card.Dislikes);
+            WriteTags("traits", card.Traits);
+
+            void WriteTags(string field, IReadOnlyList<string> tags)
+            {
+                var array = serialized.FindProperty(field);
+                array.arraySize = tags.Count;
+                for (int i = 0; i < tags.Count; i++) array.GetArrayElementAtIndex(i).stringValue = tags[i];
+            }
+        }
+
         private static NpcDefinitionAsset CreateOrUpdateDefinition(StaticResidentSpec spec)
         {
             EnsureFolder("Assets/_Project/Configs/Npcs");
@@ -614,6 +632,7 @@ namespace Hearthvale.Editor.Navigation
             SetString(serialized, "initialAnchorId", spec.AnchorId);
             SetFloat(serialized, "initialFatigue", spec.InitialFatigue);
             SetFloat(serialized, "initialSocial", spec.InitialSocial);
+            WritePersona(serialized, spec.NpcId);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(definition);
             return definition;

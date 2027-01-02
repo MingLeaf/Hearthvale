@@ -33,7 +33,10 @@ namespace Hearthvale.Tests.PlayMode
             context.Session.SetPaused(true);
             yield return null;
             var originalRevision = context.Runtime.Revision;
+            var worker = context.Agent.GetComponent<NpcRoutineDriver>();
+            Assert.That(worker.TryBeginSlack(context.Session.CurrentSnapshot.TotalGameSeconds / 60), Is.True);
             Send(context, panel, "去酒馆等我");
+            Assert.That(worker.Slacking, Is.False);
             yield return WaitUntil(() => HasNotice(panel, "已接受"), 4f);
             Assert.That(context.Runtime.Revision, Is.EqualTo(originalRevision));
             Assert.That(context.Runtime.TargetAnchorId, Is.Not.EqualTo(Tavern));
@@ -44,6 +47,8 @@ namespace Hearthvale.Tests.PlayMode
                 message => message.Speaker == DialogueSpeaker.Npc && message.Intent == DialogueIntent.Leave), 4f);
             Assert.That(context.Runtime.Revision, Is.EqualTo(originalRevision));
 
+            Assert.That(context.Coordinator.HasPlayerConversation, Is.False);
+            Assert.That(HasNotice(panel, "本次对话已结束。"), Is.True);
             context.Session.SetTimeScale(WorldTimeScale.Four);
             context.Session.SetPaused(false);
             yield return WaitUntil(() => context.Runtime.TargetAnchorId == Tavern, 6f);
@@ -64,6 +69,9 @@ namespace Hearthvale.Tests.PlayMode
             context.Session.SetPaused(false);
             yield return WaitUntil(() => HasNotice(panel, "请求已完成"), 6f);
             Assert.That(context.Runtime.TargetAnchorId, Is.EqualTo(AnchorId.Create("anchor.farm.field_work")));
+            var ledger = context.Coordinator.Affinity;
+            CollectionAssert.AreEqual(new[] { -2, 2 }, ledger.Audit.Where(a => a.From == Mira).Select(a => a.Delta));
+            Assert.That(ledger.Get(Mira), Is.EqualTo(50));
         }
 
         [UnityTest]

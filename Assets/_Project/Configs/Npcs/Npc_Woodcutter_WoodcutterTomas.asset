@@ -18,3 +18,17 @@ MonoBehaviour:
   initialAnchorId: anchor.woodland.edge_work
   initialFatigue: 10
   initialSocial: 60
+  personality: "\u5B89\u9759\u6162\u70ED\u4F46\u76F4\u723D\u3001\u4E0D\u7ED5\u5F2F\u5B50\u3001\u8BF4\u8BDD\u524D\u5148\u60F3\u4E00\u4F1A\u513F"
+  likes:
+  - "\u5B9E\u5728"
+  - "\u76F4\u723D"
+  - "\u5B89\u9759"
+  dislikes:
+  - "\u8BDD\u591A\u8052\u566A"
+  - "\u7231\u7B97\u8BA1"
+  speechStyle: "\u53E5\u5B50\u77ED\u3001\u6162\u534A\u62CD\uFF0C\u5076\u5C14\u5192\u51FA\u4E00\u53E5\u5927\u5B9E\u8BDD"
+  traits:
+  - "\u5B89\u9759"
+  - "\u6162\u6027\u5B50"
+  - "\u76F4\u723D"
+  playerInitialAffinity: 45

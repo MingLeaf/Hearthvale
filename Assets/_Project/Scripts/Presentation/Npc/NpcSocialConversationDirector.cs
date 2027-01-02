@@ -1,23 +1,22 @@
 using System;
 using System.Collections.Generic;
 using Hearthvale.LLM;
+using Hearthvale.Agents;
 
 namespace Hearthvale.Presentation.Npc
 {
     public sealed class NpcSocialConversationConfig
     {
-        public float TalkDistanceMeters = 4.0f;
         public double SelectionIntervalSeconds = 5.0;
         public double InviteTimeoutSeconds = 10.0;
         public double TurnIntervalSeconds = 1.5;
         public int MaxTurns = 6;
         public double MaxConversationSeconds = 20.0;
-        public double CooldownSeconds = 60.0;
+        public double CooldownSeconds = 5.0;
         public float SocialSeekThreshold = 70.0f;
 
         public bool TryValidate(out string error)
         {
-            if (!(TalkDistanceMeters > 0f)) { error = "TalkDistanceMeters must be positive."; return false; }
             if (!(SelectionIntervalSeconds > 0d)) { error = "SelectionIntervalSeconds must be positive."; return false; }
             if (!(InviteTimeoutSeconds > 0d)) { error = "InviteTimeoutSeconds must be positive."; return false; }
             if (!(TurnIntervalSeconds > 0d)) { error = "TurnIntervalSeconds must be positive."; return false; }
@@ -40,6 +39,9 @@ namespace Hearthvale.Presentation.Npc
         public bool IsDoing;
         public bool IsResting;
         public float Social;
+        public float Fatigue;
+        public bool Slacking;
+        public bool StoppedForInvite;
         public bool ExternallyBusy;
         public bool RequestBusy;
     }
@@ -112,6 +114,9 @@ namespace Hearthvale.Presentation.Npc
             public string TargetId = string.Empty;
             public NpcSocialConversationPhase Phase;
             public double InviteDeadline;
+            public double InvitedAt;
+            public bool Slack;
+            public long Ordinal;
             public double StartTime;
             public double NextTurnAt;
             public int TurnIndex;
@@ -125,6 +130,10 @@ namespace Hearthvale.Presentation.Npc
         private readonly List<Conversation> _conversations = new List<Conversation>();
         private readonly Dictionary<string, double> _cooldownUntil = new Dictionary<string, double>(StringComparer.Ordinal);
         private readonly Dictionary<string, List<string>> _recentOwnLines = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        private readonly Dictionary<(string,string), long> _sessions = new Dictionary<(string,string), long>();
+        internal NpcAffinityLedger Ledger { get; set; }
+        internal Func<string,string,long,int,double> Sample = ConversationWillingness.Draw;
+        internal event Action<bool, bool> Invitation; // slack, accepted
         private double _nowSeconds;
         private double _nextSelectionAtSeconds;
 
@@ -203,6 +212,8 @@ namespace Hearthvale.Presentation.Npc
             _nextSelectionAtSeconds = _nowSeconds;
         }
 
+        internal void SetCooldownForTests(string id, double until) => _cooldownUntil[id] = until;
+
         internal void ForceActiveForTests(string initiatorId, string targetId, double nowSeconds)
         {
             if (string.IsNullOrEmpty(initiatorId) || string.IsNullOrEmpty(targetId) || initiatorId == targetId)
@@ -235,6 +246,7 @@ namespace Hearthvale.Presentation.Npc
         {
             _conversations.Clear();
             _cooldownUntil.Clear();
+            _sessions.Clear();
             _recentOwnLines.Clear();
             _nowSeconds = 0d;
             _nextSelectionAtSeconds = 0d;
@@ -251,6 +263,7 @@ namespace Hearthvale.Presentation.Npc
                 throw new ArgumentNullException(nameof(result));
             }
 
+            if (deltaSeconds <= 0) return;
             _nowSeconds = nowSeconds;
 
             for (var index = 0; index < _conversations.Count; index++)
@@ -261,7 +274,7 @@ namespace Hearthvale.Presentation.Npc
                     continue;
                 }
 
-                if (conv.Phase == NpcSocialConversationPhase.Inviting)
+                if (conv.Phase == NpcSocialConversationPhase.Inviting && nowSeconds > conv.InvitedAt)
                 {
                     ResolveInvitation(conv, candidates, nowSeconds, result);
                 }
@@ -342,8 +355,8 @@ namespace Hearthvale.Presentation.Npc
                         continue;
                     }
 
-                    var distance = Distance(a, b);
-                    if (distance > _config.TalkDistanceMeters)
+                    var distance = DistanceSquared(a, b);
+                    if (!NpcTalk.WithinInvitationRange(distance))
                     {
                         continue;
                     }
@@ -383,13 +396,38 @@ namespace Hearthvale.Presentation.Npc
                 return;
             }
 
+            Invite(bestInitiatorId, bestTargetId, nowSeconds, false);
+        }
+
+        internal bool TryInviteSlack(NpcSocialCandidate from, NpcSocialCandidate to, double now)
+        {
+            if (from == null || to == null || from.NpcId == to.NpcId || !from.Slacking ||
+                !IsIndividuallyEligible(from, now, true) || !IsIndividuallyEligible(to, now) ||
+                !NpcTalk.WithinInvitationRange(DistanceSquared(from, to))) return false;
+            Invite(from.NpcId, to.NpcId, now, true);
+            return true;
+        }
+
+        private void Invite(string from, string to, double nowSeconds, bool slack)
+        {
             _conversations.Add(new Conversation
             {
-                InitiatorId = bestInitiatorId,
-                TargetId = bestTargetId,
+                InitiatorId = from,
+                TargetId = to,
+                Slack = slack,
+                InvitedAt = nowSeconds,
                 Phase = NpcSocialConversationPhase.Inviting,
                 InviteDeadline = nowSeconds + _config.InviteTimeoutSeconds
             });
+            Invitation?.Invoke(slack, false);
+        }
+
+        internal void Interrupt(string id, double now, NpcSocialTickResult result)
+        {
+            if (!TryGetConversation(out var conv, id)) return;
+            if (conv.Phase == NpcSocialConversationPhase.Active)
+                EndConversation(conv, now, result, "Interrupted");
+            _conversations.Remove(conv);
         }
 
         private static bool IsBetterPair(
@@ -408,20 +446,20 @@ namespace Hearthvale.Presentation.Npc
             return string.CompareOrdinal(maxId, bestMaxId) < 0;
         }
 
-        private bool IsIndividuallyEligible(NpcSocialCandidate candidate, double nowSeconds)
+        internal bool IsIndividuallyEligible(NpcSocialCandidate candidate, double nowSeconds, bool allowSlack = false)
         {
-            if (!candidate.IsDoing || candidate.IsResting || candidate.ExternallyBusy || candidate.RequestBusy)
+            if ((!candidate.IsDoing && !(allowSlack && candidate.StoppedForInvite)) ||
+                candidate.IsResting || candidate.ExternallyBusy || candidate.RequestBusy ||
+                (candidate.Slacking && !allowSlack))
             {
                 return false;
             }
 
-            if (IsInConversation(candidate.NpcId))
-            {
-                return false;
-            }
-
-            return !(_cooldownUntil.TryGetValue(candidate.NpcId, out var until) && nowSeconds < until);
+            return IsAvailable(candidate.NpcId, nowSeconds);
         }
+
+        internal bool IsAvailable(string id, double now) => !IsInConversation(id) &&
+            (!_cooldownUntil.TryGetValue(id, out var until) || now >= until);
 
         private void ResolveInvitation(
             Conversation conv,
@@ -429,16 +467,11 @@ namespace Hearthvale.Presentation.Npc
             double nowSeconds,
             NpcSocialTickResult result)
         {
-            if (!TryFind(candidates, conv.TargetId, out var target))
+            if (nowSeconds >= conv.InviteDeadline)
             {
-                if (nowSeconds >= conv.InviteDeadline)
-                {
-                    CancelConversation(conv);
-                }
-
+                CancelConversation(conv);
                 return;
             }
-
             if (!TryFind(candidates, conv.InitiatorId, out var initiator))
             {
                 CancelConversation(conv);
@@ -451,16 +484,21 @@ namespace Hearthvale.Presentation.Npc
                 return;
             }
 
+            if (!TryFind(candidates, conv.TargetId, out var target)) return;
             var targetEligible = IsEligibleExcluding(target, conv, nowSeconds) &&
-                                 Distance(initiator, target) <= _config.TalkDistanceMeters;
+                                 NpcTalk.WithinInvitationRange(DistanceSquared(initiator, target));
             if (!targetEligible)
             {
-                // Simple deterministic rejection; no side effects.
+                Ledger?.RejectInvitation(conv.InitiatorId, conv.TargetId, nowSeconds);
                 CancelConversation(conv);
                 return;
             }
 
+            var key = (conv.InitiatorId, conv.TargetId);
+            _sessions.TryGetValue(key, out var ordinal);
+            conv.Ordinal = _sessions[key] = ordinal + 1;
             conv.Phase = NpcSocialConversationPhase.Active;
+            Invitation?.Invoke(conv.Slack, true);
             conv.StartTime = nowSeconds;
             conv.NextTurnAt = nowSeconds + _config.TurnIntervalSeconds;
             conv.TurnIndex = 0;
@@ -475,7 +513,9 @@ namespace Hearthvale.Presentation.Npc
 
         private bool IsEligibleExcluding(NpcSocialCandidate candidate, Conversation except, double nowSeconds)
         {
-            if (!candidate.IsDoing || candidate.IsResting || candidate.ExternallyBusy)
+            if ((!candidate.IsDoing && !(except.Slack && candidate.NpcId == except.InitiatorId && candidate.StoppedForInvite)) ||
+                candidate.IsResting || candidate.ExternallyBusy ||
+                candidate.Slacking != (except.Slack && candidate.NpcId == except.InitiatorId))
             {
                 return false;
             }
@@ -516,10 +556,12 @@ namespace Hearthvale.Presentation.Npc
                 return;
             }
 
+            var departure = ConversationWillingness.Reason(Ledger?.Get(speakerId, listenerId) ?? 50,
+                speaker.Fatigue, false, Sample(speakerId, listenerId, conv.Ordinal, conv.TurnIndex));
             var request = new NpcConversationLineRequest(
                 speaker.NpcId, speaker.DisplayName, speaker.Occupation,
                 listener.NpcId, listener.DisplayName, listener.Occupation,
-                conv.LastLine, conv.TurnIndex, GetRecentOwnLines(speakerId));
+                conv.LastLine, conv.TurnIndex, GetRecentOwnLines(speakerId), departure);
             var lineResult = _lineSource.Generate(request);
 
             var action = new NpcSocialLineAction
@@ -582,6 +624,8 @@ namespace Hearthvale.Presentation.Npc
 
             conv.RemoveMe = true;
             conv.EndReason = reason;
+            if (conv.TurnIndex >= 2 && (reason == "Leave" || reason == "TurnLimit" || reason == "Duration"))
+                Ledger?.CompleteConversation(conv.InitiatorId, conv.TargetId, nowSeconds);
             _cooldownUntil[conv.InitiatorId] = nowSeconds + _config.CooldownSeconds;
             _cooldownUntil[conv.TargetId] = nowSeconds + _config.CooldownSeconds;
             if (conv.Phase == NpcSocialConversationPhase.Active)
@@ -647,11 +691,7 @@ namespace Hearthvale.Presentation.Npc
             }
         }
 
-        private static double Distance(NpcSocialCandidate a, NpcSocialCandidate b)
-        {
-            var dx = (double)a.X - b.X;
-            var dz = (double)a.Z - b.Z;
-            return Math.Sqrt(dx * dx + dz * dz);
-        }
+        private static double DistanceSquared(NpcSocialCandidate a, NpcSocialCandidate b) =>
+            NpcTalk.DistanceSquared(a.X, a.Z, b.X, b.Z);
     }
 }

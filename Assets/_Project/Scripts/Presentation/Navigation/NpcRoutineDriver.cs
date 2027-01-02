@@ -29,7 +29,7 @@ namespace Hearthvale.Presentation.Navigation
         private string _routineError;
         private bool _callbackFailed;
         private bool _conversationHold;
-        private bool _requestHold;
+        private bool _routineHeld;
         private bool _processingDecisions;
         private long _submittedRevision;
         private AnchorId? _submittedAnchorId;
@@ -38,7 +38,7 @@ namespace Hearthvale.Presentation.Navigation
         public string RoutineError => _routineError;
         public NpcActivityKind? CurrentActivity => _stateMachine?.CurrentActivity;
         public NpcActivityPhase CurrentPhase => _stateMachine?.Phase ?? NpcActivityPhase.Idle;
-        public AnchorId? CurrentTarget => _stateMachine?.CurrentTarget;
+        public AnchorId? CurrentTarget => AwayForChat ? RequestNavigation?.TargetAnchorId : _stateMachine?.CurrentTarget;
         public AnchorId? CurrentApproach => _stateMachine?.CurrentApproach;
         internal NpcRoutineConfigAsset RoutineConfigForTests => routineConfig;
         public NpcNeeds CurrentNeeds => _stateMachine?.Needs ?? default;
@@ -47,35 +47,63 @@ namespace Hearthvale.Presentation.Navigation
         public long SubmittedRevision => _submittedRevision;
         public AnchorId? SubmittedAnchorId => _submittedAnchorId;
         public bool CallbackFailed => _callbackFailed;
+        public bool Slacking => _stateMachine?.Slacking == true;
+        internal bool AtRoutineTarget => IsBound && CurrentPhase == NpcActivityPhase.Doing &&
+            RequestNavigation != null && RequestNavigation.State == NpcNavigationState.Arrived &&
+            _submittedRevision == RequestNavigation.Revision && CurrentTarget.HasValue &&
+            RequestNavigation.TargetAnchorId == CurrentTarget;
+        internal bool BoundaryDue(double now) => _stateMachine?.ReachesBoundary(now * 60) == true;
+        internal bool SlackExpired(double now) => _stateMachine?.SlackUntil <= now;
+        internal void EndSlack() => _stateMachine?.EndSlack();
+        internal bool TryBeginSlack(double now) => !_conversationHold && !_routineHeld &&
+            AtRoutineTarget && _stateMachine.TryBeginSlack(now);
         public bool IsConversationHeld => _conversationHold;
         internal NpcNavigationRuntime RequestNavigation => agent != null ? agent.NavigationRuntime : null;
         internal bool IsRestingForRequest => CurrentActivity == NpcActivityKind.HomeRest ||
             CurrentActivity == NpcActivityKind.LeaveRest || _stateMachine?.RequestHoldEnteredRest == true;
 
-        internal bool TryBeginRequestHold()
+        internal bool AwayForChat => _routineHeld && _stateMachine?.SlackChat == true;
+        internal bool TryBeginSlackChat(bool travel)
         {
-            if (!IsBound || _conversationHold || !_stateMachine.TryBeginRequestHold()) return false;
-            _requestHold = true;
-            _hasSupplementalSubmission = false;
-            _submittedRevision = 0;
-            _submittedAnchorId = null;
+            if (!AtRoutineTarget || _conversationHold || _routineHeld ||
+                !_stateMachine.TryBeginSlackChat(travel)) return false;
+            if (travel) SuspendRoutineNavigation();
             return true;
         }
 
-        internal bool RefreshRequestRoutine()
+        internal bool TryBeginRequestHold()
+        {
+            if (!IsBound || _conversationHold || !_stateMachine.TryBeginRequestHold()) return false;
+            SuspendRoutineNavigation();
+            return true;
+        }
+
+        private void SuspendRoutineNavigation()
+        {
+            _routineHeld = true;
+            _hasSupplementalSubmission = false;
+            _submittedRevision = 0;
+            _submittedAnchorId = null;
+        }
+
+        internal bool RefreshRequestRoutine() => AdvanceRoutine();
+
+        internal bool AdvanceRoutine()
         {
             if (!IsBound) return false;
             if (_conversationHold) return true;
             _decisions.Clear();
             var advanced = _stateMachine.TryAdvanceTo(_boundSession.CurrentSnapshot.TotalGameSeconds, _decisions);
-            if (!_requestHold) ProcessDecisions();
+            if (!_routineHeld) ProcessDecisions();
             return advanced;
         }
 
-        internal void EndRequestHold(bool resumeNavigation)
+        internal void EndRequestHold(bool resumeNavigation) => ResumeRoutine(resumeNavigation);
+
+        internal void ResumeRoutine(bool resumeNavigation)
         {
-            if (!_requestHold) return;
-            _requestHold = false;
+            if (!_routineHeld) return;
+            _routineHeld = false;
             if (!IsBound) return;
             _decisions.Clear();
             _stateMachine.EndRequestHold(_decisions, resumeNavigation);
@@ -114,7 +142,7 @@ namespace Hearthvale.Presentation.Navigation
                 return;
             }
 
-            if (_conversationHold || _requestHold)
+            if (_conversationHold || _routineHeld)
             {
                 return;
             }
@@ -273,7 +301,7 @@ namespace Hearthvale.Presentation.Navigation
                 }
 
                 _stateMachine.TryRefreshDynamicTarget(_decisions);
-                if (!_requestHold) ProcessDecisions();
+                if (!_routineHeld) ProcessDecisions();
             }
             catch (Exception exception)
             {
@@ -540,7 +568,7 @@ namespace Hearthvale.Presentation.Navigation
         /// </summary>
         public bool BeginConversationHold()
         {
-            if (!IsBound || _requestHold || _stateMachine.Phase != NpcActivityPhase.Doing)
+            if (!IsBound || (!AwayForChat && (_routineHeld || _stateMachine.Phase != NpcActivityPhase.Doing)))
             {
                 return false;
             }
@@ -563,6 +591,8 @@ namespace Hearthvale.Presentation.Navigation
         {
             _hourSubscription?.Dispose();
             _hourSubscription = null;
+            if (_stateMachine != null && simulationCoordinator != null && agent != null && agent.HasResolvedDefinition)
+                simulationCoordinator.ReleaseRoutineSocial(agent.NpcId.Value);
             _stateMachine?.Shutdown();
             _stateMachine = null;
             _definition = null;
@@ -574,7 +604,7 @@ namespace Hearthvale.Presentation.Navigation
             _submittedAnchorId = null;
             _callbackFailed = false;
             _conversationHold = false;
-            _requestHold = false;
+            _routineHeld = false;
         }
 
         private bool RecordUnavailable(string message)
@@ -582,11 +612,13 @@ namespace Hearthvale.Presentation.Navigation
             _routineError = string.IsNullOrEmpty(message) ? "NPC activity driver is unavailable." : message;
             _hourSubscription?.Dispose();
             _hourSubscription = null;
+            if (_stateMachine != null && simulationCoordinator != null && agent != null && agent.HasResolvedDefinition)
+                simulationCoordinator.ReleaseRoutineSocial(agent.NpcId.Value);
             _stateMachine?.Shutdown();
             _stateMachine = null;
             _boundSession = null;
             _conversationHold = false;
-            _requestHold = false;
+            _routineHeld = false;
             return false;
         }
     }

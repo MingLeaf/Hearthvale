@@ -19,7 +19,7 @@ namespace Hearthvale.LLM
             string listenerOccupation,
             string priorLine,
             int turnIndex,
-            IReadOnlyList<string> recentSpeakerReplies)
+            IReadOnlyList<string> recentSpeakerReplies, string departure = null)
         {
             SpeakerNpcId = speakerNpcId ?? string.Empty;
             SpeakerDisplayName = speakerDisplayName ?? string.Empty;
@@ -29,6 +29,7 @@ namespace Hearthvale.LLM
             ListenerOccupation = listenerOccupation ?? string.Empty;
             PriorLine = priorLine ?? string.Empty;
             TurnIndex = turnIndex;
+            Departure = departure;
             RecentSpeakerReplies = recentSpeakerReplies ?? Array.Empty<string>();
         }
 
@@ -40,6 +41,7 @@ namespace Hearthvale.LLM
         public string ListenerOccupation { get; }
         public string PriorLine { get; }
         public int TurnIndex { get; }
+        public string Departure { get; }
         public IReadOnlyList<string> RecentSpeakerReplies { get; }
 
         public bool IsValid =>

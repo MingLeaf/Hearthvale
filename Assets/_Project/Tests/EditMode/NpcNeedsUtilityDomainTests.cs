@@ -115,6 +115,156 @@ namespace Hearthvale.Tests.EditMode
             Assert.That(evening.CurrentActivity, Is.EqualTo(NpcActivityKind.TavernSocial));
         }
 
+        private static readonly string[] Roster = { "npc.farmer.mira", "npc.blacksmith.bran",
+            "npc.merchant.sela", "npc.tavernkeeper.owen", "npc.woodcutter.tomas" };
+
+        [Test]
+        public void StaggeredPeriodsConsumeOnceAndNeverBankMissedBuckets()
+        {
+            var clocks = NpcSlackSchedule.Bind(Roster, 0);
+            Assert.That(clocks.Select(c => c.Period), Is.EqualTo(new[] {120,115,121,116,118}));
+            Assert.That(clocks.Select(c => c.Phase), Is.EqualTo(new[] {98,32,76,54,10}));
+            foreach (var clock in clocks)
+            {
+                Assert.That(clock.Consume(clock.Phase - .001, out _), Is.False);
+                Assert.That(clock.Consume(clock.Phase, out var k) && k == 0, Is.True);
+                Assert.That(clock.Consume(clock.Phase, out _), Is.False);
+                Assert.That(clock.Consume(clock.Phase + clock.Period * 4, out k) && k == 4, Is.True);
+                var rebound = NpcSlackSchedule.Bind(Roster.Reverse(), clock.Phase + clock.Period * 4)
+                    .Single(c => c.Id == clock.Id);
+                Assert.That(rebound.Consume(clock.Phase + clock.Period * 4, out _), Is.False);
+                Assert.That(rebound.Draw("slack", k), Is.EqualTo(clock.Draw("slack", k)));
+                Assert.That(clock.Draw("branch", k), Is.Not.EqualTo(clock.Draw("talk", k)));
+            }
+            var collisions = NpcSlackSchedule.Bind(Enumerable.Range(0,11).Select(i => "id" + i), 0);
+            Assert.That(collisions.Select(x => x.Period), Is.EquivalentTo(Enumerable.Range(115,11)));
+            Assert.That(new float[]{10,50,80,100}.Select(NpcSlackSchedule.Probability),
+                Is.EqualTo(new[]{.05,.25,.4,.5}));
+            Assert.That(NpcSlackSchedule.WantsTalk(.649999), Is.True);
+            Assert.That(NpcSlackSchedule.WantsTalk(.65), Is.False);
+        }
+
+        [Test]
+        public void WeightedTalkUsesStableCumulativeBoundsAndZeroFallback()
+        {
+            var me = new NpcTalkCandidate("me", 0, 0, 0, true);
+            var a = new NpcTalkCandidate("a", 0, 4, 2, true);
+            var b = new NpcTalkCandidate("b", 3.999f, 0, 4, true);
+            var far = new NpcTalkCandidate("c", 4.001f, 0, 100, true);
+            var busy = new NpcTalkCandidate("d", 0, 1, 100, false);
+            var row = new[]{ me, b, a, busy, far };
+            Assert.That(NpcTalk.Choose("me", row, .999), Is.EqualTo("c"));
+            Assert.That(NpcTalk.Choose("me", new[]{me,busy,far}, .9), Is.EqualTo("c"));
+            Assert.That(NpcTalk.Choose("me", new[]{me,busy}, .9), Is.Null);
+            row[4] = new NpcTalkCandidate("c", 4.001f, 0, 100, false);
+            row[1] = new NpcTalkCandidate("b", 410, 0, 4, true);
+            Assert.That(NpcTalk.Choose("me", row, .33), Is.EqualTo("a"));
+            Assert.That(NpcTalk.Choose("me", row.Reverse().ToArray(), .34), Is.EqualTo("b"));
+            Assert.That(NpcTalk.Choose("me", new[]{me,b,a}, .34), Is.EqualTo("b"));
+            foreach (int value in new[]{0,1,50})
+            {
+                row[1] = new NpcTalkCandidate("a",0,0,value,true);
+                row[2] = new NpcTalkCandidate("b",0,0,value,true);
+                Assert.That(NpcTalk.Choose("me",row,.499), Is.EqualTo("a"));
+                Assert.That(NpcTalk.Choose("me",row,.5), Is.EqualTo("b"));
+            }
+        }
+
+        [Test]
+        public void SlackPreservesWorkAcrossHourAndReleasesOnChangeOrOverride()
+        {
+            var machine = CreateDefaultMachine(out _);
+            machine.TryInitialize(DayOneEightAm, _decisions);
+            Assert.That(machine.TryBeginSlack(480), Is.False);
+            ProcessArrivals(machine, _decisions);
+            _decisions.Clear();
+            machine.TryAdvanceTo(530 * 60, _decisions);
+            Assert.That(machine.TryBeginSlack(530), Is.True);
+            Assert.That(machine.TryBeginSlack(535), Is.False);
+            machine.TryAdvanceTo(559.999 * 60, _decisions);
+            Assert.That(machine.Slacking, Is.True);
+            machine.TryAdvanceTo(560 * 60, _decisions);
+            Assert.That(machine.Slacking, Is.False);
+            Assert.That(_decisions, Is.Empty);
+            Assert.That(machine.TryBeginSlack(560), Is.True);
+            machine.NotifyExternalDebugOverride();
+            Assert.That(machine.Slacking, Is.False);
+            Assert.That(machine.Phase, Is.EqualTo(NpcActivityPhase.Blocked));
+            machine = CreateDefaultMachine(out _);
+            machine.TryInitialize(DayOneEightAm, _decisions);
+            ProcessArrivals(machine, _decisions);
+            machine.TryAdvanceTo(1015 * 60, _decisions);
+            Assert.That(machine.TryBeginSlack(1015), Is.True);
+            Assert.That(machine.ReachesBoundary(1020 * 60), Is.True);
+            machine.TryAdvanceTo(1020 * 60, _decisions);
+            Assert.That(machine.Slacking, Is.False);
+            Assert.That(machine.Phase, Is.EqualTo(NpcActivityPhase.GoTo));
+        }
+
+        [Test]
+        public void SlackTravelSurvivesThirtySecondsAndHourWithoutDuplicatingWork()
+        {
+            var m = CreateDefaultMachine(out var occupancy);
+            m.TryInitialize(DayOneEightAm, _decisions);
+            ProcessArrivals(m, _decisions);
+            var anchor = m.CurrentTarget.Value;
+            _decisions.Clear();
+            m.TryAdvanceTo(520 * 60, _decisions);
+            Assert.That(m.TryBeginSlack(520) && m.TryBeginSlackChat(true), Is.True);
+            Assert.That(m.SlackUntil, Is.Null);
+            Assert.That(occupancy.TryGetOwner(anchor, out _), Is.False);
+            Assert.That(m.NotifyArrived(anchor), Is.False);
+            m.TryAdvanceTo(580 * 60, _decisions);
+            var needs = m.Needs;
+            m.TryAdvanceTo(580 * 60, _decisions);
+            Assert.That(m.Needs.Fatigue, Is.EqualTo(needs.Fatigue));
+            Assert.That(m.Needs.Fatigue, Is.EqualTo(10 + 8 * 100d / 60).Within(.001));
+            Assert.That(m.Needs.Social, Is.EqualTo(60 - 7 * 100d / 60).Within(.001));
+            Assert.That(m.Slacking, Is.True);
+            Assert.That(_decisions, Is.Empty);
+            m.EndRequestHold(_decisions, true);
+            Assert.That(_decisions.Count, Is.EqualTo(1));
+            Assert.That(m.Phase, Is.EqualTo(NpcActivityPhase.GoTo));
+            Assert.That(m.Slacking, Is.False);
+        }
+
+        [Test]
+        public void SevenDaySlackMatchesUninterruptedWorkAndLeave()
+        {
+            var machine = CreateDefaultMachine(out _);
+            var reference = CreateDefaultMachine(out _);
+            foreach (var m in new[] { machine, reference })
+            {
+                _decisions.Clear();
+                m.TryInitialize(DayOneEightAm, _decisions);
+                ProcessArrivals(m, _decisions);
+            }
+            var clock = NpcSlackSchedule.Bind(Roster, 480).Single(c => c.Id == Roster[0]);
+            int leaves = 0;
+            for (int day = 0; day < 7; day++)
+            {
+                var checks = new List<string>();
+                for (int t = 481 + day * 1440; t <= 480 + (day+1)*1440; t++)
+                {
+                    _decisions.Clear();
+                    machine.TryAdvanceTo(t * 60, _decisions, true);
+                    leaves += _decisions.Count(x => x.Activity == NpcActivityKind.LeaveRest);
+                    _decisions.Clear();
+                    reference.TryAdvanceTo(t * 60, _decisions, true);
+                    Assert.That(machine.Needs.Fatigue, Is.EqualTo(reference.Needs.Fatigue));
+                    Assert.That(machine.Needs.Social, Is.EqualTo(reference.Needs.Social));
+                    Assert.That(machine.CurrentActivity, Is.EqualTo(reference.CurrentActivity));
+                    if (!clock.Consume(t, out var k) || machine.CurrentActivity != NpcActivityKind.Work ||
+                        machine.Phase != NpcActivityPhase.Doing || machine.Slacking) continue;
+                    bool hit = clock.Draw("slack", k) < NpcSlackSchedule.Probability(machine.Needs.Fatigue);
+                    if (hit) Assert.That(machine.TryBeginSlack(t), Is.True);
+                    checks.Add(k + (hit ? "*" : ""));
+                }
+                TestContext.WriteLine("W19 seven day=" + (day+1) + " buckets=" + string.Join(",", checks));
+            }
+            Assert.That(leaves, Is.EqualTo(3));
+        }
+
         [Test]
         public void DefaultSevenDayLoopNaturallyProducesBoundedLeaveRest()
         {

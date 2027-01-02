@@ -6,7 +6,7 @@ namespace Hearthvale.LLM
     /// <summary>
     /// Deterministic, offline NPC-to-NPC line generator. Pure function of the request (speaker,
     /// listener, turn index and the speaker's recent own replies): no network, no API key, no clock.
-    /// Reuses <see cref="DialogueResponseValidator"/> so lines obey the same 4,096 / 1-200 / bracket /
+    /// Reuses <see cref="DialogueResponseValidator"/> so lines obey the same 4,096 / 1-300 / bracket /
     /// control / recent-duplicate rules as player dialogue. Starting from the deterministic hash index,
     /// templates are tried in order and the first one that validates is used; a template that only
     /// fails the recent-own-reply rule is skipped, while any other validation error is reported as-is.
@@ -58,8 +58,10 @@ namespace Hearthvale.LLM
                     LLMProviderKind.Mock);
             }
 
-            var intent = request.TurnIndex >= _leaveTurnIndex ? DialogueIntent.Leave : DialogueIntent.Continue;
-            var templates = intent == DialogueIntent.Leave ? LeaveTemplates : ContinueTemplates;
+            var intent = request.Departure != null || request.TurnIndex >= _leaveTurnIndex ? DialogueIntent.Leave : DialogueIntent.Continue;
+            var templates = request.Departure != null
+                ? new[] { "{reason}。", "{listener}，{reason}。", "抱歉，{reason}。", "先这样吧，{reason}。" }
+                : intent == DialogueIntent.Leave ? LeaveTemplates : ContinueTemplates;
             var startIndex = DeterministicIndex(request, templates.Length);
             var intentText = intent == DialogueIntent.Leave ? "leave" : "continue";
             var profile = new LLMNpcProfile(request.SpeakerDisplayName, request.SpeakerOccupation);
@@ -70,6 +72,7 @@ namespace Hearthvale.LLM
             {
                 var index = (startIndex + offset) % templates.Length;
                 var text = templates[index]
+                    .Replace("{reason}", request.Departure ?? string.Empty)
                     .Replace("{speaker}", request.SpeakerDisplayName)
                     .Replace("{listener}", request.ListenerDisplayName);
                 var raw = "{\"text\":\"" + DialogueJsonText.Escape(text) + "\",\"intent\":\"" + intentText + "\"}";

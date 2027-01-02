@@ -11,7 +11,7 @@ namespace Hearthvale.Presentation.Navigation
 {
     [DefaultExecutionOrder(110)]
     [DisallowMultipleComponent]
-    public sealed class NpcSimulationCoordinator : MonoBehaviour
+    public sealed partial class NpcSimulationCoordinator : MonoBehaviour
     {
         [SerializeField] private WorldBootstrap worldRuntime;
         [SerializeField] private LocationRegistryScene locationRegistry;
@@ -131,18 +131,36 @@ namespace Hearthvale.Presentation.Navigation
         {
             if (!HasDialogueRuntime || !_isBound || _boundSession == null || _boundSession.IsDisposed) return;
             var snapshot = _boundSession.CurrentSnapshot;
-            if (_boundTurnId != 0 && (_dialoguePanel == null || !_dialoguePanel.IsRequestBindingValid(_boundDialogueNpc)))
+            if (_conversation != null && (_dialoguePanel == null || _boundAgent == null ||
+                _boundAgent != AgentById(_boundDialogueNpc) || !_dialoguePanel.IsRequestBindingValid(_boundDialogueNpc)))
                 ReleasePlayerDialogue(_dialoguePanel);
 
-            _dialogueRuntime.DrainCompleted(int.MaxValue, snapshot, TryAdmitRequest);
+            if (_evaluating != null && (_evaluationAgent == null || _evaluationAgent != AgentById(_evaluating.NpcId)))
+                InvalidateEvaluation();
+            _dialogueRuntime.DrainCompleted(int.MaxValue, snapshot, TryAdmitRequest, _onCommitted);
+            if (!snapshot.IsPaused && _lastSilenceFrame != _lastConsumedSimulationFrameIndex &&
+                _boundSession.LastSimulationDeltaSeconds > 0)
+            {
+                _lastSilenceFrame = _lastConsumedSimulationFrameIndex;
+                AdvanceSilence(snapshot);
+            }
         }
 
         internal void RegisterPlayerTurn(NpcDialoguePanelController panel, string npcId)
         {
+            YieldSlack(npcId);
             if (_dialoguePanel != panel || _boundDialogueNpc != npcId) ReleasePlayerDialogue(_dialoguePanel);
+            InvalidateEvaluation();
+            if (_conversation == null)
+            {
+                _conversation = Affinity.Open(npcId, DialogueTime);
+                _transcript = new EvaluationTranscript(npcId);
+                _boundAgent = AgentById(npcId);
+            }
             _dialoguePanel = panel;
             _boundDialogueNpc = npcId;
             _boundTurnId = _dialogueRuntime.GetPendingRequestId(npcId);
+            _conversation.Submitted(_boundTurnId, DialogueTime, false);
 
             if (!_requests.TryGetValue(npcId, out var request)) return;
             if (request.Phase == NpcPublicRequestPhase.Waiting)
@@ -156,9 +174,14 @@ namespace Hearthvale.Presentation.Navigation
             if (_dialoguePanel != panel) return;
             if (_boundTurnId != 0 && HasDialogueRuntime && _boundSession != null && !_boundSession.IsDisposed)
                 _dialogueRuntime.CancelPendingTurn(_boundDialogueNpc, _boundTurnId, _boundSession.CurrentSnapshot);
-            _dialoguePanel = null;
-            _boundDialogueNpc = null;
-            _boundTurnId = 0;
+            if (_conversation != null && HasDialogueRuntime && _boundSession != null && !_boundSession.IsDisposed)
+            {
+                _conversation.Close(DialogueTime, false);
+                if (_boundAgent != null && _boundAgent == AgentById(_boundDialogueNpc) &&
+                    panel != null && panel.IsSelectionCurrent(_boundDialogueNpc))
+                    StartEvaluation();
+            }
+            ClearBinding();
         }
 
         private (bool accepted, string notice) TryAdmitRequest(string npcId, long turnId, string key)
@@ -176,8 +199,10 @@ namespace Hearthvale.Presentation.Navigation
             if (!NpcPublicPlaces.TryResolve(key, locationRegistry.Registry, out var target) || !navigation.CanReach(target))
                 return (false, "请求已拒绝：目的地不可达。");
 
+            YieldSlack(npcId);
             var label = NpcPublicPlaces.Labels[key];
             _requests.Add(npcId, new NpcPublicRequest(target, label, _boundSession.SimulationFrameIndex));
+            _visitOwners[npcId] = (_conversation, turnId);
             return (true, "已接受：稍后前往" + label + "。");
         }
 
@@ -188,6 +213,8 @@ namespace Hearthvale.Presentation.Navigation
 
         public bool TryBindIfPossible()
         {
+            if (_isBound && ValidateBoundContext(out _, out _)) return true;
+            if (_isBound) ShutdownBoundRuntime();
             if (worldRuntime == null || !worldRuntime.IsInitialized || worldRuntime.Session == null)
             {
                 return RecordUnavailable("WorldRuntimeSession is not initialized.");
@@ -268,6 +295,12 @@ namespace Hearthvale.Presentation.Navigation
             _boundSession = worldRuntime.Session;
             if (_dialogueWorldSession != null && !ReferenceEquals(_dialogueWorldSession, _boundSession))
                 DisposeDialogueRuntime();
+            Affinity = new NpcAffinityLedger(definitions);
+            EnsureConversationDirector();
+            _conversationDirector.Ledger = Affinity;
+            var ids = Array.ConvertAll(definitions, d => d.Id.Value);
+            _schedules = NpcSlackSchedule.Bind(ids, DialogueTime);
+            _onCommitted = CommitTurn;
             _dialogueWorldSession = _boundSession;
             _lastConsumedSimulationFrameIndex = _boundSession.SimulationFrameIndex;
             LastConsumedSimulationDeltaSeconds = 0d;
@@ -353,6 +386,8 @@ namespace Hearthvale.Presentation.Navigation
             LastConsumedSimulationDeltaSeconds = simulationDeltaSeconds;
             if (isPaused)
             {
+                CheckJourneysBeforeMovement(DialogueTime);
+                ReleaseDueHolds(DialogueTime);
                 AdvanceRequests(simulationDeltaSeconds, advance: false, beforeNavigation: true);
                 for (var index = 0; index < npcAgents.Length; index++)
                 {
@@ -369,10 +404,14 @@ namespace Hearthvale.Presentation.Navigation
                     npcAgents[index]?.NavigationRuntime?.HandleInvalidSimulation(deltaFailure);
                 }
 
+                CheckJourneysBeforeMovement(DialogueTime, true);
+                ReleaseDueHolds(DialogueTime);
                 AdvanceRequests(0d, advance: false, beforeNavigation: false);
                 return;
             }
 
+            CheckJourneysBeforeMovement(DialogueTime);
+            ReleaseDueHolds(DialogueTime);
             AdvanceRequests(simulationDeltaSeconds, advance: false, beforeNavigation: true);
             for (var index = 0; index < npcAgents.Length; index++)
             {
@@ -382,7 +421,7 @@ namespace Hearthvale.Presentation.Navigation
             AdvanceRequests(simulationDeltaSeconds, advance: true, beforeNavigation: false);
             if (advanceSocial)
             {
-                AdvanceSocialConversations(simulationDeltaSeconds);
+                AdvanceSocialConversations(simulationDeltaSeconds, true);
             }
         }
 
@@ -431,6 +470,12 @@ namespace Hearthvale.Presentation.Navigation
         private void FinishRequest(string npcId, NpcPublicRequest request, NpcRoutineDriver driver,
             NpcNavigationRuntime navigation)
         {
+            if (_visitOwners.TryGetValue(npcId, out var owner))
+            {
+                _visitOwners.Remove(npcId);
+                if (request.Outcome == NpcPublicRequestOutcome.Completed)
+                    owner.conversation.CompletedVisit(owner.id, DialogueTime);
+            }
             _requests.Remove(npcId);
             var ownsNavigation = request.NavigationRevision != 0 && navigation != null &&
                                  navigation.Revision == request.NavigationRevision &&
@@ -476,7 +521,7 @@ namespace Hearthvale.Presentation.Navigation
             if (_conversationDirector == null)
             {
                 _lineSource = _lineSource ?? new MockNpcConversationLineSource();
-                _conversationDirector = new NpcSocialConversationDirector(_lineSource, _socialConfig);
+                _conversationDirector = new NpcSocialConversationDirector(_lineSource, _socialConfig) { Ledger = Affinity };
             }
         }
 
@@ -522,7 +567,7 @@ namespace Hearthvale.Presentation.Navigation
             }
         }
 
-        private void AdvanceSocialConversations(double simulationDeltaSeconds)
+        private void AdvanceSocialConversations(double simulationDeltaSeconds, bool live = false)
         {
             if (!_isBound || _boundSession == null)
             {
@@ -534,17 +579,20 @@ namespace Hearthvale.Presentation.Navigation
             EnsureConversationDirector();
             EnsureRoutineDriverArray();
 
-            if (simulationDeltaSeconds < 0d)
+            if (simulationDeltaSeconds <= 0d)
             {
                 return;
             }
 
-            _socialNowSeconds += simulationDeltaSeconds;
+            _socialNowSeconds = live ? DialogueTime : _socialNowSeconds + simulationDeltaSeconds;
             BuildCandidates();
+            if (live) CheckArrivals(_socialNowSeconds);
             DetectArrivals();
+            if (live) CheckSlack(_socialNowSeconds);
             _socialTickResult.Clear();
             _conversationDirector.Advance(_socialNowSeconds, simulationDeltaSeconds, _candidates, _socialTickResult);
             ApplySocialTick();
+            if (live) ResumeFinishedJourneys();
         }
 
         private void BuildCandidates()
@@ -588,7 +636,7 @@ namespace Hearthvale.Presentation.Navigation
                 }
 
                 var position = agent.NavigationRuntime != null ? agent.NavigationRuntime.CurrentPosition : Vector3.zero;
-                var doing = driver != null && driver.IsBound && driver.CurrentPhase == NpcActivityPhase.Doing;
+                var doing = driver != null && driver.AtRoutineTarget && !driver.BoundaryDue(_socialNowSeconds);
                 var activity = driver != null ? driver.CurrentActivity : null;
                 var resting = activity == NpcActivityKind.HomeRest || activity == NpcActivityKind.LeaveRest;
                 var social = driver != null ? driver.CurrentNeeds.Social : 100f;
@@ -600,7 +648,12 @@ namespace Hearthvale.Presentation.Navigation
                 candidate.IsDoing = doing;
                 candidate.IsResting = resting;
                 candidate.Social = social;
-                candidate.ExternallyBusy = _dialogueRuntime.GetPendingRequestId(npcId) != 0;
+                candidate.Slacking = driver != null && driver.Slacking;
+                candidate.StoppedForInvite = driver != null && driver.AwayForChat &&
+                    (driver.RequestNavigation.State == NpcNavigationState.Cancelled ||
+                     driver.RequestNavigation.State == NpcNavigationState.Arrived);
+                candidate.Fatigue = driver != null ? driver.CurrentNeeds.Fatigue : 0;
+                candidate.ExternallyBusy = _boundDialogueNpc == npcId || _dialogueRuntime.GetPendingRequestId(npcId) != 0;
                 candidate.RequestBusy = _requests.ContainsKey(npcId);
             }
         }
@@ -702,14 +755,18 @@ namespace Hearthvale.Presentation.Navigation
 
         private void ResetSocialState()
         {
+            ClearJourneys();
             if (_routineDrivers != null)
             {
                 for (var index = 0; index < _routineDrivers.Length; index++)
                 {
                     _routineDrivers[index]?.EndConversationHold();
+                    _routineDrivers[index]?.EndSlack();
                 }
             }
 
+            _schedules = Array.Empty<NpcSlackSchedule>();
+            if (_conversationDirector != null) _conversationDirector.Ledger = null;
             _conversationDirector?.Reset();
             _socialTickResult.Clear();
             _candidates.Clear();
@@ -727,15 +784,19 @@ namespace Hearthvale.Presentation.Navigation
                 throw new ArgumentNullException(nameof(provider));
             }
 
+            ClearBinding();
+            InvalidateEvaluation();
             DisposeDialogueRuntime();
             _dialogueRuntime = new DialogueRuntime(provider, options ?? new LLMDialogueOptions(), delay ?? new TaskDelayLLMDelay());
         }
 
         internal void ReplaceConversationLineSourceForTests(INpcConversationLineSource source, NpcSocialConversationConfig config = null)
         {
+            ClearJourneys();
+            foreach (var driver in _routineDrivers) driver?.EndConversationHold();
             _lineSource = source ?? _lineSource;
             _socialConfig = config ?? _socialConfig;
-            _conversationDirector = new NpcSocialConversationDirector(_lineSource, _socialConfig);
+            _conversationDirector = new NpcSocialConversationDirector(_lineSource, _socialConfig) { Ledger = Affinity };
         }
 
         internal double SocialNowSecondsForTests => _socialNowSeconds;
@@ -770,9 +831,12 @@ namespace Hearthvale.Presentation.Navigation
         {
             foreach (var pair in _requests) FindDriver(pair.Key)?.EndRequestHold(resumeNavigation: false);
             _requests.Clear();
-            _dialoguePanel = null;
-            _boundDialogueNpc = null;
-            _boundTurnId = 0;
+            _visitOwners.Clear();
+            ClearBinding();
+            InvalidateEvaluation();
+            ResetSocialState();
+            Affinity = null;
+            _lastSilenceFrame = long.MinValue;
             if (npcAgents != null)
             {
                 for (var index = npcAgents.Length - 1; index >= 0; index--)
@@ -789,7 +853,6 @@ namespace Hearthvale.Presentation.Navigation
             _boundSession = null;
             _lastConsumedSimulationFrameIndex = long.MinValue;
             LastConsumedSimulationDeltaSeconds = 0d;
-            ResetSocialState();
             if (!preserveDialogue)
             {
                 DisposeDialogueRuntime();

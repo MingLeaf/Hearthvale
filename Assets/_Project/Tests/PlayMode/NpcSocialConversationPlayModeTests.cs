@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Hearthvale.Agents;
+using Hearthvale.Presentation.CameraSystem;
 using Hearthvale.Core.WorldTime;
 using Hearthvale.LLM;
 using Hearthvale.Presentation.Navigation;
@@ -65,6 +66,400 @@ namespace Hearthvale.Tests.PlayMode
             }
 
             yield return UnloadVillageIfLoaded();
+        }
+
+        [UnityTest]
+        public IEnumerator DefaultVillageFullDayCountsBothEntrances()
+        {
+            var context = InspectVillage();
+            var host = context.Coordinator;
+            var start = context.Session.CurrentSnapshot.TotalGameSeconds / 60d;
+            var records = host.Agents.ToDictionary(x => x.NpcId.Value, x => new List<string>());
+            Assert.That(records.Count, Is.EqualTo(5));
+            var counts = new int[4];
+            var departed = 0;
+            var failures = 0;
+            host.SlackTravel += (from, to, stage) =>
+            {
+                if (stage == "Depart") departed++;
+                else if (stage != "Invite" && stage != "Released") failures++;
+                Debug.Log($"W19 trip {from} -> {to} {stage} T={context.Session.CurrentSnapshot.TotalGameSeconds / 60:F2}");
+            };
+            host.SlackChecked += (id, k, hit, talk) =>
+            {
+                records[id].Add(k + (hit ? (talk ? "T" : "R") : ""));
+                if (!talk) return;
+                var people = host.CandidateBufferForTests;
+                var self = people.Single(p => p.NpcId == id);
+                var now = context.Session.CurrentSnapshot.TotalGameSeconds / 60;
+                var near = people.Where(p => p != self && NpcTalk.DistanceSquared(self.X, self.Z, p.X, p.Z) <= 16).ToList();
+                var eligible = people.Count(p => p != self && host.ConversationDirector.IsIndividuallyEligible(p, now));
+                var ready = host.ConversationDirector.IsIndividuallyEligible(self, now, true);
+                Debug.Log($"W19 talk {id} k={k} ready={ready} near={near.Count} eligible={eligible}");
+            };
+            host.ConversationDirector.Invitation += (slack, accepted) =>
+                counts[(slack ? 2 : 0) + (accepted ? 1 : 0)]++;
+            context.Session.SetTimeScale(WorldTimeScale.Ten);
+            yield return WaitUntil(() => context.Session.CurrentSnapshot.TotalGameSeconds / 60d >= start + 1440, 210f);
+            var end = context.Session.CurrentSnapshot.TotalGameSeconds / 60d;
+            Assert.That(end - start, Is.GreaterThanOrEqualTo(1440));
+            Debug.Log($"W19 day {start:F3}-{end:F3} ordinary={counts[0]}/{counts[1]} slack={counts[2]}/{counts[3]} departed={departed} failed={failures}");
+            foreach (var r in records) Debug.Log("W19 day " + r.Key + "=" + string.Join(",", r.Value));
+            Assert.That(counts[1], Is.LessThanOrEqualTo(counts[0]));
+            Assert.That(counts[3], Is.LessThanOrEqualTo(counts[2]));
+            Assert.That(records.Values.Sum(list => list.Count), Is.GreaterThan(0));
+        }
+
+        [UnityTest]
+        public IEnumerator FiveCardsUseMockOnRealResidentPanel()
+        {
+            var context = InspectVillage();
+            var host = context.Coordinator;
+            context.Session.SetPaused(true);
+            host.ReplaceConversationLineSourceForTests(new MockNpcConversationLineSource());
+            var panel = GetController(context);
+            var view = GetView(context);
+            var openings = new[] { "地里", "打铁", "集市", "坐下", "林子" };
+            for (int i = 0; i < 5; i++)
+            {
+                view.Select(i);
+                yield return null;
+                var agent = host.Agents[i];
+                var id = agent.NpcId.Value;
+                Assert.That(panel.SelectedNpcIdForTests, Is.EqualTo(id));
+                PlacePlayerWithinTalkDistance(context, agent);
+                var driver = agent.GetComponent<NpcRoutineDriver>();
+                if (i == 0) Assert.That(driver.TryBeginSlack(context.Session.CurrentSnapshot.TotalGameSeconds / 60), Is.True);
+                panel.DialogueInputField.text = "早上好";
+                panel.SendButton.onClick.Invoke();
+                Assert.That(driver.Slacking, Is.False);
+                yield return WaitUntil(() => host.DialogueRuntime.GetPendingRequestId(id) == 0, 4);
+                var messages = host.DialogueRuntime.GetConversation(id).Messages;
+                Assert.That(messages.Count, Is.GreaterThanOrEqualTo(2), id);
+                Assert.That(messages[1].ProviderKind, Is.EqualTo(LLMProviderKind.Mock));
+                if (messages[1].Intent == DialogueIntent.Leave)
+                    Assert.That(messages[1].Text, Does.Contain("忙").Or.Contain("累").Or.Contain("不想"));
+                else Assert.That(messages[1].Text, Does.Contain(openings[i]));
+                Debug.Log("W19 panel " + id + "=" + messages[1].Intent);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ObserverSlackWalksToPeerInvitesThenReturnsToWork()
+        {
+            var context = InspectVillage();
+            var host = context.Coordinator;
+            var panel = GetController(context);
+            var view = GetView(context);
+            view.Select(0);
+            context.Session.SetPaused(true);
+            host.ReplaceConversationLineSourceForTests(new MockNpcConversationLineSource(),
+                new NpcSocialConversationConfig { SocialSeekThreshold = 0 });
+            var mira = host.Agents[0];
+            var bran = host.Agents[1];
+            var first = mira.GetComponent<NpcRoutineDriver>();
+            var second = bran.GetComponent<NpcRoutineDriver>();
+            var revision = first.SubmittedRevision;
+            var origin = mira.transform.position;
+            var target = bran.transform.position;
+            var work = first.CurrentTarget.Value;
+            var stages = new List<string>();
+            host.SlackTravel += (from, to, stage) => stages.Add(stage);
+            host.SlackSampleForTests = (domain, id, k) => id == mira.NpcId.Value ? 0 : .99;
+            Assert.That(panel.CameraSystemForTests.RequestToggle(), Is.True);
+            yield return WaitUntil(() => panel.CameraSystemForTests.Phase == CameraTransitionPhase.StableObserver, 4);
+            Assert.That(panel.CameraSystemForTests.Phase, Is.EqualTo(CameraTransitionPhase.StableObserver));
+            context.Session.SetTimeScale(WorldTimeScale.Ten);
+            context.Session.SetPaused(false);
+            yield return WaitUntil(() => first.AwayForChat, 5);
+            Assert.That(first.AwayForChat, Is.True, string.Join(",", stages));
+            Assert.That(host.AnchorOccupancy.TryGetOwner(work, out _), Is.False);
+            Assert.That(context.Runtime.TargetAnchorId, Is.EqualTo(second.CurrentTarget));
+            Assert.That(host.ConversationDirector.IsInConversation(bran.NpcId.Value), Is.False);
+            var walkingRevision = context.Runtime.Revision;
+            Assert.That(walkingRevision, Is.GreaterThan(revision));
+            yield return WaitUntil(() => Vector3.Distance(origin, mira.transform.position) > 2, 3);
+            context.Session.SetPaused(true);
+            var frozen = mira.transform.position;
+            var deadline = host.JourneyDeadlineForTests;
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.That(mira.transform.position, Is.EqualTo(frozen));
+            Assert.That(host.JourneyDeadlineForTests, Is.EqualTo(deadline));
+            if (Environment.GetEnvironmentVariable("W19_EVIDENCE") == "1")
+                DialogueInputAndHistoryPlayModeTests.CaptureEndNotice(panel, "walking");
+            context.Session.SetPaused(false);
+            foreach (var scale in new[] { WorldTimeScale.One, WorldTimeScale.Two, WorldTimeScale.Four, WorldTimeScale.Ten })
+            {
+                context.Session.SetTimeScale(scale);
+                for (int frame = 0; frame < 4; frame++) yield return null;
+                Assert.That(context.Runtime.Revision, Is.EqualTo(walkingRevision));
+            }
+            yield return WaitUntil(() => first.IsConversationHeld || !first.Slacking, 13);
+            Assert.That(first.Slacking && second.IsConversationHeld, Is.True, string.Join(",", stages));
+            Assert.That(first.StateMachineForTests.SlackUntil, Is.Null);
+            Assert.That(Vector3.Distance(mira.transform.position, origin), Is.GreaterThan(20));
+            var stop = mira.transform.position;
+            Assert.That(NpcTalk.DistanceSquared(stop.x, stop.z, target.x, target.z), Is.LessThanOrEqualTo(16));
+            Assert.That(host.JourneyDeadlineForTests, Is.EqualTo(deadline));
+            context.Session.SetPaused(true);
+            yield return null;
+            yield return null;
+            Assert.That(view.ActivityText.text, Does.Contain("休息/摸鱼"));
+            Assert.That(mira.transform.position, Is.EqualTo(stop));
+            Assert.That(panel.DialogueInputField.interactable, Is.False);
+            if (Environment.GetEnvironmentVariable("W19_EVIDENCE") == "1")
+            {
+                Assert.That(panel.CameraSystemForTests.TryRequestObserverFocus((stop + target) * .5f, out var reason), Is.True, reason);
+                yield return new WaitForSecondsRealtime(1f);
+                DialogueInputAndHistoryPlayModeTests.CaptureEndNotice(panel, "slack");
+            }
+            context.Session.SetPaused(false);
+            yield return WaitUntil(() => !first.IsConversationHeld, 4);
+            Assert.That(second.IsConversationHeld, Is.False);
+            Assert.That(first.Slacking, Is.False);
+            Assert.That(first.CurrentPhase, Is.EqualTo(NpcActivityPhase.GoTo));
+            Assert.That(context.Runtime.TargetAnchorId, Is.EqualTo(work));
+            Assert.That(stages, Is.EqualTo(new[] { "Depart", "Invite", "Released" }));
+            Assert.That(host.DialogueRuntime.GetConversation(mira.NpcId.Value).Messages.Count, Is.EqualTo(5));
+            Assert.That(host.DialogueRuntime.GetConversation(bran.NpcId.Value).Messages.Count, Is.EqualTo(5));
+            yield return WaitUntil(() => first.AtRoutineTarget, 16);
+            Assert.That(first.Slacking, Is.False);
+            Assert.That(first.AtRoutineTarget && second.AtRoutineTarget, Is.True);
+            Assert.That(first.SubmittedRevision, Is.GreaterThan(walkingRevision));
+            Assert.That(Vector3.Distance(mira.transform.position, origin), Is.LessThan(1));
+            Assert.That(host.AnchorOccupancy.TryGetOwner(work, out var owner) && owner == mira.NpcId, Is.True);
+            Assert.That(bran.transform.position, Is.EqualTo(target));
+        }
+
+        private static void ForceMiraTrip(VillageNpcContext context)
+        {
+            var host = context.Coordinator;
+            host.ReplaceConversationLineSourceForTests(new MockNpcConversationLineSource(),
+                new NpcSocialConversationConfig { SocialSeekThreshold = 0 });
+            host.SlackSampleForTests = (domain, id, k) => id == host.Agents[0].NpcId.Value ? 0 : .99;
+            context.Session.SetTimeScale(WorldTimeScale.Ten);
+        }
+
+        [UnityTest]
+        public IEnumerator NoCompletePathNeverLeavesOrInvites()
+        {
+            var context = InspectVillage();
+            var host = context.Coordinator;
+            var checks = 0;
+            host.SlackReachableForTests = anchor => { checks++; return false; };
+            var revision = context.Runtime.Revision;
+            var results = new List<string>();
+            host.SlackTravel += (a,b,s) => results.Add(s);
+            ForceMiraTrip(context);
+            yield return WaitUntil(() => context.Session.CurrentSnapshot.TotalGameSeconds / 60 > 500, 5);
+            Assert.That(checks, Is.EqualTo(1));
+            Assert.That(results, Is.EqualTo(new[] { "NoPath" }));
+            Assert.That(host.JourneyCount, Is.Zero);
+            Assert.That(context.Runtime.Revision, Is.EqualTo(revision));
+            Assert.That(context.Agent.GetComponent<NpcRoutineDriver>().Slacking, Is.False);
+            Assert.That(host.Affinity.Audit, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator JourneyRejectsBusyPeerWithoutInvitationOrPenalty()
+        {
+            var context = InspectVillage();
+            var host = context.Coordinator;
+            var worker = context.Agent.GetComponent<NpcRoutineDriver>();
+            var results = new List<string>();
+            host.SlackTravel += (a,b,s) => results.Add(s);
+            ForceMiraTrip(context);
+            yield return WaitUntil(() => worker.AwayForChat, 5);
+            Assert.That(worker.AwayForChat, Is.True);
+            host.ForceActiveConversationForTests(host.Agents[1].NpcId.Value, host.Agents[2].NpcId.Value);
+            yield return null;
+            yield return null;
+            Assert.That(host.JourneyCount, Is.Zero);
+            Assert.That(results, Is.EqualTo(new[] { "Depart", "Unavailable" }));
+            Assert.That(host.ConversationDirector.IsInConversation(host.Agents[1].NpcId.Value), Is.True);
+            Assert.That(host.Affinity.Audit, Is.Empty);
+            Assert.That(worker.Slacking, Is.False);
+            Assert.That(worker.CurrentTarget.Value.Value, Is.EqualTo("anchor.farm.field_work"));
+        }
+
+        [UnityTest]
+        public IEnumerator TravelTimeoutUsesNinetySecondsAndNoInvitation()
+        {
+            var context = InspectVillage();
+            var host = context.Coordinator;
+            var results = new List<string>();
+            double start = 0;
+            host.SlackTravel += (a,b,s) =>
+            {
+                results.Add(s);
+                if (s == "Depart") start = context.Session.CurrentSnapshot.TotalGameSeconds / 60;
+            };
+            ForceMiraTrip(context);
+            yield return WaitUntil(() => host.JourneyCount > 0, 5);
+            Assert.That(host.JourneyDeadlineForTests, Is.EqualTo(start + 90));
+            host.CheckJourneyTimeForTests(start + 89.999);
+            Assert.That(host.JourneyCount, Is.EqualTo(1));
+            host.CheckJourneyTimeForTests(start + 90.001);
+            Assert.That(host.JourneyCount, Is.Zero);
+            Assert.That(results, Is.EqualTo(new[] { "Depart", "Timeout" }));
+            Assert.That(host.Affinity.Audit, Is.Empty);
+            Assert.That(context.Runtime.TargetAnchorId.Value.Value, Is.EqualTo("anchor.farm.field_work"));
+        }
+
+        [UnityTest]
+        public IEnumerator ResidentRequestPreemptsTravelAndUsesItsOwnNavigation()
+        {
+            var context = InspectVillage();
+            var host = context.Coordinator;
+            GetView(context).Select(0);
+            ForceMiraTrip(context);
+            var worker = context.Agent.GetComponent<NpcRoutineDriver>();
+            yield return WaitUntil(() => worker.AwayForChat, 5);
+            Assert.That(worker.AwayForChat, Is.True);
+            context.Session.SetPaused(true);
+            var panel = GetController(context);
+            PlacePlayerWithinTalkDistance(context, context.Agent);
+            panel.DialogueInputField.text = "去酒馆等我";
+            panel.SendButton.onClick.Invoke();
+            Assert.That(host.JourneyCount, Is.Zero);
+            Assert.That(worker.Slacking, Is.False);
+            yield return WaitUntil(() => panel.HistoryText.text.Contains("已接受"), 4);
+            Assert.That(panel.HistoryText.text, Does.Contain("已接受"));
+            context.Session.SetPaused(false);
+            var tavern = AnchorId.Create("anchor.tavern.entrance");
+            yield return WaitUntil(() => context.Runtime.TargetAnchorId == tavern, 4);
+            Assert.That(context.Runtime.TargetAnchorId, Is.EqualTo(tavern));
+        }
+
+        [UnityTest]
+        public IEnumerator TravelReplacementPreservesExternalRevision()
+        {
+            var context = InspectVillage();
+            var host = context.Coordinator;
+            ForceMiraTrip(context);
+            yield return WaitUntil(() => host.JourneyCount > 0, 5);
+            Assert.That(host.JourneyCount, Is.EqualTo(1));
+            var other = AnchorId.Create("anchor.farm.stable_entrance");
+            Assert.That(context.Runtime.TryMoveTo(other), Is.True);
+            var revision = context.Runtime.Revision;
+            yield return null;
+            yield return null;
+            Assert.That(host.JourneyCount, Is.Zero);
+            Assert.That(context.Runtime.Revision, Is.EqualTo(revision));
+            Assert.That(context.Runtime.TargetAnchorId, Is.EqualTo(other));
+            Assert.That(host.Affinity.Audit, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator InvalidLongFrameStopsTravelBeforeMovement()
+        {
+            var context = InspectVillage();
+            var host = context.Coordinator;
+            ForceMiraTrip(context);
+            yield return WaitUntil(() => host.JourneyCount > 0, 5);
+            Assert.That(host.JourneyCount, Is.EqualTo(1));
+            var position = context.Runtime.CurrentPosition;
+            var frame = host.LastConsumedSimulationFrameIndex + 1;
+            Assert.That(host.ApplySimulationFrameForTests(frame, 5.01, .501, false), Is.True);
+            Assert.That(host.ApplySimulationFrameForTests(frame, 5.01, .501, false), Is.False);
+            Assert.That(host.JourneyCount, Is.Zero);
+            Assert.That(context.Runtime.Failure, Is.EqualTo(NpcNavigationFailure.SimulationDeltaExceeded));
+            Assert.That(context.Runtime.CurrentPosition, Is.EqualTo(position));
+        }
+
+        [UnityTest]
+        public IEnumerator TravelRebindDropsOldRouteAndReleasesOccupancy()
+        {
+            var context = InspectVillage();
+            var host = context.Coordinator;
+            ForceMiraTrip(context);
+            yield return WaitUntil(() => host.JourneyCount > 0, 5);
+            Assert.That(host.JourneyCount, Is.EqualTo(1));
+            var driver = context.Agent.GetComponent<NpcRoutineDriver>();
+            driver.ForceRebindForTests();
+            Assert.That(host.JourneyCount, Is.Zero);
+            Assert.That(driver.Slacking || driver.IsConversationHeld, Is.False);
+            Assert.That(context.Runtime.TargetAnchorId.Value.Value, Is.EqualTo("anchor.farm.field_work"));
+            Assert.That(host.AnchorOccupancy.TryGetOwner(driver.CurrentTarget.Value, out var owner) &&
+                owner == context.Agent.NpcId, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator SlackScheduleBoundaryInterruptsActivePairAndReleasesWorkOwner()
+        {
+            var context = InspectVillage();
+            var host = context.Coordinator;
+            host.ReplaceConversationLineSourceForTests(new MockNpcConversationLineSource(),
+                new NpcSocialConversationConfig { SocialSeekThreshold = 0 });
+            host.SlackSampleForTests = (domain, id, k) => .99;
+            var first = host.Agents[0];
+            var other = host.Agents[1];
+            var worker = first.GetComponent<NpcRoutineDriver>();
+            var partner = other.GetComponent<NpcRoutineDriver>();
+            context.Session.SetTimeScale(WorldTimeScale.Ten);
+            yield return WaitUntil(() => context.Session.CurrentSnapshot.TotalGameSeconds >= 1018 * 60, 75);
+            var now = context.Session.CurrentSnapshot.TotalGameSeconds / 60;
+            Assert.That(now, Is.InRange(1018d, 1019.99d));
+            var work = worker.CurrentTarget.Value;
+            Assert.That(host.AnchorOccupancy.TryGetOwner(work, out var owner) && owner == first.NpcId, Is.True);
+            Assert.That(worker.TryBeginSlack(now), Is.True);
+            host.ForceActiveConversationForTests(first.NpcId.Value, other.NpcId.Value);
+            Assert.That(worker.IsConversationHeld && partner.IsConversationHeld, Is.True);
+            yield return WaitUntil(() => context.Session.CurrentSnapshot.Hour >= 17, 4);
+            Assert.That(worker.Slacking || worker.IsConversationHeld || partner.IsConversationHeld, Is.False);
+            Assert.That(worker.CurrentActivity, Is.EqualTo(NpcActivityKind.TavernSocial));
+            Assert.That(worker.CurrentPhase, Is.EqualTo(NpcActivityPhase.GoTo));
+            Assert.That(host.AnchorOccupancy.TryGetOwner(work, out _), Is.False);
+            Assert.That(host.Affinity.Audit, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator RebindCancelsHoldsAndSlackWithoutReplayingElapsedTime()
+        {
+            var context = InspectVillage();
+            var host = context.Coordinator;
+            context.Session.SetPaused(true);
+            host.ReplaceConversationLineSourceForTests(new MockNpcConversationLineSource());
+            var first = host.Agents[0];
+            var other = host.Agents[1];
+            var worker = first.GetComponent<NpcRoutineDriver>();
+            var partner = other.GetComponent<NpcRoutineDriver>();
+            var now = context.Session.CurrentSnapshot.TotalGameSeconds;
+            Assert.That(worker.TryBeginSlack(now / 60), Is.True);
+            host.ForceActiveConversationForTests(first.NpcId.Value, other.NpcId.Value);
+            Assert.That(worker.IsConversationHeld && partner.IsConversationHeld, Is.True);
+            worker.ForceRebindForTests();
+            Assert.That(host.ConversationDirector.ConversationCount, Is.Zero);
+            Assert.That(worker.IsConversationHeld || partner.IsConversationHeld || worker.Slacking, Is.False);
+            Assert.That(worker.StateMachineForTests.CurrentTotalGameSeconds, Is.EqualTo(now));
+            Assert.That(worker.AtRoutineTarget, Is.True);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator SlackInterruptionReleasesBothHoldsWithoutOverwritingExternalNavigation()
+        {
+            var context = InspectVillage();
+            var host = context.Coordinator;
+            var mira = host.Agents[0];
+            var bran = host.Agents[1];
+            var a = mira.GetComponent<NpcRoutineDriver>();
+            var b = bran.GetComponent<NpcRoutineDriver>();
+            host.ReplaceConversationLineSourceForTests(new MockNpcConversationLineSource());
+            yield return WaitUntil(() => a.AtRoutineTarget && b.AtRoutineTarget, 8);
+            Assert.That(a.TryBeginSlack(context.Session.CurrentSnapshot.TotalGameSeconds / 60), Is.True);
+            host.ForceActiveConversationForTests(mira.NpcId.Value, bran.NpcId.Value);
+            Assert.That(a.IsConversationHeld && b.IsConversationHeld, Is.True);
+            var external = AnchorId.Create("anchor.farm.stable_entrance");
+            Assert.That(context.Runtime.TryMoveTo(external), Is.True);
+            var revision = context.Runtime.Revision;
+            yield return null;
+            yield return null;
+            Assert.That(a.IsConversationHeld || b.IsConversationHeld || a.Slacking, Is.False);
+            Assert.That(context.Runtime.Revision, Is.EqualTo(revision));
+            Assert.That(context.Runtime.TargetAnchorId, Is.EqualTo(external));
+            Assert.That(a.ActivityError, Is.EqualTo(NpcActivityError.ExternalDebugOverride));
+            Assert.That(host.Affinity.Audit, Is.Empty);
         }
 
         [UnityTest]

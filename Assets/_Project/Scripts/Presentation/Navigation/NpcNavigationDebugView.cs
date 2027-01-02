@@ -62,6 +62,46 @@ namespace Hearthvale.Presentation.Navigation
         private string _lastNeedsStatus;
         private string _lastActivityStatus;
         private bool _hasNeedsCache;
+        private string _affinityId;
+        private NpcAffinityLedger _ledger;
+        private int _auditSize;
+        internal string AffinitySummary { get; private set; }
+
+#if UNITY_EDITOR
+        internal IReadOnlyList<AffinityChange> Audit => _ledger?.Audit;
+        internal string AuditSource => _affinityId;
+#endif
+
+        private bool RefreshAffinity()
+        {
+            var ledger = coordinator.Affinity;
+            var id = coordinator.SelectedDialogueId ?? coordinator.PrimaryAgent?.NpcId.Value;
+            if (ledger == _ledger && _affinityId == id && _auditSize == (ledger?.Audit.Count ?? 0)) return false;
+            _ledger = ledger;
+            _affinityId = id;
+            _auditSize = ledger?.Audit.Count ?? 0;
+            AffinitySummary = "AFFINITY | UNAVAILABLE";
+            if (ledger == null || id == null) return true;
+
+            var line = new System.Text.StringBuilder("AFFINITY | ").Append(id).Append(" -> Player ").Append(ledger.Get(id));
+            for (var i = 0; i < coordinator.Agents.Count; i++)
+            {
+                var other = coordinator.Agents[i];
+                if (other == null || other.NpcId.Value == id) continue;
+                line.Append(" | ").Append(other.NpcId.Value).Append(' ').Append(ledger.Get(id, other.NpcId.Value));
+            }
+            for (int i = _auditSize - 1; i >= 0; i--)
+            {
+                var entry = ledger.Audit[i];
+                if (entry.From != id) continue;
+                line.Append("\n").Append(entry.Source).Append(" | ").Append(entry.From).Append(" -> ").Append(entry.To)
+                    .Append(" | ").Append(entry.Delta.ToString("+0;-0")).Append(" | ").Append(entry.Reason)
+                    .Append(" | T=").Append(entry.Time.ToString("F2", CultureInfo.InvariantCulture));
+                break;
+            }
+            AffinitySummary = line.ToString();
+            return true;
+        }
         private bool _hasActivityCache;
         private int _cachedFatigueHundredths;
         private int _cachedSocialHundredths;
@@ -74,6 +114,7 @@ namespace Hearthvale.Presentation.Navigation
         private string _cachedActivityTarget;
         private string _cachedActivityApproach;
         private NpcActivityDecisionReason _cachedReason;
+        private bool _cachedSlacking;
         private string _cachedActivityError;
         private bool _displayingUnavailable;
         private string _lastUnavailableReason;
@@ -321,6 +362,8 @@ namespace Hearthvale.Presentation.Navigation
                     TargetFormatCount++;
                     SetTextIfChanged(targetText, "DEBUG COMMAND | CONTROLS DISABLED", ref _lastTargetStatus);
                     NeedsFormatCount++;
+                    AffinitySummary = "AFFINITY | UNAVAILABLE";
+                    _ledger = null;
                     SetTextIfChanged(needsText, "NEEDS | UNAVAILABLE | " + reason, ref _lastNeedsStatus);
                     ActivityFormatCount++;
                     SetTextIfChanged(activityText, "ACTIVITY | UNAVAILABLE | " + reason, ref _lastActivityStatus);
@@ -435,7 +478,7 @@ namespace Hearthvale.Presentation.Navigation
                 : "NPC activity driver is missing.";
             var fatigueHundredths = activityBound ? ToDisplayHundredths(activityDriver.CurrentNeeds.Fatigue) : 0;
             var socialHundredths = activityBound ? ToDisplayHundredths(activityDriver.CurrentNeeds.Social) : 0;
-            var needsChanged = !_hasNeedsCache ||
+            var needsChanged = RefreshAffinity() || !_hasNeedsCache ||
                                _cachedNeedsBoundState != (activityBound ? 1 : 0) ||
                                _cachedFatigueHundredths != fatigueHundredths ||
                                _cachedSocialHundredths != socialHundredths ||
@@ -451,7 +494,7 @@ namespace Hearthvale.Presentation.Navigation
                     ? $"NEEDS | FATIGUE {FormatHundredths(fatigueHundredths)} | SOCIAL {FormatHundredths(socialHundredths)}"
                     : "NEEDS | UNAVAILABLE | " + activityError;
                 NeedsFormatCount++;
-                SetTextIfChanged(needsText, needsStatus, ref _lastNeedsStatus);
+                SetTextIfChanged(needsText, needsStatus + "\n" + AffinitySummary, ref _lastNeedsStatus);
             }
 
             var currentActivity = activityBound ? activityDriver.CurrentActivity : null;
@@ -463,7 +506,8 @@ namespace Hearthvale.Presentation.Navigation
                 ? activityDriver.CurrentApproach.Value.Value
                 : null;
             var currentReason = activityBound ? activityDriver.LastDecisionReason : NpcActivityDecisionReason.Initial;
-            var activityChanged = !_hasActivityCache ||
+            var slacking = activityBound && activityDriver.Slacking;
+            var activityChanged = !_hasActivityCache || slacking != _cachedSlacking ||
                                   _cachedActivityBoundState != (activityBound ? 1 : 0) ||
                                   _cachedActivity != currentActivity ||
                                   _cachedPhase != currentPhase ||
@@ -476,13 +520,14 @@ namespace Hearthvale.Presentation.Navigation
                 _hasActivityCache = true;
                 _cachedActivityBoundState = activityBound ? 1 : 0;
                 _cachedActivity = currentActivity;
+                _cachedSlacking = slacking;
                 _cachedPhase = currentPhase;
                 _cachedActivityTarget = currentTarget;
                 _cachedActivityApproach = currentApproach;
                 _cachedReason = currentReason;
                 _cachedActivityError = activityError;
                 var activityStatus = activityBound && currentActivity.HasValue
-                    ? $"ACTIVITY | PHASE {currentPhase} | CURRENT {currentActivity.Value} | TARGET {currentTarget ?? "<none>"}" +
+                    ? $"ACTIVITY | PHASE {currentPhase} | CURRENT {currentActivity.Value}{(slacking ? " Slacking" : "")} | TARGET {currentTarget ?? "<none>"}" +
                       (string.IsNullOrEmpty(currentApproach) ? string.Empty : $" | VIA {currentApproach}") +
                       $" | REASON {currentReason} | {activityError ?? "OK"}"
                     : "ACTIVITY | UNAVAILABLE | " + activityError;
@@ -618,4 +663,31 @@ namespace Hearthvale.Presentation.Navigation
             }
         }
     }
+
+#if UNITY_EDITOR
+    [UnityEditor.CustomEditor(typeof(NpcNavigationDebugView))]
+    internal sealed class NpcNavigationDebugInspector : UnityEditor.Editor
+    {
+        private bool _expanded;
+
+        public override void OnInspectorGUI()
+        {
+            DrawDefaultInspector();
+            var view = (NpcNavigationDebugView)target;
+            if (!Application.isPlaying || view.Audit == null) return;
+            _expanded = UnityEditor.EditorGUILayout.Foldout(_expanded, "好感审计 · " + view.AuditSource);
+            if (!_expanded) return;
+            UnityEditor.EditorGUILayout.HelpBox(view.AffinitySummary, UnityEditor.MessageType.None);
+            foreach (var entry in view.Audit)
+            {
+                if (entry.From != view.AuditSource) continue;
+                UnityEditor.EditorGUILayout.LabelField(
+                    $"{entry.Time:F2}  {entry.Source}  {entry.EventId}  {entry.From} → {entry.To}  " +
+                    $"{entry.Delta:+0;-0}  {entry.Reason}", UnityEditor.EditorStyles.wordWrappedLabel);
+            }
+        }
+
+        public override bool RequiresConstantRepaint() => _expanded && Application.isPlaying;
+    }
+#endif
 }

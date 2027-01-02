@@ -18,3 +18,17 @@ MonoBehaviour:
   initialAnchorId: anchor.smithy.anvil_work
   initialFatigue: 10
   initialSocial: 60
+  personality: "\u55D3\u95E8\u5927\u3001\u813E\u6C14\u76F4\u3001\u5FC3\u80A0\u70ED\u3001\u8BA4\u6B7B\u7406\u3001\u62A4\u77ED"
+  likes:
+  - "\u723D\u5FEB"
+  - "\u70ED\u5FC3"
+  - "\u52E4\u5FEB"
+  dislikes:
+  - "\u65A4\u65A4\u8BA1\u8F83"
+  - "\u78E8\u78E8\u8E6D\u8E6D"
+  speechStyle: "\u76F4\u6765\u76F4\u53BB\uFF0C\u7231\u62FF\u6253\u94C1\u6253\u6BD4\u65B9"
+  traits:
+  - "\u76F4\u723D"
+  - "\u56FA\u6267"
+  - "\u70ED\u5FC3"
+  playerInitialAffinity: 55

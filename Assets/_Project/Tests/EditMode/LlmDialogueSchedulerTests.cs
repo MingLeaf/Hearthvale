@@ -80,7 +80,9 @@ namespace Hearthvale.Tests.EditMode
         {
             var provider = new GatedProvider(2);
             var delay = new ManualDelay();
-            var scheduler = new LLMDialogueScheduler(provider, CreateOptions(timeoutSeconds: 5), delay);
+            int elapsed = 0;
+            var scheduler = new LLMDialogueScheduler(provider, CreateOptions(timeoutSeconds: 5), delay,
+                now: () => TimeSpan.FromSeconds(Volatile.Read(ref elapsed)));
             try
             {
                 Assert.That(scheduler.TrySubmit(CreateRequest(1)), Is.EqualTo(DialogueSubmitStatus.Accepted));
@@ -89,6 +91,9 @@ namespace Hearthvale.Tests.EditMode
                 Assert.That(WaitUntil(() => provider.StartedCount == 2), Is.True);
                 Assert.That(WaitUntil(() => delay.RegisteredCount == 3), Is.True);
 
+                // Publish a single deadline before signalling individual task continuations.
+                Assert.That(scheduler.QueuedCount, Is.EqualTo(1));
+                Volatile.Write(ref elapsed, 5);
                 delay.FireAll();
 
                 // All three requests time out together. Request 3 was queued when the timeout fired,
@@ -100,6 +105,8 @@ namespace Hearthvale.Tests.EditMode
                 var queued = completions.Single(item => item.Request.RequestId == 3);
                 Assert.That(queued.FailureKind, Is.EqualTo(DialogueFailureKind.Timeout));
                 Assert.That(queued.Succeeded, Is.False);
+                Assert.That(queued.AttemptCount, Is.Zero);
+                Assert.That(provider.StartedCount, Is.EqualTo(2));
                 Assert.That(completions.Count(item => item.Request.RequestId == 3), Is.EqualTo(1));
                 var running = completions.Where(item => item.Request.RequestId != 3).ToArray();
                 Assert.That(running.Length, Is.EqualTo(2));

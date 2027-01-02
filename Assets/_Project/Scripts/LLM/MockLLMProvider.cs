@@ -148,6 +148,15 @@ namespace Hearthvale.LLM
 
             var resolvedIntent = ResolveIntent(request.PlayerUtterance);
             var requestPlace = ResolveRequestPlace(request);
+            var context = request.Context;
+            if (context?.Refusal != null)
+            {
+                var index = NextVariantIndex(request.Profile, DialogueIntent.Leave, 4);
+                var declined = requestPlace == null ? "" : ",\"requestDeclined\":true";
+                var prefix = new[] { "", "抱歉，", "嗯，", "先说声对不起，" }[index];
+                return Task.FromResult(new LLMProviderResponse("{\"text\":\"" +
+                    DialogueJsonText.Escape(prefix + context.Refusal) + "。\",\"intent\":\"leave\"" + declined + "}"));
+            }
             if (requestPlace != null)
             {
                 var name = request.RequestPlaces[requestPlace];
@@ -167,11 +176,35 @@ namespace Hearthvale.LLM
 
             var templates = resolvedIntent == DialogueIntent.Leave ? LeaveTemplates : ContinueTemplates;
             var slot = request.QuickOptionHint.HasValue ? (int)request.QuickOptionHint.Value : 3;
-            var variantIndex = NextVariantIndex(request.Profile, resolvedIntent, slot);
+            var variantIndex = NextVariantIndex(request.Profile, resolvedIntent, context == null ? slot : 4);
             var template = templates[slot][variantIndex];
             var text = template
                 .Replace("{name}", request.Profile.DisplayName)
                 .Replace("{occupation}", request.Profile.Occupation);
+            if (context != null)
+            {
+                var opening = request.Profile.Occupation switch
+                {
+                    "农夫" => "天好，地里也省心。",
+                    "铁匠" => "有话趁热说，跟打铁一样。",
+                    "商人" => "集市上又有新鲜事了。",
+                    "酒馆老板" => "先坐下歇歇，喝口热的。",
+                    "樵夫" => "嗯，林子里挺静。",
+                    _ => "嗯。"
+                };
+                if (context.SilenceSeconds.HasValue)
+                    text = new[] { "在想什么呢？", "要换个话题吗？", "还想聊点什么？", "你还在听吗？" }[variantIndex];
+                else if (resolvedIntent == DialogueIntent.Continue)
+                    text = new[] { "你今天怎么样？", "我听着呢。", "你说吧。", "还有什么想问的？" }[variantIndex];
+                if (resolvedIntent == DialogueIntent.Continue)
+                    text = context.Tone switch
+                    {
+                        "厌烦" => "我现在不想聊。" + text,
+                        "冷淡" => text,
+                        "亲近" => opening + "老朋友，" + text,
+                        _ => opening + text
+                    };
+            }
             var intent = resolvedIntent == DialogueIntent.Leave ? "leave" : "continue";
             var raw = "{\"text\":\"" + DialogueJsonText.Escape(text) + "\",\"intent\":\"" + intent + "\"}";
             return Task.FromResult(new LLMProviderResponse(raw));

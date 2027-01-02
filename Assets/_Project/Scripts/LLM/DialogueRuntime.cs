@@ -69,7 +69,25 @@ namespace Hearthvale.LLM
             DialogueOption? quickOptionHint,
             DialogueSourceKind sourceKind,
             WorldTimeSnapshot timestamp,
-            IReadOnlyDictionary<string, string> requestPlaces = null)
+            IReadOnlyDictionary<string, string> requestPlaces = null, DialogueContext context = null)
+        {
+            if (sourceKind != DialogueSourceKind.FixedOption && sourceKind != DialogueSourceKind.FreeText ||
+                context?.SilenceSeconds != null) return DialogueSubmitStatus.Invalid;
+            return Submit(npcId, profile, playerUtterance, quickOptionHint, sourceKind, timestamp, requestPlaces, context);
+        }
+
+        public DialogueSubmitStatus SubmitFollowUp(string npcId, LLMNpcProfile profile, WorldTimeSnapshot timestamp,
+            DialogueContext context)
+        {
+            EnsureOwnerThread();
+            if (!(context?.SilenceSeconds >= 15) || _store.GetPendingRequestId(npcId) != 0)
+                return DialogueSubmitStatus.Invalid;
+            return Submit(npcId, profile, null, null, DialogueSourceKind.FollowUp, timestamp, null, context);
+        }
+
+        private DialogueSubmitStatus Submit(string npcId, LLMNpcProfile profile, string playerUtterance,
+            DialogueOption? quickOptionHint, DialogueSourceKind sourceKind, WorldTimeSnapshot timestamp,
+            IReadOnlyDictionary<string, string> requestPlaces, DialogueContext context)
         {
             EnsureOwnerThread();
             if (_disposed)
@@ -82,13 +100,9 @@ namespace Hearthvale.LLM
                 return DialogueSubmitStatus.Invalid;
             }
 
-            if (sourceKind != DialogueSourceKind.FixedOption && sourceKind != DialogueSourceKind.FreeText)
-            {
-                return DialogueSubmitStatus.Invalid;
-            }
-
             var normalizedUtterance = (playerUtterance ?? string.Empty).Trim();
-            if (normalizedUtterance.Length == 0 || ContainsSensitiveData(normalizedUtterance) ||
+            if ((normalizedUtterance.Length == 0 && sourceKind != DialogueSourceKind.FollowUp) ||
+                ContainsSensitiveData(normalizedUtterance) || ContainsSensitiveData(context?.Card) ||
                 ContainsSensitiveData(profile.DisplayName) || ContainsSensitiveData(profile.Occupation))
             {
                 return DialogueSubmitStatus.Invalid;
@@ -113,7 +127,7 @@ namespace Hearthvale.LLM
                 providerKind,
                 timestamp);
             var recentReplies = _store.GetRecentNpcReplies(npcId, _options.RecentDuplicateWindow);
-            var providerRequest = new LLMProviderRequest(profile, quickOptionHint, normalizedUtterance, 1, null, sourceKind == DialogueSourceKind.FreeText ? requestPlaces : null);
+            var providerRequest = new LLMProviderRequest(profile, quickOptionHint, normalizedUtterance, 1, null, sourceKind == DialogueSourceKind.FreeText ? requestPlaces : null, context);
             var scheduled = new ScheduledDialogueRequest(
                 requestId,
                 _runtimeSessionId,
@@ -164,8 +178,48 @@ namespace Hearthvale.LLM
             if (!_disposed) _store.AppendRequestNotice(npcId, text, timestamp);
         }
 
+        private ScheduledDialogueRequest _evaluation;
+        public DialogueFailureKind LastEvaluationFailure { get; private set; }
+
+        public long Evaluate(string npcId, long ordinal, EvaluationTranscript transcript)
+        {
+            EnsureOwnerThread();
+            if (_disposed || _scheduler.ProviderKind != LLMProviderKind.External ||
+                transcript == null || !transcript.TrySeal(_runtimeSessionId, npcId))
+                return 0;
+            CancelEvaluation();
+            var data = transcript.Freeze();
+            if (ContainsSensitiveData(data))
+            {
+                LastEvaluationFailure = DialogueFailureKind.InvalidOutput;
+                return 0;
+            }
+            var request = new ScheduledDialogueRequest(++_nextRequestId, _runtimeSessionId, npcId, ordinal,
+                null, new LLMProviderRequest(transcript.Provider, data), null);
+            var status = _scheduler.TrySubmit(request);
+            if (status != DialogueSubmitStatus.Accepted)
+            {
+                LastEvaluationFailure = status == DialogueSubmitStatus.QueueFull
+                    ? DialogueFailureKind.QueueFull : DialogueFailureKind.Disposed;
+                return 0;
+            }
+            _evaluation = request;
+            LastEvaluationFailure = DialogueFailureKind.None;
+            return request.RequestId;
+        }
+
+        public void CancelEvaluation()
+        {
+            EnsureOwnerThread();
+            if (_evaluation == null) return;
+            _scheduler.Cancel(_evaluation.RequestId);
+            _evaluation = null;
+            LastEvaluationFailure = DialogueFailureKind.Cancelled;
+        }
+
         public int DrainCompleted(int maxCompletions, WorldTimeSnapshot completionTimestamp,
-            Func<string, long, string, (bool accepted, string notice)> admitRequest = null)
+            Func<string, long, string, (bool accepted, string notice)> admitRequest = null,
+            Action<DialogueCompletion, DialogueMessage> committed = null)
         {
             EnsureOwnerThread();
             if (_disposed || maxCompletions <= 0)
@@ -185,10 +239,20 @@ namespace Hearthvale.LLM
                     continue;
                 }
 
-                if (!_store.TryCommitCompletion(completion, completionTimestamp, out _, admitRequest))
+                if (completion.Request.ProviderRequest.EvaluationProvider != null)
                 {
-                    _discardedCompletionCount++;
+                    if (!ReferenceEquals(_evaluation, completion.Request))
+                    {
+                        _discardedCompletionCount++;
+                        continue;
+                    }
+                    _evaluation = null;
+                    LastEvaluationFailure = completion.FailureKind;
+                    committed?.Invoke(completion, null);
                 }
+                else if (_store.TryCommitCompletion(completion, completionTimestamp, out var message, admitRequest))
+                    committed?.Invoke(completion, message);
+                else _discardedCompletionCount++;
             }
 
             return processed;
@@ -286,6 +350,7 @@ namespace Hearthvale.LLM
             }
 
             _disposed = true;
+            _evaluation = null;
             _scheduler.Dispose();
             _ownedClient?.Dispose();
             _store.Clear();

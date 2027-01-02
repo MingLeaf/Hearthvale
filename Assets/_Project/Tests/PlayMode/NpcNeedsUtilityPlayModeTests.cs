@@ -273,6 +273,11 @@ namespace Hearthvale.Tests.PlayMode
             var context = InspectVillage();
             var owen = context.Coordinator.Agents.FirstOrDefault(a => a != null && a.name == "TavernKeeperOwen");
             Assert.That(owen, Is.Not.Null);
+            var opportunities = new System.Collections.Generic.List<string>();
+            context.Coordinator.SlackChecked += (id, k, hit, talk) =>
+            {
+                if (id == owen.NpcId.Value) opportunities.Add(k + (hit ? (talk ? "T" : "R") : ""));
+            };
             var owenRuntime = owen.NavigationRuntime;
             var owenDriver = owen.GetComponent<NpcRoutineDriver>();
             Assert.That(owenDriver.IsBound, Is.True, owenDriver.RoutineError);
@@ -298,12 +303,18 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(owenDriver.CurrentActivity, Is.EqualTo(NpcActivityKind.HomeRest));
             Assert.That(owenDriver.CurrentTarget.Value.Value, Is.EqualTo("anchor.tavern.keeper_door"));
             Assert.That(owenRuntime.State, Is.EqualTo(NpcNavigationState.Arrived));
+            Debug.Log("W19 Owen=" + string.Join(",", opportunities));
+            Assert.That(opportunities.Count, Is.GreaterThan(0));
+            Assert.That(owenDriver.Slacking || owenDriver.IsConversationHeld, Is.False);
         }
 
         [UnityTest]
         public IEnumerator FiveNpcTavernContentionInvariantsHold()
         {
             var context = InspectVillage();
+            // Keep the original work-post departure geometry for the occupied-route detour.
+            // DefaultVillageFullDayCountsBothEntrances exercises unrestricted slack journeys.
+            context.Coordinator.SlackSampleForTests = (domain, id, k) => .99;
             var occupancy = context.Coordinator.AnchorOccupancy;
             var clients = context.Coordinator.Agents.Where(a => a != null && a.name != "TavernKeeperOwen").ToArray();
             Assert.That(clients.Length, Is.EqualTo(4));
@@ -311,6 +322,10 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(clientDrivers.All(driver => driver != null && driver.IsBound), Is.True);
 
             context.Session.SetTimeScale(WorldTimeScale.Ten);
+            yield return WaitUntil(() => context.Session.CurrentSnapshot.Hour == 16 &&
+                                         context.Session.CurrentSnapshot.Minute >= 55, 90f);
+            Assert.That(clientDrivers.All(driver => driver.CurrentActivity == NpcActivityKind.Work &&
+                                                    driver.AtRoutineTarget && !driver.Slacking), Is.True);
             yield return WaitUntil(() => context.Session.CurrentSnapshot.Hour >= 17 &&
                                          clientDrivers.All(driver =>
                                              driver.CurrentActivity == NpcActivityKind.TavernSocial &&

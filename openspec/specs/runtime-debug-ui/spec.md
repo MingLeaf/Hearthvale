@@ -229,7 +229,7 @@ NPC 调试区 MUST 只观察并由同一权威 `WorldClock` 与 Camera Mode 状�
 
 ### Requirement: Runtime debug UI exposes read-only NPC routine state
 
-现有 NPC Navigation 开发调试区 SHALL 将旧的只读 `ROUTINE` 行替换为两行只读状态：`NEEDS` 显示当前 `fatigue` 与 `social` 数值（保留两位小数），`ACTIVITY` 显示当前活动、当前阶段、目标锚点、最近一次切换原因与最近失败原因；当当前活动声明了 approach 锚点时，`ACTIVITY` 行还 SHALL 在 TARGET 与 REASON 之间显示 `VIA <approachAnchorId>`。两行 MUST 从当前活动驱动与权威运行状态读取真实值，MUST NOT 提供需求或活动命令按钮，也不得把固定时段或调试测试路线伪装成 Needs/Utility 自主决策。旧面板对玩家隐藏后，上述开发调试信息仍 MUST 可从隐藏的调试区或新 NPC 面板的真实米拉详情中观察，不得被伪造为四名静态 NPC 的状态。
+现有 NPC Navigation 开发调试区 SHALL 将旧的只读 `ROUTINE` 行替换为两行只读状态：`NEEDS` 显示当前 `fatigue` 与 `social` 数值（保留两位小数），`ACTIVITY` 显示当前活动、当前阶段、目标锚点、最近一次切换原因与最近失败原因；当当前活动声明了 approach 锚点时，`ACTIVITY` 行还 SHALL 在 TARGET 与 REASON 之间显示 `VIA <approachAnchorId>`。两行 MUST 从当前活动驱动与权威运行状态读取真实值，MUST NOT 提供需求或活动命令按钮，也不得把固定时段或调试测试路线伪装成 Needs/Utility 自主决策。开发调试区 SHALL 只读提供各 NPC 对玩家及对其他四人的当前值、最近变化来源 Rule/LLM、双方、实际 delta、脱敏原因与权威时间，并区分摸鱼、普通工作和离岗休息。旧面板对玩家隐藏后，上述开发调试信息仍 MUST 可从隐藏的调试区或新 NPC 面板的真实米拉详情中观察，不得被伪造为四名静态 NPC 的状态。
 
 #### Scenario: Live routine state is visible
 
@@ -260,6 +260,16 @@ NPC 调试区 MUST 只观察并由同一权威 `WorldClock` 与 Camera Mode 状�
 - **GIVEN** 米拉当前由需求/Utility 驱动活动
 - **WHEN** 开发者通过现有按钮取消或改发一个明确标注的开发测试移动命令
 - **THEN** `ACTIVITY` 行显示驱动进入 Blocked/Interrupted 的真实原因，同时目标/命令行继续标注该移动为开发调试命令，不将其显示为 Utility 选择结果
+
+#### Scenario: Developer-only directed affinity
+
+- **WHEN** 开发者检查五人调试数据，依次触发规则和评估变化，切换检查的来源 NPC
+- **THEN** 每人可分别核对五个有向值及变化审计，反向不混淆。旧面板仍对玩家隐藏且不拦截输入；玩家详情与历史没有好感数值、内部原因、原始评估或提示词。
+
+#### Scenario: Audit refresh is bounded
+
+- **WHEN** 连续帧无变化，随后切换场景或解绑
+- **THEN** 无重复格式化或后台调用。失效时显示不可用，重载无旧审计，无关系写入口。
 
 ### Requirement: Old NPC navigation debug panel is hidden without losing development control
 

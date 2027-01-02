@@ -9,6 +9,59 @@ namespace Hearthvale.Tests.EditMode
 {
     public sealed class DialogueFailoverTests
     {
+        [TestCase(true, true)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(false, false)]
+        public void IndependentEvaluationAndSilentTurnIgnoreLateTransport(bool evaluation, bool cancel)
+        {
+            var timers = new Timers();
+            var cloud = new Provider("DeepSeek");
+            var local = new Provider("Ollama");
+            var work = new TaskCompletionSource<LLMProviderResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+            cloud.Execute = (_, token) => work.Task;
+            using var scheduler = new LLMDialogueScheduler(cloud, new LLMDialogueOptions(), timers, local);
+            var payload = evaluation ? new LLMProviderRequest("DeepSeek", "[]") :
+                new LLMProviderRequest(new LLMNpcProfile("米拉", "农夫"), null, null, 1, null, null,
+                    new DialogueContext("务实", 50, "一般", false, "不累", null, 15));
+            var scheduled = new ScheduledDialogueRequest(1, Guid.NewGuid(), "npc", 1, null, payload, null);
+            Assert.That(scheduler.TrySubmit(scheduled), Is.EqualTo(DialogueSubmitStatus.Accepted));
+            Assert.That(SpinWait.SpinUntil(() => cloud.Calls == 1, 3000), Is.True);
+            if (cancel) scheduler.Cancel(1);
+            else timers.Pending[TimeSpan.FromSeconds(5)].SetResult(true);
+            var terminal = Take(scheduler);
+            Assert.That(terminal.FailureKind, Is.EqualTo(cancel ? DialogueFailureKind.Cancelled : DialogueFailureKind.Timeout));
+            Assert.That(terminal.EvaluationDelta, Is.Null);
+            Assert.That(scheduler.RunningCount, Is.EqualTo(1));
+            work.SetResult(new LLMProviderResponse(evaluation ? "{\"delta\":2,\"reason\":\"摘要\"}" : Valid));
+            Assert.That(SpinWait.SpinUntil(() => scheduler.RunningCount == 0, 3000), Is.True);
+            Assert.That(scheduler.TryTakeCompletion(out _), Is.False);
+            Assert.That(local.Calls, Is.Zero);
+            Assert.That(cloud.Calls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FullQueueRecordsOneVisibleFollowUpFailureAndKeepsPlayerPending()
+        {
+            var provider = new Provider("DeepSeek");
+            var work = new TaskCompletionSource<LLMProviderResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+            provider.Execute = (_, token) => work.Task;
+            using var runtime = new DialogueRuntime(provider, new LLMDialogueOptions
+                { MaxConcurrentRequests = 1, MaxQueuedRequests = 0 });
+            var profile = new LLMNpcProfile("米拉", "农夫");
+            Assert.That(runtime.SubmitOption("busy", profile, DialogueOption.Greeting, default),
+                Is.EqualTo(DialogueSubmitStatus.Accepted));
+            var pending = runtime.GetPendingRequestId("busy");
+            var context = new DialogueContext("务实", 50, "一般", false, "不累", null, 15);
+            Assert.That(runtime.SubmitFollowUp("busy", profile, default, context), Is.EqualTo(DialogueSubmitStatus.Invalid));
+            Assert.That(runtime.SubmitFollowUp("other", profile, default, context), Is.EqualTo(DialogueSubmitStatus.QueueFull));
+            Assert.That(runtime.GetPendingRequestId("busy"), Is.EqualTo(pending));
+            Assert.That(runtime.GetPendingRequestId("other"), Is.Zero);
+            Assert.That(runtime.GetMessageCount("other"), Is.EqualTo(1));
+            Assert.That(runtime.GetConversation("other").Messages[0].FailureKind, Is.EqualTo(DialogueFailureKind.QueueFull));
+            work.SetResult(new LLMProviderResponse(Valid));
+        }
+
         private const string Valid = "{\"text\":\"收到\",\"intent\":\"continue\"}";
         private sealed class Timers : ILLMDelay
         {

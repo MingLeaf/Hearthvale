@@ -18,3 +18,17 @@ MonoBehaviour:
   initialAnchorId: anchor.farm.field_work
   initialFatigue: 10
   initialSocial: 60
+  personality: "\u8BDD\u4E0D\u591A\u3001\u52A1\u5B9E\u3001\u89C1\u4EBA\u5148\u7B11\u4E00\u4E0B\u719F\u4E86\u624D\u591A\u8BF4\uFF0C\u88AB\u5938\u4F1A\u4E0D\u597D\u610F\u601D"
+  likes:
+  - "\u52E4\u5FEB"
+  - "\u8E0F\u5B9E"
+  - "\u5B89\u9759"
+  dislikes:
+  - "\u7231\u5439\u725B"
+  - "\u6CB9\u6ED1"
+  speechStyle: "\u77ED\u53E5\u6734\u5B9E\uFF0C\u4E09\u53E5\u4E0D\u79BB\u6536\u6210\u548C\u5929\u6C14\uFF0C\u5C11\u5BA2\u5957"
+  traits:
+  - "\u52A1\u5B9E"
+  - "\u5B89\u9759"
+  - "\u52E4\u5FEB"
+  playerInitialAffinity: 50

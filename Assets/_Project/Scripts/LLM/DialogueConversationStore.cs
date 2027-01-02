@@ -144,7 +144,7 @@ namespace Hearthvale.LLM
             }
 
             state.Revision++;
-            var playerMessage = new DialogueMessage(
+            var playerMessage = sourceKind == DialogueSourceKind.FollowUp ? null : new DialogueMessage(
                 ++_nextMessageId,
                 npcId,
                 DialogueSpeaker.Player,
@@ -158,12 +158,12 @@ namespace Hearthvale.LLM
                 string.Empty,
                 requestId,
                 0);
-            Append(state, playerMessage);
+            if (playerMessage != null) Append(state, playerMessage);
             state.Pending = new DialoguePendingInfo(
                 requestId,
                 state.Revision,
                 optionHint,
-                playerMessage.MessageId,
+                playerMessage?.MessageId ?? 0,
                 providerId,
                 providerKind);
             return new DialogueRequestStart(requestId, state.Revision, playerMessage, supersededRequestId, cancellationCount);

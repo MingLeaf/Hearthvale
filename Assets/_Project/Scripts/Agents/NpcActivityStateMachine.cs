@@ -68,17 +68,60 @@ namespace Hearthvale.Agents
             Phase = NpcActivityPhase.Idle;
         }
 
-        private bool _requestHold;
+        private bool _routineHeld;
+        public double? SlackUntil { get; private set; }
+        public bool SlackChat { get; private set; }
+        public bool Slacking => SlackUntil.HasValue || SlackChat;
+        private bool Integrating => Phase == NpcActivityPhase.Doing ||
+            (SlackChat && _routineHeld && CurrentActivity == NpcActivityKind.Work);
+
+        public bool TryBeginSlackChat(bool travel)
+        {
+            if (!SlackUntil.HasValue || Phase != NpcActivityPhase.Doing ||
+                CurrentActivity != NpcActivityKind.Work) return false;
+            if (travel && !TryInterruptRoutine()) return false;
+            SlackUntil = null;
+            SlackChat = true;
+            return true;
+        }
+
+        public bool TryBeginSlack(double now)
+        {
+            if (_routineHeld || Slacking || CurrentActivity != NpcActivityKind.Work ||
+                Phase != NpcActivityPhase.Doing || !IsValidTime(now)) return false;
+            SlackUntil = now + 30;
+            return true;
+        }
+
+        public void EndSlack()
+        {
+            SlackUntil = null;
+            SlackChat = false;
+        }
+
+        public bool ReachesBoundary(double gameSeconds)
+        {
+            if (_currentActivity == null) return false;
+            var end = GetNextWindowEnd(_currentTotalGameSeconds, _currentActivity);
+            if (gameSeconds >= end) return true;
+            var threshold = GetNextThresholdTime();
+            // A late fatigue threshold cannot trigger leave if fewer than the required hours remain.
+            return threshold <= gameSeconds && (CurrentActivity != NpcActivityKind.Work ||
+                end - threshold.Value >= _definition.MaxLeaveAbsenceHours * SecondsPerHour);
+        }
+
         public bool RequestHoldEnteredRest { get; private set; }
 
-        public bool TryBeginRequestHold()
+        public bool TryBeginRequestHold() => TryInterruptRoutine();
+
+        private bool TryInterruptRoutine()
         {
-            if (_requestHold || !CurrentActivity.HasValue ||
+            if (_routineHeld || !CurrentActivity.HasValue ||
                 CurrentActivity == NpcActivityKind.HomeRest || CurrentActivity == NpcActivityKind.LeaveRest)
                 return false;
 
             ReleaseCurrentTarget();
-            _requestHold = true;
+            _routineHeld = true;
             RequestHoldEnteredRest = false;
             Phase = NpcActivityPhase.Interrupted;
             return true;
@@ -86,8 +129,9 @@ namespace Hearthvale.Agents
 
         public void EndRequestHold(List<NpcActivityDecision> decisions, bool resumeNavigation)
         {
-            if (!_requestHold) return;
-            _requestHold = false;
+            if (!_routineHeld) return;
+            _routineHeld = false;
+            EndSlack();
             RequestHoldEnteredRest = false;
             if (resumeNavigation)
                 EvaluateDecision(NpcActivityDecisionReason.Initial, decisions);
@@ -145,6 +189,7 @@ namespace Hearthvale.Agents
                 return false;
             }
 
+            if (SlackUntil * 60 <= targetTotalGameSeconds) EndSlack();
             while (_currentTotalGameSeconds < targetTotalGameSeconds)
             {
                 var nextTime = targetTotalGameSeconds;
@@ -160,7 +205,7 @@ namespace Hearthvale.Agents
                         reason = NpcActivityDecisionReason.ActivityEnded;
                     }
 
-                    if (Phase == NpcActivityPhase.Doing)
+                    if (Integrating)
                     {
                         var thresholdTime = GetNextThresholdTime();
                         if (thresholdTime.HasValue)
@@ -184,7 +229,7 @@ namespace Hearthvale.Agents
                     reason = NpcActivityDecisionReason.HourBoundary;
                 }
 
-                if (Phase == NpcActivityPhase.Doing && nextTime > _currentTotalGameSeconds)
+                if (Integrating && nextTime > _currentTotalGameSeconds)
                 {
                     IntegrateNeeds(nextTime - _currentTotalGameSeconds);
                 }
@@ -227,7 +272,7 @@ namespace Hearthvale.Agents
 
         public bool NotifyArrived(AnchorId targetAnchorId, List<NpcActivityDecision> decisions = null)
         {
-            if (_requestHold || !_currentTarget.HasValue || _currentTarget.Value != targetAnchorId ||
+            if (_routineHeld || !_currentTarget.HasValue || _currentTarget.Value != targetAnchorId ||
                 (_currentApproach.HasValue && !_approachReached))
             {
                 return false;
@@ -440,7 +485,7 @@ namespace Hearthvale.Agents
                 ReleaseCurrentTarget();
             }
 
-            if (_requestHold)
+            if (_routineHeld)
             {
                 _currentActivity = selectedActivity;
                 _currentTarget = selectedTarget;
@@ -712,6 +757,7 @@ namespace Hearthvale.Agents
 
         private void ReleaseCurrentTarget()
         {
+            EndSlack();
             if (_currentTarget.HasValue)
             {
                 _occupancy.TryRelease(_currentTarget.Value, _npcId);

@@ -2,7 +2,7 @@
 
 一款面向 Windows PC 的 Unity 单机 AI 沙盒社会模拟游戏。玩家可以作为村庄居民参与生活，也可以切到观察模式查看 NPC 的需求、记忆、关系、计划和行为，并向世界投放事件。
 
-> 当前状态：**Phase 2 的运行时、观察相机修复、确定性日常作息、Needs/Utility、五名完整 NPC 行为与中文名册面板已完成；`phase3-llm-provider-dialogue`（2026-12-28）与 `phase3-dialogue-input-approach`（2026-12-30，人工复验通过）均已归档**。正式 Village 恰有 5 名完整 agent（米拉/布兰/塞拉/欧文/托马斯），按疲劳/社交双需求与 Utility 选择 Work/TavernSocial/HomeRest/LeaveRest，酒馆两座先到先得、`anchor.tavern.entrance` 为共享大厅、正式 Routine 有界绕行其他活跃 NPC；欧文 Work `16:00–02:30`、HomeRest `02:30–16:00`、`TavernSocial` 禁用；4 名新 NPC 有 Idle/Walk/Run 动画；1m 净空统一与人工复核 BoxCollider 建筑代理已生效。中文名册面板统一显示真实 NEEDS/ACTIVITY、头像和观察对焦，并已接入纯 C# `Hearthvale.LLM` 的离线 Mock 对话：中文自由输入（TMP InputField + 回车/发送）、四个快捷短语、模型按文本判意图（continue/leave）、独立历史面板（每 NPC 上限 128、主面板最近 3 条 + “… 更早 N 条”）、失败/超时/取消可见与重试、切 NPC/连点/场景重载隔离；仅居民模式可发起对话，超出交谈距离（XZ 2.5 m）时由 `PlayerApproachController` 自动接近后提交（SprintSpeed 4.8、有界失败、最多一次重算、受 WorldClock 暂停/倍率约束），观察/过渡/控制不可用原因经输入框 placeholder 显示；普通对话不修改 NPC 行为或权威世界；赴约候选另由游戏受理和执行。玩家对话另可显式选择 DeepSeek、Ollama 或自动回退，真实模型已于 2027-01-01 通过[负责人验收](docs/evidence/phase3-real-llm-provider/MANUAL_VERIFICATION.md)。NPC 间对话保持离线。工程继续使用 Unity `2022.3.62f3c1`、URP `14.0.12`、Input System `1.14.2` 与 AI Navigation `1.1.7`。
+> 当前状态：**Phase 2 的运行时、观察相机修复、确定性日常作息、Needs/Utility、五名完整 NPC 行为与中文名册面板已完成；`phase3-llm-provider-dialogue`（2026-12-28）与 `phase3-dialogue-input-approach`（2026-12-30，人工复验通过）均已归档**。正式 Village 恰有 5 名完整 agent（米拉/布兰/塞拉/欧文/托马斯），按疲劳/社交双需求与 Utility 选择 Work/TavernSocial/HomeRest/LeaveRest，酒馆两座先到先得、`anchor.tavern.entrance` 为共享大厅、正式 Routine 有界绕行其他活跃 NPC；欧文 Work `16:00–02:30`、HomeRest `02:30–16:00`、`TavernSocial` 禁用；4 名新 NPC 有 Idle/Walk/Run 动画；1m 净空统一与人工复核 BoxCollider 建筑代理已生效。中文名册面板统一显示真实 NEEDS/ACTIVITY、头像和观察对焦，并已接入纯 C# `Hearthvale.LLM` 的离线 Mock 对话：中文自由输入（TMP InputField + 回车/发送）、四个快捷短语、模型按文本判意图（continue/leave）、独立历史面板（每 NPC 上限 128、主面板最近 3 条 + “… 更早 N 条”）、失败/超时/取消可见与重试、切 NPC/连点/场景重载隔离；仅居民模式可发起对话，超出交谈距离（XZ 2.5 m）时由 `PlayerApproachController` 自动接近后提交（SprintSpeed 4.8、有界失败、最多一次重算、受 WorldClock 暂停/倍率约束），观察/过渡/控制不可用原因经输入框 placeholder 显示；普通对话不修改 NPC 行为或权威世界；赴约候选另由游戏受理和执行。玩家对话另可显式选择 DeepSeek、Ollama 或自动回退，真实模型已于 2027-01-01 通过[负责人验收](docs/evidence/phase3-real-llm-provider/MANUAL_VERIFICATION.md)。NPC 间对话保持离线。工程继续使用 Unity `2022.3.62f3c1`、URP `14.0.12`、Input System `1.14.2` 与 AI Navigation `1.1.7`。 **2027-01-02，`phase3-npc-persona-affinity` 已验收并归档**：五名村民拥有独立角色卡与有向好感关系，回复可为一至三句多句并在每轮按角色、心情与处境决定是否愿意继续；主动告别后会进入 15 游戏分钟冷却。村民工作时会按个人节拍原地摸鱼歇息，或按好感权重在村里找人、走近到 4 米内邀请聊天；普通配对仍是 4 米内最近优先。好感只通过 NPC 的语气、理由与是否继续交谈被玩家感知，玩家界面不显示数值；全部关系、审计与会话只在本局内存中，读档持久化仍待后续窗口。
 
 ## 项目目标
 
@@ -112,9 +112,18 @@ Hearthvale/
 1. 使用 Unity Hub 安装或选择 Unity `2022.3.62f3c1`。
 2. 用该版本打开仓库根目录。
 3. 首次打开会重新生成 `Library/` 等本地缓存，这些目录不会进入 Git。
-4. 当前可打开 Village 正式场景，用 WASD 与 Left Shift 操作居民角色，验证昼夜运行时、暂停/恢复、`1x/2x/4x/10x`、Resident/Observer 双模式相机、NPC 导航 Debug UI（NEEDS/ACTIVITY 行，含 VIA）与五名完整 NPC 按疲劳/社交需求 + Utility 选择的活动（工作/酒馆/在家/请假，酒馆先到先得、共享大厅与有界 NPC 绕行）；21 锚点、本地 NavMesh、双模式相机、Needs/Utility 活动、中文 NPC 名册面板（真实 NEEDS/ACTIVITY、头像、观察模式一次性对焦）与离线 Mock 对话（四按钮、来源/意图、失败/重试、按 NPC 隔离的内存历史，旧调试面板仍隐藏）已实现并验收；DeepSeek、Ollama 与自动回退已在 Windows Development Build 联调通过，Behavior Tree、记忆/RAG、通用委托系统与存档仍未实现。
+4. 当前可打开 Village 正式场景，用 WASD 与 Left Shift 操作居民角色，验证昼夜运行时、暂停/恢复、`1x/2x/4x/10x`、Resident/Observer 双模式相机、NPC 导航 Debug UI（NEEDS/ACTIVITY 行，含 VIA）与五名完整 NPC 按疲劳/社交需求 + Utility 选择的活动（工作/酒馆/在家/请假）；21 锚点、本地 NavMesh、双模式相机、Needs/Utility 活动、中文 NPC 名册、离线 Mock 对话和真实服务配置均已实现。窗口 19 已加入五角色卡、多句回复、逐轮意愿与告别冷却、两次沉默补话、规则与真实模型评估、有向好感账本、摸鱼休息/加权找人及 NPC 自主聊天，详见下方玩家说明与 `docs/evidence/phase3-npc-persona-affinity/`。Behavior Tree、长期记忆/RAG、通用委托系统、持久化/存档与完整玩法闭环仍未实现。
 5. 玩家视觉证据入口为 `Tools/Hearthvale/Capture Player Visual Evidence`；自动化运行帧与 GIF 位于 `docs/evidence/phase1-player-controller/`。
 6. 锚点手工摆放辅助：Unity Editor 菜单 Hearthvale/Debug/Show Anchor Placement Overlay 开关 Editor-only Scene 视图叠层，显示本地烘焙 NavMesh 三角面（半透明蓝）、21 锚点世界坐标与 standing/1m 净空通过（绿）/失败（红）标签、以及启用 BoxCollider 轮廓；不写场景/资产/运行时，关闭后无残留（AnchorPlacementOverlay.cs）。
+
+## 玩家可观察的对话与关系
+
+- **人设与多句**　米拉、布兰、塞拉、欧文、托马斯各有独立的性格、喜好、讨厌、说话风格与标签。回复可以是一至三句，但整条仍是一个意图、一条历史和一次回合；角色会按自己的口吻说话，真实模型也可能偶尔出戏。
+- **愿不愿意继续**　每轮都会结合该 NPC 对你的好感、当前疲劳和是否正忙着工作来判断。对方可能继续聊，也可能婉拒或直接告别；真实模型仍可自行决定告别，离线 Mock 则提供确定、可复现的对照。
+- **告别冷却**　对方主动结束或你正常告别后，同一村民会进入 15 模拟秒冷却，即游戏内 15 分钟，期间输入框锁定并提示“对方刚结束交谈，请稍后再聊。”。冷却结束后仍可重新搭话，草稿不会因冷却拦截丢失。
+- **沉默与补话**　聊到一半停下时，NPC 可能分别在沉默 15、30 模拟秒后主动补一句；第二次补话后还会给 15 模拟秒回应时间。连续两次补话都无人回应会扣除少许好感并结束，及时回应一次会小幅回升，同一会话最多奖励一次。
+- **摸鱼与自主社交**　村民在岗时会按各自节拍短暂休息，名册活动会显示“休息/摸鱼”，这不同于离开工作去酒馆或请假。另一些时候他们会按好感权重在村里挑一位合适村民，从当前地点走过去，到 4 米内才发出邀请；途中遇见对方被别人搭话、日程变化或玩家找上门时会自动让路回岗。NPC 之间的台词始终本地离线生成，不调用真实服务。
+- **好感如何被感知**　玩家只需听语气、拒绝理由和对方是否愿意继续。好感没有玩家向数值面板；数值账本、变化依据与开发审计只供开发者调试查看。关系与审计仅保存在当前场景内存，重启或重载恢复定稿初值。
 
 ## 玩家对话配置
 
@@ -150,11 +159,13 @@ DeepSeek 强制 HTTPS，仅允许 `http://127.0.0.1` 或 `http://localhost`（�
 ### 选择与验证
 
 - **离线或回滚**　不设置任何项，或执行 `setx HEARTHVALE_LLM_PROVIDER mock` 后重启。
-- **纯本地 Ollama**　若服务未运行，先执行 `ollama serve`，另开终端执行 `ollama pull qwen2.5:3b`。文件写 `{"provider":"ollama"}` 或执行 `setx HEARTHVALE_LLM_PROVIDER ollama`。404 时检查地址并手动拉取指定模型，游戏不会自动下载。更大显存可用 `OLLAMA_MODEL` 覆盖。两处历史应显示 `PROVIDER · Ollama`。
+- **纯本地 Ollama**　若服务未运行，先执行 `ollama serve`，另开终端执行 `ollama pull qwen2.5:3b`。文件写 `{"provider":"ollama"}` 或执行 `setx HEARTHVALE_LLM_PROVIDER ollama`。404 时检查地址并手动拉取指定模型，游戏不会自动下载。更大显存可用 `OLLAMA_MODEL` 覆盖。两处历史应显示 `PROVIDER · Ollama`。**本地首次加载模型可能超过默认 30 秒时限**，建议先执行 `ollama run qwen2.5:3b` 预热，或设置 `HEARTHVALE_LLM_TIMEOUT_SECONDS=60`。`qwen2.5:3b` 小模型可能做不好结构化评估，或重复同一句台词触发重复校验；完整体验建议使用 DeepSeek 或 `auto`。
 - **DeepSeek**　文件写 `{"provider":"deepseek"}` 或执行 `setx HEARTHVALE_LLM_PROVIDER deepseek`。在 Windows 用户环境变量界面设置 `DEEPSEEK_API_KEY`，也可以仅在仓库外文件中填入 `deepseekApiKey`。勿将真实值粘贴到命令历史、聊天、日志或截图。在居民模式靠近空闲村民发送中文，主面板和独立历史应显示 `PROVIDER · DeepSeek`。
 - **自动切换**　文件写 `{"provider":"auto"}`。有 Key 时优先 DeepSeek，失败可切换到 Ollama，缺 Key 直达 Ollama。两端均失败可手动重试，不自动切到 Mock。单服务模式不会切换。
 
-真实模式会向所选服务发送本次玩家发言、NPC 显示名及职业等最小信息，可能产生费用。auto 可能发给两端。总时限内至多一次切换和一次格式修复。NPC 之间的台词始终离线。
+**真实验证状态**　Editor MCP Automation Driven Smoke 中 DeepSeek 普通问候、伤人话负向评估、普通轮无赴约和冷却重开通过；Ollama `qwen2.5:3b` 的冷启动超时、重复告别校验与结构化评估失败作为已知本地模型限制接受，`auto` 真实联调本轮未执行并由既有假 HTTP 回退测试覆盖，独立 Windows Player 未执行真实服务。记录见 [7.3.md](docs/evidence/phase3-npc-persona-affinity/7.3.md)。
+
+真实模式会向所选服务发送本次玩家发言、当前 NPC 的显示名、职业、角色卡、对当前对象的好感档位、工作与疲劳处境等最小当轮上下文，可能产生费用。真实玩家会话正常结束后，还可能把本会话最近至多 12 条裁剪台词交给最后成功的服务独立评估；系统记录、其他 NPC、其他会话、记忆和账本不会附带发送。评估不可用或非法时保留离线规则结果。auto 可能发给两端，总时限内至多一次切换和一次格式修复。NPC 之间的台词始终离线。
 
 ## 安全与版本控制
 
@@ -166,8 +177,8 @@ DeepSeek 强制 HTTPS，仅允许 `http://127.0.0.1` 或 `http://localhost`（�
 ## 当前已知缺口
 
 - Village 已形成正式场景、六类功能区域、PlayerSpawn、21 个 Transform 锚点、项目 Collider 代理（含人工复核 BoxCollider 建筑代理）、四段安全边界、可操作 Player CharacterController、五名完整可行动 NPC 与本地 NavMesh；玩家通行、21 锚点可达、两桥各自双向与 NPC 导航均已验收。
-- World Runtime 已形成独立于表现层的权威时间与强类型事件基础；玩家移动、NPC 模拟与动画由 WorldClock 的暂停/倍率驱动，Resident/Observer 双模式相机已实现并验收；五名 NPC 均按疲劳/社交需求 + Utility 选择四类活动（工作/酒馆/在家/请假）；酒馆两座先到先得、入口共享大厅、目标实时刷新、正式 Routine 有界 NPC 绕行；Needs 仅 2 项且不持久化；本地 3b 模型可能生成出戏或重复的台词，好感度、存档、经济/委托与完整玩法闭环尚未实现。
+- World Runtime 已形成独立于表现层的权威时间与强类型事件基础；玩家移动、NPC 模拟与动画由 WorldClock 的暂停/倍率驱动，Resident/Observer 双模式相机已实现并验收；五名 NPC 均按疲劳/社交需求 + Utility 选择四类活动（工作/酒馆/在家/请假）；酒馆两座先到先得、入口共享大厅、目标实时刷新、正式 Routine 有界 NPC 绕行；Needs 仅 2 项且不持久化；人设、好感账本、意愿/补话、摸鱼与 NPC 社交已实现并在场景内存运行，重载后恢复定稿初值；本地 3b 模型体验有限，存档、经济/委托、长期记忆与完整玩法闭环尚未实现。
 - AI Navigation `1.1.7` 已安装并验证；Newtonsoft.Json 与 SQLite 尚未安装。
 - 本次 Windows Development Build 与离线启动检查记录见 `docs/evidence/phase3-real-llm-provider/TEST_RESULTS.md`。
-- 五名完整 NPC、21 锚点、本地 NavMesh、双模式相机、确定性日常作息、Needs/Utility 活动、共享酒馆大厅、有界 NPC 绕行、中文 NPC 名册面板与离线 Mock LLM 对话（`Hearthvale.LLM`、调度器、校验/重试、每 NPC 内存历史 128、四快捷短语 + 中文自由输入、独立历史面板、靠近才能对话与自动接近）已实现并验收；Needs 仅 2 项且不持久化，对话默认 Mock，真实服务需显式开启。Behavior Tree、真实行为委托与完整玩法闭环仍未实现。FPS、Draw Call 与 GPU Frame Time 尚未测量。
+- 五名完整 NPC、21 锚点、本地 NavMesh、双模式相机、确定性日常作息、Needs/Utility 活动、共享酒馆大厅、有界 NPC 绕行、中文 NPC 名册与对话（`Hearthvale.LLM`、调度器、校验/修复、每 NPC 内存历史 128、多句、四快捷短语 + 中文自由输入、独立历史面板、自动接近、公开赴约、DeepSeek/Ollama）均已实现，窗口 19 的人设、好感、补话、评估、摸鱼与自主聊天已验收归档。Needs、关系、审计与会话均只驻留场景内存，对话默认离线 Mock，真实服务需显式开启。Behavior Tree、长期反思/记忆、存档读档与经济/完整委托仍未实现。FPS、Draw Call 与 GPU Frame Time 尚未测量。
 

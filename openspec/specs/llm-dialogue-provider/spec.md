@@ -8,11 +8,11 @@
 
 ### Requirement: Offline Mock provider is deterministic, replaceable, and truthfully identified
 
-系统 SHALL 通过可替换的 Provider 契约发起对话生成，玩家对话默认启用离线确定性 Mock，仅显式选择真实模式才可按配置访问 DeepSeek 或 Ollama。Mock 和 NPC↔NPC 同步台词来源 MUST NOT 发起真实网络请求、读取 API Key 或伪装为真实 LLM。每个 Provider 结果 MUST 暴露稳定的 Provider 标识及来源类型（Mock 或外部 Provider），供历史与 UI 原样标注。Provider 请求 MUST 携带玩家本次发言文本（自由输入或快捷短语固定台词）与可选的快捷选项提示，且不得由提示决定意图。Mock Provider MUST 支持测试注入延迟/阻塞、超时、取消协作、异常和非法输出，并按脚本顺序产生确定性结果。
+系统 SHALL 通过可替换的 Provider 契约发起对话生成，玩家对话默认启用离线确定性 Mock，仅显式选择真实模式才可按配置访问 DeepSeek 或 Ollama。Mock 和 NPC↔NPC 同步台词来源 MUST NOT 发起真实网络请求、读取 API Key 或伪装为真实 LLM。每个 Provider 结果 MUST 暴露稳定的 Provider 标识及来源类型（Mock 或外部 Provider），供历史与 UI 原样标注。玩家发言轮次的 Provider 请求 MUST 携带玩家本次发言文本（自由输入或快捷短语固定台词）与可选的快捷选项提示，且不得由提示决定意图。补话 MUST 使用独立的无玩家发言轮次，不填造玩家台词或快捷提示。Mock Provider MUST 支持测试注入延迟/阻塞、超时、取消协作、异常和非法输出，并按脚本顺序产生确定性结果。
 
 #### Scenario: Default Mock dialogue is offline and deterministic
 
-- **WHEN** 两个全新运行实例以相同身份、相同玩家输入文本和相同调用顺序使用默认 Mock Provider
+- **WHEN** 两个全新运行实例以相同身份、角色卡、意愿判定、相同玩家输入文本和相同调用顺序使用默认 Mock Provider
 - **THEN** 两次返回的原始结果序列相同，整个过程不创建网络客户端、不读取 API Key，且结果来源标记为 Mock
 
 #### Scenario: Mock behavior is injectable for failure paths
@@ -24,6 +24,11 @@
 
 - **WHEN** 消费者读取任一成功或失败结果
 - **THEN** 结果包含稳定 Provider 标识与 Mock/外部来源类型；Mock 结果明确标注为 Mock，外部结果标注实际服务，未调用服务的调度或配置失败只标明对应阶段，不伪造调用来源
+
+#### Scenario: Mock follows the current speaker
+
+- **WHEN** 五人分别进入首轮、补话与要求结束轮次
+- **THEN** 离线模板按本人风格和语气档位输出，补话可追问、换题或告别，命中时按当前原因婉拒或告别，无网络和假玩家行。
 
 ### Requirement: Asynchronous scheduling is bounded, main-thread safe, and lifecycle complete
 
@@ -61,36 +66,46 @@
 
 ### Requirement: Structured dialogue responses are strictly validated before display
 
-Provider 返回的原始内容 SHALL 在显示或写入历史前解析为带有必填 `text`（字符串）与 `intent`（`continue` 或 `leave`）的 JSON 对象。只有启用赴约能力的玩家自由文本轮次允许额外包含可选 `request` 对象；该对象 MUST 恰含字符串 `type`（仅 `go_to`）与 `place`（游戏提供的规范公开地点键，精确匹配）。缺省表示普通对话。快捷短语和 NPC↔NPC 台词仍只接受双字段契约。解析与校验 MUST：限制原始载荷不超过 4,096 个字符；拒绝缺失、重复或额外字段、错误类型与非法 JSON；去除首尾空白；仅清除一个与当前 NPC 名字匹配且后接 `:` 或 `：` 的角色名前缀；清理后的台词 MUST 为 1–200 个 Unicode 文本元素；拒绝换行/控制字符、ASCII 或中文括号以及星号动作标记；拒绝与同一 NPC 最近 `3` 条成功 NPC 台词规范化后完全相同的文本。重复规范化 MUST 忽略大小写、空白、标点与符号，不进行语义相似度判断。
+发布前 MUST 严格校验 ≤4096 字符的 JSON 对象，必含字符串 `text` 和 `intent`（`continue` 或 `leave`）。仅启用赴约的玩家自由文本轮可另含 `request` 或 `requestDeclined:true`，两者互斥。台词清理后须为 1–300 个 Unicode 文本元素、一至三句，禁止动作、括号、换行、控制字符与最近三条自身成功台词的规范化重复。
 
 #### Scenario: Valid structured response is accepted and cleaned
 
 - **WHEN** Provider 返回 `{"text":"米拉：你好，旅行者。","intent":"continue"}` 且当前 NPC 名为米拉
-- **THEN** 校验通过，显示文本为 `你好，旅行者。`，意图为 `continue`
+- **THEN** 先检查控制字符，再去首尾空白，仅清除一个与本人名字匹配且后接 `:` 或 `：` 的前缀并再次去首尾空白。校验通过，显示文本为 `你好，旅行者。`，意图为 `continue`
 
 #### Scenario: Length and field contract are enforced
 
-- **WHEN** 响应为空文本、超过 200 个文本元素、缺少字段、包含额外字段、重复字段、非法 JSON、`intent` 非 `continue`/`leave` 或原始载荷超过 4,096 字符
+- **WHEN** 响应为空文本、超过 300 个文本元素、缺少字段、包含额外字段、重复字段、非法 JSON、`intent` 非 `continue`/`leave` 或原始载荷超过 4,096 字符
 - **THEN** 响应被拒绝并给出对应结构化校验错误，不截断成伪合法台词，也不进入 NPC 对话历史
 
 #### Scenario: Stage directions and controls are rejected
 
-- **WHEN** 清理后的文本包含 `()`、`[]`、`{}`、`（）`、`［］`、`【】`、星号动作标记或换行/控制字符
+- **WHEN** 台词原文（含首尾）或清理后的文本包含 `()`、`[]`、`{}`、`（）`、`［］`、`【】`、星号动作标记或换行/控制字符
 - **THEN** 校验失败并报告可见的非法输出原因，不把动作描写显示为说话台词
 
 #### Scenario: Recent duplicate own reply is rejected
 
 - **WHEN** 候选台词与同一 NPC 最近 3 条成功 NPC 台词之一在忽略大小写、空白、标点和符号后完全相同
-- **THEN** 校验以 `DuplicateOwnReply` 失败；语义相似但规范化文本不同的台词不因本规则被拒绝
+- **THEN** 校验以 `DuplicateOwnReply` 失败；不做语义相似度判断，语义相似但规范化文本不同的台词不因本规则被拒绝
 
 #### Scenario: RP01 The optional request is strictly parsed
 
 - **WHEN** 同一有效自由文本轮次分别收到旧双字段 JSON、合法的 `{"text":"我可以去井边等你。","intent":"continue","request":{"type":"go_to","place":"market_well"}}`，以及带 null、数组、缺失/额外/重复嵌套字段、错型、未知 type/place 或附加时长的版本
-- **THEN** 旧回复有效但不产生候选，只有合法对象产生候选，其余返回结构化非法输出错误。未启用能力的轮次即使收到同一合法对象也以非法输出处理
+- **THEN** 旧回复有效但不产生候选。request 必须恰含两个字符串 type（仅 go_to）和 place（精确匹配游戏提供的规范公开键），只有合法对象产生候选，其余返回结构化非法输出错误。未启用能力的轮次即使收到同一合法对象也以非法输出处理
+
+#### Scenario: Multi-sentence replies remain a single message
+
+- **WHEN** 分别输入 200、201、300、301 个文本元素，包含组合字符及合法两句或三句，再测四句或边缘换行
+- **THEN** 按 。？！.?! 分隔非空句段，连续终止符只算一处，末尾非空段也计数。前三个长度通过，后一个长度、四句及换行失败。通过的每条仅追加一条消息，整条参与最近三条去重，不分气泡。
+
+#### Scenario: A declined proposal is explicit
+
+- **WHEN** 可赴约自由文本收到 true 婉拒标记，或收到 false、字符串、null、重复、和 request 并存、快捷短语、补话、NPC 间台词等无权限轮次带标记
+- **THEN** 仅首种合法，产生婉拒信号而无地点执行，其余均非法。
 
 ### Requirement: Invalid output receives at most one repair attempt and failures stay explicit
 
-仅结构化解析或校验失败 MAY 触发一次自动修复重试，单请求最多 `2` 个逻辑生成轮次（首次与修复），单服务最多调用两次，`auto` 可额外进行一次单向服务切换，全链最多三次实际调用；重试 MUST 使用同一总超时预算和通用校验错误反馈，不得向 Provider 增加记忆、好感度或完整历史。修复台词仍非法时 MUST 以 `InvalidOutput` 可见失败结算，不发布非法台词、不伪造正常模型回复，也不使用冒充正常回复的固定兜底。不可用与传输超时 MUST NOT 触发同服务重发，只有 `auto` 中 DeepSeek 失败且尚有余量时才允许换用 Ollama。总超时、取消、释放和意外程序异常 MUST NOT 自动重试或回退，允许调用方稍后发起新请求。
+仅结构化解析或校验失败 MAY 触发一次自动修复重试，单请求最多 `2` 个逻辑生成轮次（首次与修复），单服务最多调用两次，`auto` 可额外进行一次单向服务切换，全链最多三次实际调用；重试 MUST 使用同一总超时预算和通用校验错误反馈，保持原角色卡、对象好感与档位、工作和疲劳档、补话上下文与意愿指令不变，不重掷，不增加记忆、旧输出或历史。修复台词仍非法时 MUST 以 `InvalidOutput` 可见失败结算，不发布非法台词、不伪造正常模型回复，也不使用冒充正常回复的固定兜底。不可用与传输超时 MUST NOT 触发同服务重发，只有 `auto` 中 DeepSeek 失败且尚有余量时才允许换用 Ollama。总超时、取消、释放和意外程序异常 MUST NOT 自动重试或回退，允许调用方稍后发起新请求。
 
 #### Scenario: One repair recovers invalid output
 
@@ -109,12 +124,12 @@ Provider 返回的原始内容 SHALL 在显示或写入历史前解析为带有�
 
 #### Scenario: RP02 An illegal destination cannot publish a promise
 
-- **WHEN** Provider 返回「好，我这就去」并附白名单外目的地，修复轮分别返回合法对象、仍非法的对象或省略 request 的普通回复
+- **WHEN** Provider 返回「好，我这就去」并附白名单外目的地，修复轮分别返回合法对象、仍非法的对象或省略 request 的普通回复或仅带婉拒标记的回复
 - **THEN** 只对合法对象继续游戏受理；非法首轮台词从不发布。其余修复结果以已有 `InvalidOutput` 结算，不显示 NPC 承诺、不创建行为，原总预算耗尽则以 `Timeout` 结算
 
 ### Requirement: Per-NPC dialogue history is isolated, bounded, and in-memory only
 
-每个 NPC SHALL 拥有按稳定 `NpcId` 隔离的内存历史；每条记录 MUST 包含唯一消息标识、说话者（玩家/本 NPC/其他 NPC/系统）、文本、意图（`continue`/`leave`/无）、来源（快捷短语、自由输入、Provider 标识与类型或 NPC 对话）、追加时的权威世界时间快照，以及失败时的结构化失败分类与原因；NPC↔NPC 记录还 MUST 标注对方 `NpcId` 与显示名。每 NPC 默认最多保留 `128` 条记录，超出时移除最旧记录；完整内存历史 MUST 可被历史面板读取。历史 MUST NOT 持久化、写入数据库或成为 Needs/Utility/日程/导航/认知输入。玩家对话发给 Provider 的上下文 MUST 仅包含 NPC 显示名、职业、玩家本次发言文本、可选快捷选项提示、尝试序号及通用修复反馈，启用了赴约能力的轮次另允许公开地点键与中文称呼及候选格式说明；NPC↔NPC 台词来源的上下文仅包含双方显示名/职业与上一句（如有）；二者均不包含历史、记忆或好感度。
+每个 NPC SHALL 拥有按稳定 `NpcId` 隔离的内存历史；每条记录 MUST 包含唯一消息标识、说话者（玩家/本 NPC/其他 NPC/系统）、文本、意图（`continue`/`leave`/无）、来源（快捷短语、自由输入、Provider 标识与类型或 NPC 对话）、追加时的权威世界时间快照，以及失败时的结构化失败分类与原因；NPC↔NPC 记录还 MUST 标注对方 `NpcId` 与显示名。每 NPC 默认最多保留 `128` 条记录，超出时移除最旧记录；完整内存历史 MUST 可被历史面板读取。历史 MUST NOT 持久化、写入数据库或成为 Needs/Utility/日程/导航/认知输入。回复、修复和补话 MUST 仅使用当前角色和互动白名单，禁止发送历史。NPC 间同步 Mock 仅取双方身份、上一句、当前说话者风格、意愿结果和本地去重所需数据。唯一历史例外为真实玩家会话结束时单独评估。
 
 #### Scenario: Different NPC histories never mix
 
@@ -128,8 +143,13 @@ Provider 返回的原始内容 SHALL 在显示或写入历史前解析为带有�
 
 #### Scenario: Provider receives no memory or affection context
 
+- **WHEN** 检查独立结束评估的输入，或检查任何回复轮次对非当前对象的数据隔离
+- **THEN** 评估仅有裁剪发言，无记忆或好感上下文。回复轮次仍禁记忆、其他关系及账本，仅放行本人对当前对象的值与语气档。
+
+#### Scenario: Reply context contains only the current persona and interaction
+
 - **WHEN** 检查任一首次请求、重复请求与校验修复请求的 Provider 输入
-- **THEN** 仅存在 NPC 显示名、职业、玩家本次发言文本、可选快捷选项提示、尝试序号与通用校验反馈，启用赴约能力时另有公开地点键、中文称呼与候选格式说明；不存在历史台词、其他 NPC 数据、记忆、好感度或世界状态快照
+- **THEN** 仅有公共规则、本人显示名、职业、性格、喜欢、讨厌、风格、自身标签、对当前对象的好感值与语气档、工作标志、疲劳档位和命中要求与原因（如有），以及本次玩家发言、可选快捷提示、尝试序号、通用反馈。可赴约轮另有规范公开键、中文称呼及候选/婉拒格式。补话用沉默秒数与指令替代玩家输入。无历史、记忆、其他人资料、概率公式、初值、完整账本或世界快照。
 
 #### Scenario: History is bounded and non-persistent
 
@@ -151,9 +171,14 @@ Provider 返回的原始内容 SHALL 在显示或写入历史前解析为带有�
 - **WHEN** 一名 NPC 同时拥有玩家对话与 NPC↔NPC 记录且总数超过 128 条
 - **THEN** 记录仍按该 `NpcId` 单列隔离并只保留最近 128 条，不影响其他 NPC 的历史
 
+#### Scenario: Post-session evaluation is the sole history exception
+
+- **WHEN** 真实玩家交谈结束且有有效外部回复，检查独立评估和下一次回复
+- **THEN** 仅评估可读本会话最近至多 12 条过滤后的玩家及本 NPC 台词，排除其他 NPC、System、敏感内容和其它会话。下一轮回复仍无历史，审计不回填历史。
+
 ### Requirement: Stale, duplicate, or cross-session completions cannot be committed
 
-每个请求 SHALL 携带不可变 `NpcId`、会话实例标识、会话修订号和唯一请求标识。完成结果 MUST 仅在所有者线程上、且三项元数据仍匹配该 NPC 当前待处理请求时提交；切换当前选中 NPC 不改变原请求的归属。正式面板的玩家轮次随原绑定失效而取消，取消记录只提交到原 `NpcId`。独立调用方的有效结果仍只提交到原 `NpcId`。被新请求取代、已取消、已超时、重复交付或来自旧场景/旧运行实例的结果 MUST 被丢弃且不得重复追加记录或更新当前选中 NPC 的历史。
+玩家发言、补话与独立评估各请求 SHALL 携带不可变 `NpcId`、会话实例标识、会话修订号和唯一请求标识。完成结果 MUST 仅在所有者线程上、且全部元数据及交谈代次仍匹配该 NPC 当前待处理轮次或独立封存的评估令牌时提交；切换当前选中 NPC 不改变原请求的归属。正式面板的玩家轮次随原绑定失效而取消，取消记录只提交到原 `NpcId`。独立调用方的有效结果仍只提交到原 `NpcId`。被新请求取代、已取消、已超时、重复交付或来自旧场景/旧运行实例的结果 MUST 被丢弃且不得重复追加记录或更新当前选中 NPC 的历史。
 
 #### Scenario: New request supersedes older completion
 
@@ -175,19 +200,24 @@ Provider 返回的原始内容 SHALL 在显示或写入历史前解析为带有�
 - **WHEN** 同一请求终态被重复排空或重复提交
 - **THEN** 仅第一次有效提交生效，消息标识防止产生重复历史条目
 
+#### Scenario: Evaluation cannot supersede a turn
+
+- **WHEN** 结束释放绑定，随后切人、换对象实例、重开会话或卸载，再交付旧评估
+- **THEN** 正常结束允许独立评估，后续失效则丢弃。评估不占玩家轮次、不覆盖新 pending、不写对话历史。
+
 ### Requirement: Dialogue execution never mutates the authoritative world or NPC simulation
 
-对话请求提交、Provider 执行、响应校验、历史写入和 UI 展示 SHALL 只读取身份/时间快照并更新对话区内存状态；MUST NOT 调用或修改 `WorldClock`、`WorldRuntimeSession`、Needs/Utility、日程、导航、锚点占用、NPC 或相机、玩家 Transform。发起对话前的玩家自动接近由 `dialogue-approach` 能力单独规定，仅经玩家 `CharacterController` 移动玩家自身，不属于本能力的对话请求链路。仅启用了赴约能力的自由文本轮次可在发布台词前交付经结构校验的候选，候选由 `npc-request-execution` 另行受理、调度与执行；对话层 MUST NOT 下发权威动作。结构化 `intent` 仅作为对话数据记录，`leave` MUST NOT 关闭行为、移动 NPC 或执行任何动作。
+对话请求提交、Provider 执行、响应校验、历史写入和 UI 展示 SHALL 只读取经授权的当轮快照并更新对话区内存状态；MUST NOT 调用或修改 `WorldClock`、`WorldRuntimeSession`、Needs/Utility、日程、导航、锚点占用、NPC 或相机、玩家 Transform。发起对话前的玩家自动接近由 `dialogue-approach` 能力单独规定，仅经玩家 `CharacterController` 移动玩家自身，不属于本能力的对话请求链路。仅启用了赴约能力的自由文本轮次可在发布台词前交付经结构校验的候选，候选由 `npc-request-execution` 另行受理、调度与执行；对话层 MUST NOT 下发权威动作。有效 leave MUST 终止会话。对话层仅交付事件，间歇让路、赴约仲裁和好感结算由游戏独占，评估仅提议增量。
 
 #### Scenario: Paused simulation remains untouched by dialogue
 
 - **WHEN** 世界暂停且五名 NPC 位置、需求、活动、导航、占用和时钟快照固定时，玩家为任一 NPC 完成成功、失败和取消对话
-- **THEN** 上述所有权威状态与快照保持不变，只有对应 NPC 的内存对话历史与面板文本变化
+- **THEN** 上述所有权威状态与快照保持不变，允许会话和账本结算，模拟计时与移动保持冻结
 
 #### Scenario: Running simulation receives no dialogue-driven command
 
 - **WHEN** 世界以任意批准倍率运行且玩家点击全部快捷短语并发送自由文本，其中 Mock 返回不含赴约候选的 `continue` 或 `leave`
-- **THEN** 对话链路不提交新的日程、Utility 或导航命令，不改变 NPC 移动/动画所有权；NPC 仅继续其原有模拟行为
+- **THEN** 对话链路不提交新的日程、Utility 或导航命令，不改变 NPC 移动/动画所有权；成功提交引起的摸鱼让路或赴约中断仅由游戏按对应规格执行，其余模拟继续
 
 #### Scenario: Dialogue remains available while world time is paused
 
@@ -196,22 +226,27 @@ Provider 返回的原始内容 SHALL 在显示或写入历史前解析为带有�
 
 ### Requirement: Dialogue intent is decided by the model response, not by the input control
 
-`continue` 或 `leave` 意图 MUST 只来自模型的结构化响应；快捷短语按钮、输入框或任何 UI 控件 MUST NOT 写死、覆盖或推断意图。默认 Mock Provider MUST 按玩家输入文本确定性判定：包含批准的告别词（如“再见”“拜拜”“告辞”“回头见”“先走了”“下次见”“晚安”）时返回 `leave`，其余返回 `continue`；快捷选项提示仅作为上下文提示，不得强制意图。意图仍只作为对话数据记录，不执行任何行为。
+`continue` 或 `leave` 意图 MUST 只来自模型的结构化响应；快捷短语按钮、输入框或任何 UI 控件 MUST NOT 写死、覆盖或推断意图。每轮可主动 leave，命中骰时要求按真实原因拒绝或结束。未命中时的默认 Mock 玩家发言轮 MUST 按玩家输入文本确定性判定：包含批准的告别词（如“再见”“拜拜”“告辞”“回头见”“先走了”“下次见”“晚安”）时返回 `leave`，其余返回 `continue`；快捷选项提示仅作为上下文提示，不得强制意图。有效 leave MUST 结清旧会话，系统沉默收尾只标 System，不能伪称模型意图。
 
 #### Scenario: Intent comes from the model response for quick phrases and free text
 
-- **WHEN** 玩家点击“告别”快捷短语（固定台词含告别词）或发送含告别词的合法自由文本，随后再点击“打招呼”或发送不含告别词的合法文本
+- **WHEN** 在未命中时玩家点击“告别”快捷短语（固定台词含告别词）或发送含告别词的合法自由文本，随后在冷却结束后的新会话再点击“打招呼”或发送不含告别词的合法文本
 - **THEN** Mock 对前者返回 `leave`、对后者返回 `continue`，面板显示模型返回的意图而不是由控件类型决定
 
 #### Scenario: Quick option hint never forces the intent
 
-- **WHEN** 玩家输入不含告别词的合法文本，即使请求附带“告别”快捷选项提示
+- **WHEN** 在未命中时玩家输入不含告别词的合法文本，即使请求附带“告别”快捷选项提示
 - **THEN** Mock 返回 `continue`，面板显示“继续”意图
 
 #### Scenario: Model intent is recorded but never executed
 
-- **WHEN** 任一 Provider 响应返回 `intent` 为 `leave`
-- **THEN** 该意图只记录在对话历史与显示中，不关闭对话、不移动 NPC、不改变任何 NPC 行为或世界状态
+- **WHEN** 单独验证 Provider 与校验器返回 leave、continue 或附带候选的结构化意图
+- **THEN** 模型层只记录和交付结果，无权直接执行动作、释放导航、修改世界或写账本。合法 leave 的结束语义由游戏在复核归属后落实。
+
+#### Scenario: A valid leave ends the bound conversation once
+
+- **WHEN** 有效玩家会话的 Provider 响应返回 `intent` 为 `leave`
+- **THEN** 保留意图并仅追加一次固定结束 System，释放绑定，锁定旧会话并进入 15 模拟秒冷却，不直接移动 NPC。
 
 ### Requirement: Player free-text input is validated before submission
 
@@ -244,7 +279,7 @@ Provider 返回的原始内容 SHALL 在显示或写入历史前解析为带有�
 
 ### Requirement: NPC-to-NPC line source is a synchronous mock seam reusing structured validation, to be extended to async for real LLM
 
-NPC↔NPC 台词 SHALL 由一个台词来源 seam 产生：本 Change 为**同步**离线确定性 Mock 实现，不联网、不读 API Key。每句原始输出 MUST 先经与玩家对话相同的结构化校验（`4,096` 字符、`1–200` 文本元素、拒绝括号/动作/控制字符、最近自身台词去重）后才写入历史或显示；非法/失败 MUST 以可见结果结算，MUST NOT 发布伪造台词。默认 Mock 台词来源 MUST 从确定性起点顺序尝试模板并避开说话者最近自身台词（同输入同输出，无随机/时钟/网络）；全部模板重复时 MUST 如实失败。真实 LLM 需异步请求/完成，未来 LLM Change MUST 把该 seam 扩展为异步（或包装 `LLMDialogueScheduler`），期间 director 节拍与世界规则保持不变。
+NPC↔NPC 台词 SHALL 由一个台词来源 seam 产生：本 Change 为**同步**离线确定性 Mock 实现，不联网、不读 API Key。意愿命中时 MUST 使用真实原因的提前 leave 模板，否则保留原关闭轮次。每轮原始输出 MUST 先经与玩家对话相同的结构化校验（`4,096` 字符、`1–300` 文本元素、拒绝括号/动作/控制字符、最近自身台词去重）后才写入历史或显示；非法/失败 MUST 以可见结果结算，MUST NOT 发布伪造台词。默认 Mock 台词来源 MUST 从确定性起点顺序尝试模板并避开说话者最近自身台词（同输入同输出，无随机/时钟/网络）；全部模板重复时 MUST 如实失败。真实 LLM 需异步请求/完成，未来 LLM Change MUST 把该 seam 扩展为异步（或包装 `LLMDialogueScheduler`），期间 director 节拍与世界规则保持不变。
 
 #### Scenario: Deterministic offline lines are produced and validated
 
@@ -317,7 +352,7 @@ NPC↔NPC 台词 SHALL 由一个台词来源 seam 产生：本 Change 为**同�
 
 ### Requirement: Both external providers use a minimal non-streaming chat contract
 
-真实玩家对话 MUST 使用 UTF-8 JSON POST，携带 model、中文 system 和 user 两条 messages、`stream=false`、`temperature=0.3`，不含 stop 或工具。仅取成功响应首个 `choices[0].message.content` 的非空字符串，按结构化玩家响应契约严格校验 `text`、`intent` 及能力允许时的可选 `request`，意图必须二选一。外层错误和内层非法内容 MUST NOT 作为台词提交。
+真实玩家回复与补话 MUST 使用 UTF-8 JSON POST，携带 model、中文 system 和 user 两条 messages、`stream=false`、`temperature=0.3`，不含 stop 或工具。仅取成功响应首个 `choices[0].message.content` 的非空字符串，按结构化玩家响应契约严格校验 `text`、`intent` 及能力允许时的互斥可选 `request` 或 `requestDeclined:true`，意图必须二选一。外层错误和内层非法内容 MUST NOT 作为台词提交。
 
 #### Scenario: Only explicit local proxies may use cleartext DeepSeek
 
@@ -327,7 +362,7 @@ NPC↔NPC 台词 SHALL 由一个台词来源 seam 产生：本 Change 为**同�
 #### Scenario: Intent remains a model decision
 
 - **WHEN** 玩家自由发言或使用快捷短语
-- **THEN** system 同时给出 continue 和 leave 的 JSON 示例，说明玩家告别或结束对话时必须 leave，否则 continue。不得追加意图提示字段、关键词覆盖或语义重试
+- **THEN** system 同时给出 continue 和 leave 的 JSON 示例，要求玩家告别时 leave，其他轮次可继续或主动 leave，意愿命中时明确要求按真实原因拒绝或结束。快捷提示不可覆盖意图，不用本地关键词改判或语义重试
 
 #### Scenario: DeepSeek request uses its selected model and per-request authentication
 
@@ -341,8 +376,13 @@ NPC↔NPC 台词 SHALL 由一个台词来源 seam 产生：本 Change 为**同�
 
 #### Scenario: The prompt has only the current turn and generic repair feedback
 
+- **WHEN** 已有其他轮次的台词和一次非法输出，检查修复与回退时的对话内容
+- **THEN** 除固定公共契约、当前角色卡及当轮获准互动字段外，仅发送本轮数据、尝试号与通用反馈，不带旧消息、旧输出或评估文本。
+
+#### Scenario: One shared contract scopes persona and current-turn data
+
 - **WHEN** 已有混合历史的 NPC 收到带引号的中文自由文本或快捷短语，并发生修复
-- **THEN** 中文提示只含固定输出约束、该 NPC 显示名及职业、本次发言、可选快捷提示、尝试号和通用反馈码；启用赴约能力时仅增补可选候选结构和允许的公开地点键及称呼。玩家文本作为数据保真传递，提示不决定意图，两轮均无旧输出、最近台词、记忆、好感度、其他 NPC 或世界快照
+- **THEN** system 由一份公共 JSON、长度与禁用项规则、当前 NPC 角色卡、当前对象好感与语气档、工作标志、疲劳档和适用的意愿指令组成。user 保真传递本轮发言、可选快捷提示、尝试号、通用反馈及已启用的公开赴约能力。首轮与修复均无旧输出、最近台词、记忆、其他 NPC 或世界快照。
 
 #### Scenario: Malformed envelopes cannot supply dialogue
 
@@ -351,8 +391,18 @@ NPC↔NPC 台词 SHALL 由一个台词来源 seam 产生：本 Change 为**同�
 
 #### Scenario: Only strictly valid inner content is committed
 
-- **WHEN** 首项为非空字符串但含代码围栏、超 4096 字符、额外动作字段、非法意图、清理后不在 1–200 文本元素内、控制符、括号、星号动作或最近三条自身重复
+- **WHEN** 首项为非空字符串但含代码围栏、超 4096 字符、额外动作字段、非法意图、清理后不在 1–300 文本元素内、控制符、括号、星号动作或最近三条自身重复
 - **THEN** 原内容被拒绝，仅允许一次修复。合法回复按既有规则清理名字前缀；含候选回复需先经过游戏受理裁决，`leave` 不触发任何世界指令
+
+#### Scenario: Silence is a separate input
+
+- **WHEN** 已绑定玩家沉默 X 模拟秒触发补话
+- **THEN** 明确说明“玩家已沉默 X 秒，可追问、换话题，或不想聊了可以告别”，无玩家原话、快捷提示或赴约能力。仍用相同校验、总截止点、取消与一次修复。
+
+#### Scenario: Evaluation has its own response contract
+
+- **WHEN** 真实服务结束评估返回合法或损坏的结果
+- **THEN** 同一安全传输边界下由最后成功服务独立调用一次，只收整数 delta 与短 reason，按 npc-persona-affinity 裁决。无修复、无回退、无玩家可见失败，不能当作回复。
 
 ### Requirement: Auto fails over once within the original deadline
 
@@ -423,9 +473,14 @@ NPC↔NPC 台词 SHALL 由一个台词来源 seam 产生：本 Change 为**同�
 
 ### Requirement: Offline Mock offers deterministic public destination proposals
 
-启用赴约能力的自由文本 MUST 有确定性的离线识别，依据玩家本次发言及批准的地点键产生结构化候选。快捷提示不得强制候选或意图。Mock 来源标签 MUST 如实呈现，脚本注入的失败路径继续可用。
+未命中拒绝要求且启用赴约能力的自由文本 MUST 有确定性的离线识别，依据玩家本次发言及批准的地点键产生结构化候选。快捷提示不得强制候选或意图。Mock 来源标签 MUST 如实呈现，脚本注入的失败路径继续可用。
 
 #### Scenario: RP03 Offline Mock recognizes simple unambiguous requests
 
-- **WHEN** 使用同一 Mock 初始状态和相同的启用轮次，多次发送「请去酒馆等我」或「去井边待一会儿」，并测试无等待表达、否定、同时命中两处以及没有候选能力的轮次
+- **WHEN** 未命中拒绝要求且使用同一 Mock 初始状态和相同的启用轮次，多次发送「请去酒馆等我」或「去井边待一会儿」，并测试无等待表达、否定、同时命中两处以及没有候选能力的轮次
 - **THEN** 前两种分别稳定输出 `go_to/tavern` 和 `go_to/market_well`，其余没有候选；全程无需网络或密钥，普通意图规则和 Mock 来源仍准确
+
+#### Scenario: Mock can explicitly decline
+
+- **WHEN** Mock 识别酒馆邀约且意愿骰命中
+- **THEN** 返回含真实原因和 requestDeclined:true 的告别，不输出 request 或承诺，不改变既有请求。

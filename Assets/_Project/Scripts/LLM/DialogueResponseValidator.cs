@@ -72,6 +72,18 @@ namespace Hearthvale.LLM
                     out error, out failureReason);
             }
 
+            for (var index = 0; index < text.Length; index++)
+            {
+                var character = text[index];
+                var category = CharUnicodeInfo.GetUnicodeCategory(character);
+                if (char.IsControl(character) || category == UnicodeCategory.LineSeparator ||
+                    category == UnicodeCategory.ParagraphSeparator)
+                {
+                    return Fail(DialogueValidationError.ControlCharacter, "Dialogue text contains control characters.", out response,
+                        out error, out failureReason);
+                }
+            }
+
             text = (text ?? string.Empty).Trim();
             var displayName = profile.DisplayName != null ? profile.DisplayName.Trim() : string.Empty;
             if (displayName.Length > 0 && text.Length > displayName.Length &&
@@ -97,17 +109,20 @@ namespace Hearthvale.LLM
                     out error, out failureReason);
             }
 
-            for (var index = 0; index < text.Length; index++)
+            int sentences = 0;
+            bool content = false;
+            foreach (char ch in text)
             {
-                var character = text[index];
-                var category = CharUnicodeInfo.GetUnicodeCategory(character);
-                if (char.IsControl(character) || category == UnicodeCategory.LineSeparator ||
-                    category == UnicodeCategory.ParagraphSeparator)
+                if ("。？！.?!".IndexOf(ch) >= 0)
                 {
-                    return Fail(DialogueValidationError.ControlCharacter, "Dialogue text contains control characters.", out response,
-                        out error, out failureReason);
+                    if (content) sentences++;
+                    content = false;
                 }
+                else if (!char.IsWhiteSpace(ch)) content = true;
             }
+            if (sentences + (content ? 1 : 0) > 3)
+                return Fail(DialogueValidationError.TooLong, "At most three sentences.", out response,
+                    out error, out failureReason);
 
             if (text.IndexOfAny(RejectedBracketCharacters) >= 0 || text.IndexOf('*') >= 0)
             {
@@ -132,7 +147,7 @@ namespace Hearthvale.LLM
             var parsedIntent = string.Equals(intent, "leave", StringComparison.Ordinal)
                 ? DialogueIntent.Leave
                 : DialogueIntent.Continue;
-            response = new DialogueResponse(text, parsedIntent, requestPlace);
+            response = new DialogueResponse(text, parsedIntent, requestPlace, parser.Declined);
             return true;
         }
 
@@ -195,11 +210,21 @@ namespace Hearthvale.LLM
             return false;
         }
 
+        internal static bool TryEvaluate(string raw, out int delta, out string reason)
+        {
+            delta = 0;
+            reason = null;
+            return raw != null && raw.Length <= 4096 &&
+                new ResponseParser(raw, null).ReadEvaluation(out delta, out reason);
+        }
+
         private sealed class ResponseParser
         {
             private readonly string _content;
             private int _index;
             private readonly IReadOnlyDictionary<string, string> _requestPlaces;
+
+            internal bool Declined { get; private set; }
 
             internal ResponseParser(string content, IReadOnlyDictionary<string, string> requestPlaces)
             {
@@ -240,7 +265,7 @@ namespace Hearthvale.LLM
                         return Fail(DialogueValidationError.MalformedJson, "Expected a property name.", out error, out reason);
                     }
 
-                    var isRequest = key == "request" && _requestPlaces != null;
+                    var isRequest = (key == "request" || key == "requestDeclined") && _requestPlaces?.Count > 0;
                     if (key != "text" && key != "intent" && !isRequest)
                     {
                         return Fail(DialogueValidationError.ExtraField, "Unexpected property.", out error, out reason);
@@ -256,7 +281,13 @@ namespace Hearthvale.LLM
                     SkipWhitespace();
                     if (isRequest)
                     {
-                        if (requestPlace != null || !TryReadRequest(out requestPlace))
+                        if (key == "requestDeclined")
+                        {
+                            if (Declined || requestPlace != null || !Consume('t') || !Consume('r') || !Consume('u') || !Consume('e'))
+                                return Fail(DialogueValidationError.InvalidRequest, "Invalid refusal.", out error, out reason);
+                            Declined = true;
+                        }
+                        else if (Declined || requestPlace != null || !TryReadRequest(out requestPlace))
                         {
                             return Fail(DialogueValidationError.InvalidRequest, "Invalid request proposal.", out error, out reason);
                         }
@@ -292,6 +323,42 @@ namespace Hearthvale.LLM
                 }
 
                 return true;
+            }
+
+            internal bool ReadEvaluation(out int delta, out string reason)
+            {
+                delta = 0;
+                reason = null;
+                bool hasDelta = false;
+                SkipWhitespace();
+                if (!Consume('{')) return false;
+                for (int field = 0; field < 2; field++)
+                {
+                    SkipWhitespace();
+                    if (!TryReadString(out var key)) return false;
+                    SkipWhitespace();
+                    if (!Consume(':')) return false;
+                    SkipWhitespace();
+                    if (key == "delta" && !hasDelta)
+                    {
+                        var negative = Consume('-');
+                        if (_index == _content.Length || _content[_index] < '0' || _content[_index] > '2') return false;
+                        delta = (_content[_index++] - '0') * (negative ? -1 : 1);
+                        hasDelta = true;
+                    }
+                    else if (key == "reason" && reason == null)
+                    {
+                        if (!TryReadString(out reason) || string.IsNullOrWhiteSpace(reason) ||
+                            StringInfo.ParseCombiningCharacters(reason).Length > 40) return false;
+                        foreach (char c in reason)
+                            if (char.IsControl(c) || c == '\u2028' || c == '\u2029') return false;
+                    }
+                    else return false;
+                    SkipWhitespace();
+                    if (!Consume(field == 0 ? ',' : '}')) return false;
+                }
+                SkipWhitespace();
+                return hasDelta && reason != null && _index == _content.Length;
             }
 
             private bool TryReadRequest(out string place)

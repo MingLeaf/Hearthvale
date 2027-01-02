@@ -9,7 +9,7 @@ namespace Hearthvale.LLM
         public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(5);
         public int MaxProviderAttempts { get; set; } = 2;
         public int MaxRawPayloadCharacters { get; set; } = 4096;
-        public int MaxSpokenTextElements { get; set; } = 200;
+        public int MaxSpokenTextElements { get; set; } = 300;
         public int RecentDuplicateWindow { get; set; } = 3;
         public int MaxHistoryEntriesPerNpc { get; set; } = 128;
         public int MaxVisibleHistoryEntries { get; set; } = 3;

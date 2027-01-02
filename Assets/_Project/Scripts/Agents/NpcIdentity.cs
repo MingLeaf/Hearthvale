@@ -54,7 +54,8 @@ namespace Hearthvale.Agents
 
     public sealed class NpcDefinition
     {
-        public NpcDefinition(string npcId, string displayName, NpcOccupation occupation, string initialAnchorId)
+        public NpcDefinition(string npcId, string displayName, NpcOccupation occupation, string initialAnchorId,
+            NpcPersona persona = null)
         {
             if (!NpcId.TryCreate(npcId, out var parsedNpcId, out var npcError))
             {
@@ -76,12 +77,14 @@ namespace Hearthvale.Agents
                 throw new ArgumentException(anchorError, nameof(initialAnchorId));
             }
 
+            Persona = persona ?? NpcPersona.DefaultFor(npcId);
             Id = parsedNpcId;
             DisplayName = displayName;
             Occupation = occupation;
             InitialAnchorId = parsedAnchorId;
         }
 
+        public NpcPersona Persona { get; }
         public NpcId Id { get; }
         public string DisplayName { get; }
         public NpcOccupation Occupation { get; }

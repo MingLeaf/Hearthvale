@@ -265,7 +265,9 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(controller.StatusText.text, Does.Not.Contain("正在接近"), "status line never shows approach");
 
             var conversation = controller.RuntimeForTests.GetConversation(selectedNpcId);
-            Assert.That(conversation.Messages.Count, Is.EqualTo(8));
+            Assert.That(conversation.Messages.Count, Is.EqualTo(9));
+            Assert.That(conversation.Messages[8].Speaker, Is.EqualTo(DialogueSpeaker.System));
+            Assert.That(conversation.Messages[8].Text, Is.EqualTo("本次对话已结束。"));
             Assert.That(conversation.Messages.Count(message => message.Speaker == DialogueSpeaker.Npc), Is.EqualTo(4));
             Assert.That(conversation.Messages.Any(message => message.Intent == DialogueIntent.Leave), Is.True);
             Assert.That(view.IdentityText.text, Is.EqualTo(identity));

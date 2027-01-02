@@ -136,7 +136,11 @@ namespace Hearthvale.Tests.PlayMode
                 3f);
 
             conversation = controller.RuntimeForTests.GetConversation(MiraId);
-            Assert.That(conversation.Messages.Count, Is.EqualTo(4));
+            Assert.That(conversation.Messages.Count, Is.EqualTo(5));
+            Assert.That(conversation.Messages[4].Speaker, Is.EqualTo(DialogueSpeaker.System));
+            Assert.That(conversation.Messages[4].Text, Is.EqualTo("本次对话已结束。"));
+            Assert.That(context.Coordinator.HasPlayerConversation, Is.False);
+            Assert.That(controller.SendButton.interactable, Is.False);
             Assert.That(conversation.Messages[2].Speaker, Is.EqualTo(DialogueSpeaker.Player));
             Assert.That(conversation.Messages[2].SourceKind, Is.EqualTo(DialogueSourceKind.FreeText));
             Assert.That(conversation.Messages[3].Intent, Is.EqualTo(DialogueIntent.Leave), "farewell text resolves leave");
@@ -242,7 +246,7 @@ namespace Hearthvale.Tests.PlayMode
         // ------------------------------------------------------------------ 7.3 intent
 
         [UnityTest]
-        public IEnumerator IntentFollowsParsedTextAndLeaveOnlyRecordsIntent()
+        public IEnumerator IntentFollowsParsedTextAndLeaveClosesOnceAndAllowsReopeningAfterCooldown()
         {
             yield return LoadVillage();
             var context = InspectVillage();
@@ -256,51 +260,84 @@ namespace Hearthvale.Tests.PlayMode
             yield return WaitFrames(2);
 
             var input = controller.DialogueInputField;
+            // Disabled motors cannot complete a pre-existing route during the two cooldowns.
+            // Stop routes before taking the baseline, then require every state and revision to match.
+            foreach (var resident in context.Coordinator.Agents)
+                resident.NavigationRuntime.TryCancel();
             var npcBefore = CaptureNpcState(context);
 
-            // 1) farewell free text -> leave
+            // 1) farewell free text resolves to leave
             PlacePlayerWithinTalkDistance(context, agent);
             input.text = "我先走了，回头见。";
             input.onSubmit.Invoke(input.text);
-            yield return WaitForExchange(controller, 2);
+            yield return WaitForExchange(controller, 3);
+            Assert.That(controller.HistoryEntryCount, Is.EqualTo(3));
 
             var conversation = controller.RuntimeForTests.GetConversation(MiraId);
             Assert.That(conversation.Messages[1].Intent, Is.EqualTo(DialogueIntent.Leave), "farewell text resolves leave");
             Assert.That(conversation.Messages[1].ProviderId, Is.EqualTo("MockLLMProvider"));
             Assert.That(controller.HistoryText.text, Does.Contain("意图：离开"));
-            Assert.That(controller.HistoryPanelOpen, Is.False, "leave must not close the dialogue");
+            Assert.That(controller.HistoryPanelOpen, Is.False, "history remains available");
             Assert.That(controller.HistoryButton.interactable, Is.True);
+
+            Assert.That(conversation.Messages[2].Text, Is.EqualTo("本次对话已结束。"));
+            input.text = "留存草稿";
+            controller.SendButton.onClick.Invoke();
+            Assert.That(input.text, Is.EqualTo("留存草稿"));
+            Assert.That(controller.HistoryEntryCount, Is.EqualTo(3));
+            controller.SimulateApproachArrivedForTests(input.text, null, DialogueSourceKind.FreeText);
+            Assert.That(controller.StatusText.text, Does.Contain("稍后再聊"));
+            Assert.That(controller.HistoryEntryCount, Is.EqualTo(3));
+            Assert.That(input.text, Is.EqualTo("留存草稿"));
+            view.Select(1);
+            yield return WaitFrames(2);
+            Assert.That(controller.SendButton.interactable, Is.True);
+            view.Select(0);
+            yield return WaitFrames(2);
+            Assert.That(controller.SendButton.interactable, Is.False);
+            context.Session.SetTimeScale(WorldTimeScale.Ten);
+            yield return WaitUntil(() => controller.SendButton.interactable, 5f);
+            context.Session.SetTimeScale(WorldTimeScale.One);
 
             // 2) plain text -> continue
             PlacePlayerWithinTalkDistance(context, agent);
             input.text = "今天天气不错";
             controller.SendButton.onClick.Invoke();
-            yield return WaitForExchange(controller, 4);
+            yield return WaitForExchange(controller, 5);
+            Assert.That(controller.HistoryEntryCount, Is.EqualTo(5));
             conversation = controller.RuntimeForTests.GetConversation(MiraId);
-            Assert.That(conversation.Messages[3].Intent, Is.EqualTo(DialogueIntent.Continue), "plain text resolves continue");
+            Assert.That(conversation.Messages[4].Intent, Is.EqualTo(DialogueIntent.Continue), "plain text resolves continue");
             Assert.That(controller.HistoryText.text, Does.Contain("意图：继续"));
 
             // 3) farewell quick phrase -> leave
             PlacePlayerWithinTalkDistance(context, agent);
             controller.DialogueButton(3).onClick.Invoke();
-            yield return WaitForExchange(controller, 6);
+            yield return WaitForExchange(controller, 8);
+            Assert.That(controller.HistoryEntryCount, Is.EqualTo(8));
             conversation = controller.RuntimeForTests.GetConversation(MiraId);
-            Assert.That(conversation.Messages[4].Text, Is.EqualTo("我先走了，回头见。"));
-            Assert.That(conversation.Messages[5].Intent, Is.EqualTo(DialogueIntent.Leave), "farewell quick phrase resolves leave");
+            Assert.That(conversation.Messages[5].Text, Is.EqualTo("我先走了，回头见。"));
+            Assert.That(conversation.Messages[6].Intent, Is.EqualTo(DialogueIntent.Leave), "farewell quick phrase resolves leave");
+
+            Assert.That(conversation.Messages[7].Text, Is.EqualTo("本次对话已结束。"));
+            context.Session.SetTimeScale(WorldTimeScale.Ten);
+            yield return WaitUntil(() => controller.SendButton.interactable, 5f);
+            context.Session.SetTimeScale(WorldTimeScale.One);
 
             // 4) greeting quick phrase -> continue
             PlacePlayerWithinTalkDistance(context, agent);
             controller.DialogueButton(0).onClick.Invoke();
-            yield return WaitForExchange(controller, 8);
+            yield return WaitForExchange(controller, 10);
+            Assert.That(controller.HistoryEntryCount, Is.EqualTo(10));
             conversation = controller.RuntimeForTests.GetConversation(MiraId);
-            Assert.That(conversation.Messages[7].Intent, Is.EqualTo(DialogueIntent.Continue), "greeting quick phrase resolves continue");
+            Assert.That(conversation.Messages[9].Intent, Is.EqualTo(DialogueIntent.Continue), "greeting quick phrase resolves continue");
 
-            // leave never closes the dialogue: a further submit still works
+            // The reopened conversation accepts another player turn.
             PlacePlayerWithinTalkDistance(context, agent);
             input.text = "还能继续聊吗";
             input.onSubmit.Invoke(input.text);
-            yield return WaitForExchange(controller, 10);
-            Assert.That(controller.HistoryEntryCount, Is.EqualTo(10), "dialogue remains usable after leave");
+            yield return WaitForExchange(controller, 12);
+            Assert.That(controller.HistoryEntryCount, Is.EqualTo(12));
+            Assert.That(controller.HistoryEntryCount, Is.EqualTo(12), "dialogue remains usable after leave");
 
             var npcAfter = CaptureNpcState(context);
             AssertNpcStateUnchanged(npcBefore, npcAfter, "leave dialogue");
@@ -841,6 +878,243 @@ namespace Hearthvale.Tests.PlayMode
         }
 
         // ------------------------------------------------------------------ helpers
+
+        [UnityTest]
+        public IEnumerator LosingBindingDuringFollowUpNeverPublishesLateLeave()
+        {
+            foreach (string loss in new[] { "switch", "close", "distance", "observer", "unload" })
+            {
+                yield return LoadVillage();
+                var context = InspectVillage();
+                FreezeAllNpcRoutines(context);
+                var panel = GetController(context);
+                var roster = GetView(context);
+                roster.Select(0);
+                yield return WaitFrames(2);
+                var late = new TaskCompletionSource<LLMProviderResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var provider = new MockLLMProvider(new[] { ContinueLine("早。"), new MockLLMProviderStep(_ => late.Task) });
+                panel.ReplaceRuntimeForTests(provider);
+                var runtime = panel.RuntimeForTests;
+                var ledger = context.Coordinator.Affinity;
+                PlacePlayerWithinTalkDistance(context, context.Coordinator.Agents[0]);
+                panel.DialogueButton(0).onClick.Invoke();
+                context.Session.SetTimeScale(WorldTimeScale.Ten);
+                yield return WaitUntil(() => provider.CallCount == 2, 5f);
+                Assert.That(provider.CallCount, Is.EqualTo(2), loss);
+                Assert.That(runtime.GetMessageCount(MiraId), Is.EqualTo(2));
+                context.Session.SetPaused(true);
+                switch (loss)
+                {
+                    case "close": roster.TogglePanel(); break;
+                    case "switch": roster.Select(1); break;
+                    case "distance":
+                        FindPlayer(context).transform.position += Vector3.right * 8;
+                        Physics.SyncTransforms();
+                        break;
+                    case "observer": Assert.That(panel.CameraSystemForTests.RequestToggle(), Is.True); break;
+                    case "unload": yield return TearDownVillage(); break;
+                }
+                yield return WaitFrames(3);
+                late.SetResult(new LLMProviderResponse("{\"text\":\"迟到\",\"intent\":\"leave\"}"));
+                yield return WaitFrames(3);
+                Assert.That(ledger.Audit, Is.Empty, loss);
+                if (loss == "unload") Assert.That(runtime.IsDisposed, Is.True);
+                else
+                {
+                    Assert.That(context.Coordinator.HasPlayerConversation, Is.False, loss);
+                    var messages = runtime.GetConversation(MiraId).Messages;
+                    Assert.That(messages.Count, Is.EqualTo(3), loss);
+                    Assert.That(messages.Last().FailureKind, Is.EqualTo(DialogueFailureKind.Cancelled), loss);
+                    Assert.That(runtime.GetPendingRequestId(MiraId), Is.Zero);
+                    Assert.That(context.Coordinator.Cooling(MiraId), Is.False);
+                    yield return TearDownVillage();
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DebugOnlyShowsSelectedDirectionAndCachesPausedAudit()
+        {
+            yield return LoadVillage();
+            var context = InspectVillage();
+            context.Session.SetPaused(true);
+            var view = GetView(context);
+            var panel = GetController(context);
+            var debug = context.DebugView;
+            for (int i = 0; i < 5; i++)
+            {
+                view.Select(i);
+                yield return WaitFrames(3);
+                var source = panel.SelectedNpcIdForTests;
+                var ledger = context.Coordinator.Affinity;
+                Assert.That(debug.AffinitySummary, Does.Contain(source + " -> Player " + ledger.Get(source)));
+                foreach (var agent in context.Coordinator.Agents)
+                {
+                    var id = agent.NpcId.Value;
+                    if (id != source) Assert.That(debug.AffinitySummary, Does.Contain(id + " " + ledger.Get(source, id)));
+                }
+                var stable = debug.AffinitySummary;
+                yield return WaitFrames(3);
+                Assert.That(debug.AffinitySummary, Is.SameAs(stable));
+                Assert.That(panel.HistoryText.text, Does.Not.Contain("AFFINITY"));
+            }
+            view.Select(0);
+            yield return WaitFrames(2);
+            var turn = context.Coordinator.Affinity.Open(MiraId, context.Session.CurrentSnapshot.TotalGameSeconds / 60d);
+            turn.CompletedVisit(11, context.Session.CurrentSnapshot.TotalGameSeconds / 60d);
+            yield return WaitFrames(2);
+            Assert.That(debug.AffinitySummary, Does.Contain("Player 52").And.Contain("Rule").And.Contain("+2")
+                .And.Contain("赴约完成").And.Contain("T="));
+            Assert.That(panel.HistoryEntryCount, Is.Zero);
+            Assert.That(view.IdentityText.text, Does.Not.Contain("AFFINITY").And.Not.Contain("赴约完成"));
+        }
+
+        // In batch mode the overlay has no back buffer. Render it once through the Village camera.
+        internal static void CaptureEndNotice(NpcDialoguePanelController panel, string name = "end")
+        {
+            var canvas = panel.HistoryText.canvas.rootCanvas;
+            var camera = Camera.main;
+            Assert.That(camera, Is.Not.Null);
+            var previousMode = canvas.renderMode;
+            var previousCamera = canvas.worldCamera;
+            var previousDistance = canvas.planeDistance;
+            var previousTexture = camera.targetTexture;
+            var active = RenderTexture.active;
+            var target = RenderTexture.GetTemporary(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var frame = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+            try
+            {
+                camera.targetTexture = target;
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = camera;
+                canvas.planeDistance = camera.nearClipPlane + 0.05f;
+                Canvas.ForceUpdateCanvases();
+                camera.Render();
+                RenderTexture.active = target;
+                frame.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+                frame.Apply();
+                System.IO.File.WriteAllBytes(System.IO.Path.GetFullPath(".ai-tools/w19/" + name + ".png"), frame.EncodeToPNG());
+            }
+            finally
+            {
+                canvas.planeDistance = previousDistance;
+                canvas.worldCamera = previousCamera;
+                canvas.renderMode = previousMode;
+                camera.targetTexture = previousTexture;
+                RenderTexture.active = active;
+                RenderTexture.ReleaseTemporary(target);
+                UnityEngine.Object.Destroy(frame);
+            }
+        }
+
+        private static MockLLMProviderStep ContinueLine(string text) =>
+            MockLLMProviderStep.Raw("{\"text\":\"" + text + "\",\"intent\":\"continue\"}");
+
+        [UnityTest]
+        public IEnumerator ThreeSentencesAndTwoSilentTurnsUseOneBindingAndOneEndNotice()
+        {
+            yield return LoadVillage();
+            var context = InspectVillage();
+            var panel = GetController(context);
+            FreezeAllNpcRoutines(context);
+            context.Session.SetPaused(true);
+            GetView(context).Select(0);
+            yield return WaitFrames(2);
+            var full = new string('麦', 99) + "。" + new string('田', 99) + "！" + new string('雨', 99) + "？";
+            var provider = new CapturingProvider(new MockLLMProvider(new[]
+            {
+                ContinueLine(full), ContinueLine("还在听吗？"), ContinueLine("要换个话题吗？")
+            }));
+            panel.ReplaceRuntimeForTests(provider);
+            PlacePlayerWithinTalkDistance(context, context.Coordinator.Agents[0]);
+            panel.DialogueButton(0).onClick.Invoke();
+            yield return WaitForExchange(panel, 2);
+            panel.HistoryButton.onClick.Invoke();
+            yield return WaitFrames(4);
+            Assert.That(panel.HistoryBodyText.text, Does.Contain(full));
+            Assert.That(panel.HistoryText.text, Does.Contain(full).And.Contain("MOCK").And.Contain("[D"));
+            Assert.That(panel.HistoryEntryCount, Is.EqualTo(2));
+            Assert.That(provider.RequestCount, Is.EqualTo(1));
+            Assert.That(panel.HistoryText.verticalAlignment, Is.EqualTo(VerticalAlignmentOptions.Top));
+            Assert.That(panel.HistoryText.overflowMode, Is.Not.EqualTo(TextOverflowModes.Overflow));
+            panel.HistoryButton.onClick.Invoke();
+            context.Session.SetTimeScale(WorldTimeScale.Ten);
+            context.Session.SetPaused(false);
+            yield return WaitUntil(() => panel.HistoryEntryCount == 5, 9f);
+            context.Session.SetPaused(true);
+            yield return WaitFrames(3);
+            var messages = panel.RuntimeForTests.GetConversation(MiraId).Messages;
+            CollectionAssert.AreEqual(new[] { DialogueSpeaker.Player, DialogueSpeaker.Npc, DialogueSpeaker.Npc,
+                DialogueSpeaker.Npc, DialogueSpeaker.System }, messages.Select(m => m.Speaker));
+            Assert.That(messages[4].Text, Is.EqualTo("本次对话已结束。"));
+            for (int i = 2; i <= 4; i++)
+                Assert.That(messages[i].Timestamp.TotalGameSeconds - messages[i - 1].Timestamp.TotalGameSeconds,
+                    Is.GreaterThanOrEqualTo(900d - 0.00001));
+            Assert.That(provider.RequestCount, Is.EqualTo(3));
+            Assert.That(provider.LastRequest.PlayerUtterance, Is.Empty);
+            Assert.That(provider.LastRequest.RequestPlaces, Is.Null);
+            Assert.That(provider.LastRequest.Context.SilenceSeconds, Is.GreaterThanOrEqualTo(15));
+            Assert.That(context.Coordinator.Affinity.Get(MiraId), Is.EqualTo(49));
+            Assert.That(context.Coordinator.HasPlayerConversation, Is.False);
+            Assert.That(panel.StatusText.overflowMode, Is.EqualTo(TextOverflowModes.Ellipsis));
+            Assert.That(panel.StatusText.text, Does.Contain("稍后"));
+            var corners = new Vector3[4];
+            var parent = panel.StatusText.rectTransform.parent;
+            panel.StatusText.rectTransform.GetWorldCorners(corners);
+            float bottom = parent.InverseTransformPoint(corners[0]).y;
+            panel.HistoryText.rectTransform.GetWorldCorners(corners);
+            Assert.That(bottom - parent.InverseTransformPoint(corners[1]).y, Is.GreaterThanOrEqualTo(2f));
+            if (Environment.GetEnvironmentVariable("W19_EVIDENCE") == "1")
+            {
+                CaptureEndNotice(panel);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerCanInterruptPendingFollowUpAndDiscardLateReply()
+        {
+            yield return LoadVillage();
+            var context = InspectVillage();
+            FreezeAllNpcRoutines(context);
+            var panel = GetController(context);
+            GetView(context).Select(0);
+            yield return WaitFrames(2);
+            var late = new TaskCompletionSource<LLMProviderResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var provider = new CapturingProvider(new MockLLMProvider(new[]
+            {
+                ContinueLine("麦子快熟了。"), ContinueLine("还在听吗？"), ContinueLine("好的。"),
+                new MockLLMProviderStep(_ => late.Task), ContinueLine("回来了。")
+            }));
+            panel.ReplaceRuntimeForTests(provider);
+            PlacePlayerWithinTalkDistance(context, context.Coordinator.Agents[0]);
+            panel.DialogueButton(0).onClick.Invoke();
+            context.Session.SetTimeScale(WorldTimeScale.Ten);
+            yield return WaitForExchange(panel, 3);
+            panel.DialogueButton(1).onClick.Invoke();
+            Assert.That(context.Coordinator.Affinity.Get(MiraId), Is.EqualTo(51));
+            yield return WaitUntil(() => provider.RequestCount == 4, 5f);
+            context.Session.SetPaused(true);
+            var runtime = panel.RuntimeForTests;
+            var pending = runtime.GetPendingRequestId(MiraId);
+            Assert.That(pending, Is.Not.Zero);
+            panel.DialogueInputField.text = " ";
+            panel.SendButton.onClick.Invoke();
+            Assert.That(runtime.GetPendingRequestId(MiraId), Is.EqualTo(pending));
+            panel.DialogueButton(2).onClick.Invoke();
+            late.SetResult(new LLMProviderResponse("{\"text\":\"过期\",\"intent\":\"leave\"}"));
+            yield return WaitForExchange(panel, 8);
+            yield return WaitFrames(4);
+            var messages = runtime.GetConversation(MiraId).Messages;
+            Assert.That(messages.Count, Is.EqualTo(8));
+            Assert.That(messages[5].FailureKind, Is.EqualTo(DialogueFailureKind.Cancelled));
+            Assert.That(messages[7].Text, Is.EqualTo("回来了。"));
+            Assert.That(messages.Any(m => m.Text == "过期"), Is.False);
+            Assert.That(context.Coordinator.Affinity.Get(MiraId), Is.EqualTo(51));
+            Assert.That(panel.SendButton.interactable, Is.True);
+            GetView(context).Select(1);
+            yield return WaitFrames(2);
+            Assert.That(context.Coordinator.HasPlayerConversation, Is.False);
+        }
 
         private static IEnumerator WaitForExchange(NpcDialoguePanelController controller, int expectedCount)
         {

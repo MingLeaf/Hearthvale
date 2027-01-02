@@ -77,8 +77,21 @@ namespace Hearthvale.Presentation.Npc
         private bool _hasPendingApproachRequest;
         private string _pendingUtterance;
         private DialogueOption? _pendingHint;
+        private const string CooldownNotice = "对方刚结束交谈，请稍后再聊。";
+        private bool Cooling => !_ownsRuntime && simulationCoordinator != null && simulationCoordinator.Cooling(_selectedNpcId);
+
+        internal bool IsSelectionCurrent(string id) => _selectedNpcId == id && rosterView != null &&
+            rosterView.SelectedIndex == _lastSelectedIndex;
+
+        internal void ShowEnded()
+        {
+            SetStatus(CooldownNotice);
+            RefreshDialogueControls(_worldReady);
+        }
         private DialogueSourceKind _pendingSourceKind;
         private bool _submittingArrival;
+        private Transform _pendingTarget;
+        private long _pendingOrdinal;
 
         internal TMP_Text HistoryText => historyText;
         internal int HistoryFormatCount => _historyFormatCount;
@@ -325,6 +338,7 @@ namespace Hearthvale.Presentation.Npc
                 _selectionError = string.IsNullOrEmpty(error) ? "NPC 身份不可用" : error;
             }
 
+            simulationCoordinator?.SelectionChanged(_selectionResolved ? _selectedNpcId : null);
             _lastRenderedRevision = long.MinValue;
             _lastRenderedPendingRequestId = long.MinValue;
             _lastRenderedHistory = null;
@@ -357,6 +371,7 @@ namespace Hearthvale.Presentation.Npc
 
         private void SubmitFreeTextFromInput()
         {
+            if (Cooling) { SetStatus(CooldownNotice); return; }
             if (dialogueInputField == null)
             {
                 return;
@@ -410,6 +425,7 @@ namespace Hearthvale.Presentation.Npc
                 return;
             }
 
+            if (Cooling) { SetStatus(CooldownNotice); return; }
             if (IsTargetBusyInNpcConversation(out var busyPartner))
             {
                 SetStatus(BuildBusyNpcStatus(busyPartner));
@@ -452,6 +468,8 @@ namespace Hearthvale.Presentation.Npc
                 CancelApproach(DialogueApproachCancelReason.NewRequest);
             }
 
+            _pendingTarget = target;
+            _pendingOrdinal = simulationCoordinator?.Affinity?.NextOrdinal(_selectedNpcId) ?? 0;
             _pendingUtterance = text;
             _pendingHint = quickOptionHint;
             _pendingSourceKind = sourceKind;
@@ -478,8 +496,14 @@ namespace Hearthvale.Presentation.Npc
             }
 
             var shared = simulationCoordinator != null && !_ownsRuntime;
+            var interaction = shared ? simulationCoordinator.CreateContext(_selectedNpcId) : null;
+            if (shared && interaction == null)
+            {
+                SetStatus(Cooling ? CooldownNotice : "对话不可用。");
+                return;
+            }
             var status = _runtime.SubmitUtterance(_selectedNpcId, _selectedProfile, text, quickOptionHint,
-                sourceKind, snapshot, shared ? NpcPublicPlaces.Labels : null);
+                sourceKind, snapshot, shared ? NpcPublicPlaces.Labels : null, interaction);
             if (status == DialogueSubmitStatus.Accepted)
             {
                 if (shared) simulationCoordinator.RegisterPlayerTurn(this, _selectedNpcId);
@@ -496,6 +520,7 @@ namespace Hearthvale.Presentation.Npc
             }
             else
             {
+                if (shared) simulationCoordinator.SubmissionFailed(_selectedNpcId);
                 SetStatus("请求未提交（" + status + "）。");
             }
         }
@@ -515,7 +540,10 @@ namespace Hearthvale.Presentation.Npc
                         return;
                     }
 
-                    if (!TryGetWorldSnapshot(out var snapshot) || !_selectionResolved)
+                    if (!TryGetWorldSnapshot(out var snapshot) || !_selectionResolved ||
+                        !IsSelectionCurrent(_selectedNpcId) || _pendingTarget == null ||
+                        ResolveSelectedNpcTransform() != _pendingTarget ||
+                        (simulationCoordinator?.Affinity?.NextOrdinal(_selectedNpcId) ?? 0) != _pendingOrdinal)
                     {
                         ClearPendingApproachRequest();
                         SetStatus("对话不可用。");
@@ -528,10 +556,23 @@ namespace Hearthvale.Presentation.Npc
                         return;
                     }
 
+                    if (Cooling)
+                    {
+                        ClearPendingApproachRequest();
+                        SetStatus(CooldownNotice);
+                        return;
+                    }
                     if (IsTargetBusyInNpcConversation(out var busyArrivalPartner))
                     {
                         ClearPendingApproachRequest();
                         SetStatus(BuildBusyNpcStatus(busyArrivalPartner));
+                        return;
+                    }
+
+                    if (!IsRequestBindingValid(_selectedNpcId))
+                    {
+                        ClearPendingApproachRequest();
+                        SetStatus("对话不可用。");
                         return;
                     }
 
@@ -582,6 +623,7 @@ namespace Hearthvale.Presentation.Npc
         private void ClearPendingApproachRequest()
         {
             _hasPendingApproachRequest = false;
+            _pendingTarget = null;
             _pendingUtterance = null;
             _pendingHint = null;
             _pendingSourceKind = DialogueSourceKind.FixedOption;
@@ -649,7 +691,11 @@ namespace Hearthvale.Presentation.Npc
 
         private void RefreshDialogueControls(bool hasSnapshot)
         {
-            var interactable = hasSnapshot && _selectionResolved && CanInitiateDialogue(out _) && !_hasPendingApproachRequest;
+            var cooling = Cooling;
+            if (cooling) SetStatus(CooldownNotice);
+            else if (_statusMessage == CooldownNotice) SetStatus(string.Empty);
+            var interactable = hasSnapshot && _selectionResolved && CanInitiateDialogue(out _) &&
+                               !_hasPendingApproachRequest && !cooling;
             if (dialogueButtons != null)
             {
                 for (var index = 0; index < dialogueButtons.Length; index++)
@@ -698,8 +744,10 @@ namespace Hearthvale.Presentation.Npc
                 return;
             }
 
-            if (!CanInitiateDialogue(out var modeReason))
+            var allowed = CanInitiateDialogue(out var modeReason);
+            if (!allowed || Cooling)
             {
+                if (allowed) modeReason = "本次对话已结束。";
                 if (!_modePlaceholderActive)
                 {
                     _modePlaceholderActive = true;
@@ -1242,6 +1290,8 @@ namespace Hearthvale.Presentation.Npc
 
         internal void SimulateApproachArrivedForTests(string utterance, DialogueOption? hint, DialogueSourceKind sourceKind)
         {
+            _pendingTarget = ResolveSelectedNpcTransform();
+            _pendingOrdinal = simulationCoordinator?.Affinity?.NextOrdinal(_selectedNpcId) ?? 0;
             _pendingUtterance = utterance;
             _pendingHint = hint;
             _pendingSourceKind = sourceKind;

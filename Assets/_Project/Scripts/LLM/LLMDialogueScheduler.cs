@@ -195,7 +195,14 @@ namespace Hearthvale.LLM
             {
                 var request = entry.Request;
                 var input = request.ProviderRequest;
-                var provider = _provider;
+                var evaluating = input.EvaluationProvider != null;
+                var provider = evaluating && input.EvaluationProvider == _fallback?.ProviderId ? _fallback : _provider;
+                if (evaluating && (provider.ProviderKind != LLMProviderKind.External ||
+                    provider.ProviderId != input.EvaluationProvider))
+                {
+                    TryFinalize(entry, CreateFailure(entry, DialogueFailureKind.ProviderUnavailable, "EvaluationProvider"));
+                    return;
+                }
                 var attempt = 1;
                 var feedback = input.ValidationFeedbackCode;
                 string fallbackReason = null;
@@ -205,9 +212,9 @@ namespace Hearthvale.LLM
                     entry.Origin = current;
                     if (request.Pending != null) request.Pending.Actual = current;
                     Volatile.Write(ref entry.AttemptCount, attempt);
-                    var candidate = new LLMProviderRequest(input.Profile, input.QuickOptionHint,
-                        input.PlayerUtterance, attempt, feedback, input.RequestPlaces);
-                    var canSwitch = _fallback != null && ReferenceEquals(provider, _provider);
+                    var candidate = evaluating ? input : new LLMProviderRequest(input.Profile, input.QuickOptionHint,
+                        input.PlayerUtterance, attempt, feedback, input.RequestPlaces, input.Context);
+                    var canSwitch = !evaluating && _fallback != null && ReferenceEquals(provider, _provider);
                     LLMProviderResponse generated;
                     try
                     {
@@ -230,6 +237,17 @@ namespace Hearthvale.LLM
                     }
 
                     if (!CanContinue(entry)) return;
+                    if (evaluating)
+                    {
+                        if (!DialogueResponseValidator.TryEvaluate(generated?.RawContent, out int delta, out var reason) ||
+                            _settings?.Sensitive(reason) == true)
+                            TryFinalize(entry, CreateFailure(entry, DialogueFailureKind.InvalidOutput, "EvaluationInvalid"));
+                        else if (CanContinue(entry))
+                            TryFinalize(entry, new DialogueCompletion(request, true, null, DialogueFailureKind.None,
+                                DialogueValidationError.None, string.Empty, 1, current.Id, current.Kind)
+                                { EvaluationDelta = delta });
+                        return;
+                    }
                     var valid = _validator.TryValidate(generated?.RawContent, input.Profile, request.RecentNpcReplies,
                         out var response, out var error, out _, input.RequestPlaces);
                     if (valid && feedback == nameof(DialogueValidationError.InvalidRequest) && response.RequestPlace == null)

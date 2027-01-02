@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Hearthvale.LLM;
+using Hearthvale.Core.WorldTime;
 using Hearthvale.Presentation.Npc;
 using NUnit.Framework;
 using UnityEngine;
@@ -27,6 +28,8 @@ namespace Hearthvale.Tests.PlayMode
         private sealed class Handler : HttpMessageHandler
         {
             internal int Calls;
+            internal int EvaluationCalls;
+            internal bool EvaluationCloud;
             internal int Disposals;
             internal bool FailCloud;
             internal bool FailLocal;
@@ -36,7 +39,13 @@ namespace Hearthvale.Tests.PlayMode
 
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
             {
-                Interlocked.Increment(ref Calls);
+                var evaluation = (await request.Content.ReadAsStringAsync().ConfigureAwait(false)).Contains("仅评估本次");
+                if (evaluation)
+                {
+                    EvaluationCloud = request.Headers.Authorization != null;
+                    Interlocked.Increment(ref EvaluationCalls);
+                }
+                else Interlocked.Increment(ref Calls);
                 using (token.Register(() => { Cancelled = true; Gate.TrySetCanceled(); }))
                     await Gate.Task.ConfigureAwait(false);
 
@@ -46,7 +55,8 @@ namespace Hearthvale.Tests.PlayMode
                 return new HttpResponseMessage(status)
                 {
                     Content = new StringContent(status == HttpStatusCode.OK
-                        ? "{\"choices\":[{\"message\":{\"content\":\"{\\\"text\\\":\\\"村里很安静。\\\",\\\"intent\\\":\\\"leave\\\"}\"}}]}"
+                        ? evaluation ? "{\"choices\":[{\"message\":{\"content\":\"{\\\"delta\\\":-2,\\\"reason\\\":\\\"测试摘要\\\"}\"}}]}"
+                        : "{\"choices\":[{\"message\":{\"content\":\"{\\\"text\\\":\\\"村里很安静。\\\",\\\"intent\\\":\\\"leave\\\"}\"}}]}"
                         : "Authorization: Bearer " + Marker)
                 };
             }
@@ -142,6 +152,14 @@ namespace Hearthvale.Tests.PlayMode
                 Assert.That(view.text.Contains(Marker), Is.False);
             }
 
+            yield return WaitUntil(() => context.Coordinator.Affinity.Get(Mira) == 48, 4f);
+            Assert.That(_handler.EvaluationCalls, Is.EqualTo(1));
+            Assert.That(_handler.EvaluationCloud, Is.False);
+            Assert.That(context.Coordinator.Affinity.Audit[0].Source, Is.EqualTo("LLM"));
+            Assert.That(panel.HistoryBodyText.text, Does.Not.Contain("测试摘要"));
+            context.Session.SetTimeScale(WorldTimeScale.Ten);
+            yield return WaitUntil(() => panel.SendButton.interactable, 5f);
+            context.Session.SetTimeScale(WorldTimeScale.One);
             _handler.FailLocal = true;
             Send(context, panel);
             yield return WaitUntil(() => panel.RuntimeForTests.GetPendingRequestId(Mira) == 0, 4f);
@@ -153,6 +171,7 @@ namespace Hearthvale.Tests.PlayMode
             }
             Assert.That(_clients, Is.EqualTo(1));
             Assert.That(_handler.Calls, Is.EqualTo(4));
+            Assert.That(_handler.EvaluationCalls, Is.EqualTo(1));
         }
 
         [UnityTest]
@@ -189,6 +208,7 @@ namespace Hearthvale.Tests.PlayMode
             Send(context, panel);
             yield return WaitUntil(() => old.Calls == 1, 3f);
             yield return ReloadVillageForMeasurement();
+            Assert.That(old.EvaluationCalls, Is.Zero);
             Assert.That(old.Cancelled, Is.True);
             Assert.That(old.Disposals, Is.EqualTo(1));
             Assert.That(old.Calls, Is.EqualTo(1));
@@ -224,6 +244,9 @@ namespace Hearthvale.Tests.PlayMode
             Assert.That(panel.HistoryText.text, Does.Contain("PROVIDER · DeepSeek"));
             Assert.That(_handler.Calls, Is.EqualTo(1));
 
+            yield return WaitUntil(() => context.Coordinator.Affinity.Get(Mira) == 48, 4f);
+            Assert.That(_handler.EvaluationCalls, Is.EqualTo(1));
+            Assert.That(_handler.EvaluationCloud, Is.True);
             var shared = _handler;
             var field = typeof(NpcDialoguePanelController).GetField("simulationCoordinator",
                 BindingFlags.NonPublic | BindingFlags.Instance);

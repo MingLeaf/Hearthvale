@@ -69,7 +69,7 @@ namespace Hearthvale.Tests.EditMode
         }
 
         [Test]
-        public void ValidatorEnforcesTwoHundredTextElementsAndPayloadLimit()
+        public void ValidatorEnforcesThreeHundredTextElementsAndPayloadLimit()
         {
             var length200 = new string('好', 200);
             Assert.That(TryValidate("{\"text\":\"" + length200 + "\",\"intent\":\"continue\"}",
@@ -77,6 +77,12 @@ namespace Hearthvale.Tests.EditMode
 
             var length201 = new string('好', 201);
             Assert.That(TryValidate("{\"text\":\"" + length201 + "\",\"intent\":\"continue\"}",
+                Array.Empty<string>(), out _), Is.True);
+
+            var length300 = new string('好', 299) + "a\u0301";
+            Assert.That(TryValidate("{\"text\":\"" + length300 + "\",\"intent\":\"continue\"}",
+                Array.Empty<string>(), out _), Is.True);
+            Assert.That(TryValidate("{\"text\":\"" + length300 + "好\",\"intent\":\"continue\"}",
                 Array.Empty<string>(), out _, out var error), Is.False);
             Assert.That(error, Is.EqualTo(DialogueValidationError.TooLong));
 
@@ -253,7 +259,7 @@ namespace Hearthvale.Tests.EditMode
             var propertyNames = typeof(LLMProviderRequest).GetProperties().Select(property => property.Name).OrderBy(name => name).ToArray();
             Assert.That(propertyNames, Is.EqualTo(new[]
             {
-                "Attempt", "PlayerUtterance", "Profile", "QuickOptionHint", "RequestPlaces", "ValidationFeedbackCode"
+                "Attempt", "Context", "PlayerUtterance", "Profile", "QuickOptionHint", "RequestPlaces", "ValidationFeedbackCode"
             }));
             var profileProperties = typeof(LLMNpcProfile).GetProperties().Select(property => property.Name).OrderBy(name => name).ToArray();
             Assert.That(profileProperties, Is.EqualTo(new[] { "DisplayName", "IsValid", "Occupation" }));

@@ -7,7 +7,7 @@
 
 ### Requirement: Dialogue can only be initiated in stable resident mode with player control
 
-只有相机处于居民模式稳定态且玩家控制可用时，玩家才可发起 NPC 对话。观察模式或相机模式过渡期间，快捷短语按钮、自由输入框与发送按钮 MUST 禁用，并经输入框占位符显示可见原因（观察稳定态“观察模式不能对话”、过渡“相机切换中，暂时不能对话”、控制不可用“玩家控制当前不可用”，三者 MUST NOT 写入对话框状态行）；点击头像或条目 MUST 只展开详情并按既有规则对焦；NPC MUST NOT 主动向玩家发起对话。历史按钮与历史面板在观察模式下 MUST 保持只读可用。
+只有相机处于居民模式稳定态且玩家控制可用时，玩家才可发起 NPC 对话。观察模式或相机模式过渡期间，快捷短语按钮、自由输入框与发送按钮 MUST 禁用，并经输入框占位符显示可见原因（观察稳定态“观察模式不能对话”、过渡“相机切换中，暂时不能对话”、控制不可用“玩家控制当前不可用”，三者 MUST NOT 写入对话框状态行）；点击头像或条目 MUST 只展开详情并按既有规则对焦；NPC MUST NOT 主动向玩家开启新会话，只有玩家先开口且绑定有效的会话才允许有限补话。历史按钮与历史面板在观察模式下 MUST 保持只读可用。
 
 #### Scenario: Observer mode disables dialogue initiation with a visible reason
 
@@ -21,31 +21,36 @@
 
 #### Scenario: NPCs never start a conversation with the player
 
-- **WHEN** 玩家静止、移动或世界时间推进任意时长
-- **THEN** 任何 NPC 都不主动向玩家发起对话，不出现未经玩家操作的对话请求或历史记录
+- **WHEN** 玩家没有已打开且有效的交谈，静止、移动或世界时间推进任意时长
+- **THEN** 任何 NPC 都不主动向玩家发起对话，不出现向玩家自动发起的请求或伪造玩家发言，NPC 间镜像仍可正常出现
 
 ### Requirement: Dialogue submits immediately when the player is within talk distance
 
-居民模式下玩家与目标 NPC 的水平面距离（忽略高度差）≤ 交谈距离（默认 `2.5 m`，可配置）时，点击快捷短语或发送合法自由文本 MUST 立即提交对话请求，MUST NOT 启动自动接近或移动玩家。
+通过模式、忙碌、会话及冷却检查后，居民模式下玩家与目标 NPC 的水平面距离（忽略高度差）≤ 交谈距离（默认 `2.5 m`，可配置）时，点击快捷短语或发送合法自由文本 MUST 立即提交对话请求，MUST NOT 启动自动接近或移动玩家。
 
 #### Scenario: In-range interaction submits without moving the player
 
-- **WHEN** 玩家站在目标 NPC 水平距离 `2.5 m` 内，点击任一快捷短语或发送合法自由文本
+- **WHEN** 通过入口检查的玩家站在目标 NPC 水平距离 `2.5 m` 内，点击任一快捷短语或发送合法自由文本
 - **THEN** 对话请求立即提交，玩家位置不因该次交互改变，面板显示待处理与随后的回复或失败
 
 #### Scenario: Height difference does not block in-range dialogue
 
-- **WHEN** 玩家与目标 NPC 水平距离在交谈距离内但存在台阶或坡度造成的高度差
+- **WHEN** 入口可用且玩家与目标 NPC 水平距离在交谈距离内但存在台阶或坡度造成的高度差
 - **THEN** 仍按水平距离判定为可交谈并立即提交，不启动自动接近
+
+#### Scenario: Cooldown blocks even a nearby send
+
+- **WHEN** 玩家距刚结束交谈的村民不足 2.5 米，在 15 模拟秒冷却内按回车或点快捷短语
+- **THEN** 可见固定冷却原因，不走路、不提交、不写历史、不扣分。
 
 ### Requirement: Out-of-range dialogue triggers a bounded automatic approach
 
-居民模式下距离大于交谈距离时，点击快捷短语或发送合法自由文本 MUST 启动自动接近：系统以 `NavMesh.CalculatePath` 规划到目标 NPC 附近有效停靠点的路径，停靠点 MUST 通过现有站立校验与路径段校验且位于交谈距离内；玩家 MUST 仅经 `CharacterController` 沿路径移动，不传送、不穿模、不进入不可行走区域；到达交谈距离后 MUST 提交原对话请求。寻路 MUST 仅在开始与批准的重算时执行，不得每帧寻路。
+通过模式、忙碌、会话及冷却检查后，居民模式下距离大于交谈距离时，点击快捷短语或发送合法自由文本 MUST 启动自动接近：系统以 `NavMesh.CalculatePath` 规划到目标 NPC 附近有效停靠点的路径，停靠点 MUST 通过现有站立校验与路径段校验且位于交谈距离内；玩家 MUST 仅经 `CharacterController` 沿路径移动，不传送、不穿模、不进入不可行走区域；到达交谈距离后复检仍通过才 MUST 提交原对话请求。寻路 MUST 仅在开始与批准的重算时执行，不得每帧寻路。
 
 #### Scenario: Out-of-range request walks the player into range and then submits
 
-- **WHEN** 玩家与目标 NPC 距离大于交谈距离且存在可达停靠点，玩家点击快捷短语或发送合法自由文本
-- **THEN** 面板显示正在接近，玩家沿校验通过的路径走近，进入交谈距离后自动提交原对话请求并显示待处理与后续回复
+- **WHEN** 入口可用且玩家与目标 NPC 距离大于交谈距离且存在可达停靠点，玩家点击快捷短语或发送合法自由文本
+- **THEN** 面板显示正在接近，玩家沿校验通过的路径走近，进入交谈距离并通过复检后自动提交原对话请求并显示待处理与后续回复
 
 #### Scenario: No reachable docking point fails visibly without moving the player
 
@@ -56,6 +61,11 @@
 
 - **WHEN** 自动接近持续多个稳定帧且目标未移动
 - **THEN** 路径计算只在开始时发生一次，后续帧只推进拐角、判定距离与输出速度，不重复寻路也不重复格式化状态文本
+
+#### Scenario: Cooldown blocks before planning
+
+- **WHEN** 冷却中离目标较远且存在有效接近路线
+- **THEN** 保留草稿，显示固定提示，寻路、移动、历史、提交及再找扣分次数均为零。
 
 ### Requirement: Automatic approach follows authoritative simulation time
 
@@ -130,12 +140,17 @@
 
 ### Requirement: Automatic approach never mutates NPC or world authority
 
-自动接近 MUST NOT 修改任何 NPC 的位置、Needs/Utility、活动、日程、导航状态、锚点占用或 Transform；MUST NOT 修改相机模式状态机、`WorldClock`、`WorldRuntimeSession` 或关闭 NPC/玩家 Collider。到达后提交的对话请求仍遵守 `llm-dialogue-provider` 的权威世界隔离要求。
+自动接近 MUST NOT 修改任何 NPC 的位置、Needs/Utility、活动、日程、导航状态、锚点占用或 Transform；MUST NOT 修改相机模式状态机、`WorldClock`、`WorldRuntimeSession` 或关闭 NPC/玩家 Collider。只有到达并成功提交后，游戏才可依照例程与赴约契约让摸鱼或赴约让路。到达后提交的对话请求仍遵守 `llm-dialogue-provider` 的权威世界隔离要求。
 
 #### Scenario: Approach leaves all five NPCs untouched
 
-- **WHEN** 自动接近进行并在到达后完成一次对话
+- **WHEN** 目标没有摸鱼和赴约，固定其他模拟条件，自动接近并在到达后完成一次普通对话
 - **THEN** 五名 NPC 的位置、Needs、活动、日程、导航状态、锚点占用与 Transform 保持不变，仅玩家实体发生经 CharacterController 的移动
+
+#### Scenario: Approach cannot end slack
+
+- **WHEN** 玩家仅开始接近摸鱼者随后取消
+- **THEN** 不因接近改变摸鱼、关系、占用或日程。
 
 ### Requirement: Dialogue submission to a busy NPC is rejected before approach begins
 
@@ -158,7 +173,7 @@
 
 ### Requirement: Approach arrival re-validates the target before submitting
 
-自动接近到达时、在真正提交对话请求之前，系统 MUST 再次校验目标 NPC 是否已参与 NPC↔NPC 对话。若目标在接近途中变为忙碌，则 MUST 以可见原因拒绝、保留玩家草稿、MUST NOT 写历史、MUST NOT 提交请求，并 MUST NOT 打断目标 NPC 正在进行的 NPC↔NPC 对话；若目标仍空闲则按既有契约正常提交。
+自动接近到达时、在真正提交对话请求之前，系统 MUST 再次校验目标 NPC 是否已参与 NPC↔NPC 对话、目标与会话代次是否仍有效及是否在玩家冷却中。若目标在接近途中变为忙碌，则 MUST 以可见原因拒绝、保留玩家草稿、MUST NOT 写历史、MUST NOT 提交请求，并 MUST NOT 打断目标 NPC 正在进行的 NPC↔NPC 对话；若目标仍空闲且其余检查均通过则按既有契约正常提交。
 
 #### Scenario: Target becomes busy during approach and arrival rejects
 
@@ -167,10 +182,15 @@
 
 #### Scenario: Target remains free and arrival submits normally
 
-- **WHEN** 玩家自动接近到达时目标 NPC 仍空闲且未参与任何对话
+- **WHEN** 玩家自动接近到达时目标 NPC 仍空闲且无冷却、过期或其他冲突
 - **THEN** 系统按既有契约正常提交原对话请求并显示待处理与后续回复或失败
 
 #### Scenario: Arrival rejection restores player control
 
 - **WHEN** 到达回调因目标忙碌而拒绝
 - **THEN** 自动接近结束并恢复玩家输入控制，不瞬移、不重试、不进入新的自动接近
+
+#### Scenario: Late arrival cannot reopen an ended session
+
+- **WHEN** 到达回调指向已结束的会话或目标已进入冷却
+- **THEN** 拒绝并恢复控制，显示原因，保留草稿，不写入、不发送、不计费；冷却后旧回调也不能启动新会话。

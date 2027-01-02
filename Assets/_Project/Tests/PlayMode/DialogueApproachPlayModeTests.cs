@@ -871,13 +871,29 @@ namespace Hearthvale.Tests.PlayMode
             // Paused session.
             Assert.That(context.Session.SetPaused(true), Is.True);
             yield return null;
+            Assert.That(context.Coordinator.HasPlayerConversation, Is.False);
+            Assert.That(controller.HistoryEntryCount, Is.EqualTo(5));
+            player.transform.position = startPoint;
+            Physics.SyncTransforms();
+            var plans = controller.ApproachController.PlanCallCount;
+            controller.DialogueButton(1).onClick.Invoke();
+            yield return WaitFrames(3);
+            Assert.That(controller.ApproachController.PlanCallCount, Is.EqualTo(plans));
+            Assert.That(player.IsApproachActive, Is.False);
+            Assert.That(controller.SendButton.interactable, Is.False);
+            context.Session.SetTimeScale(WorldTimeScale.Ten);
+            context.Session.SetPaused(false);
+            yield return WaitUntil(() => controller.SendButton.interactable, 5f);
+            context.Session.SetPaused(true);
+            context.Session.SetTimeScale(WorldTimeScale.One);
+            yield return null;
             var pausedBefore = CaptureNpcState(context);
             PlacePlayerWithinTalkDistance(context, target);
             controller.DialogueButton(1).onClick.Invoke();
             yield return WaitUntil(
-                () => controller.HistoryEntryCount >= 6 && controller.RuntimeForTests.GetPendingRequestId(MiraId) == 0,
+                () => controller.HistoryEntryCount >= 7 && controller.RuntimeForTests.GetPendingRequestId(MiraId) == 0,
                 3f);
-            Assert.That(controller.HistoryEntryCount, Is.EqualTo(6), "paused dialogue completed");
+            Assert.That(controller.HistoryEntryCount, Is.EqualTo(7), "paused dialogue completed");
             AssertNpcStateUnchanged(pausedBefore, CaptureNpcState(context), "paused dialogue");
             Assert.That(context.Session.SetPaused(false), Is.True);
         }

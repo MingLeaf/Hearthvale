@@ -41,7 +41,8 @@ namespace Hearthvale.LLM
         ExternalProvider = 2,
         System = 3,
         FreeText = 4,
-        NpcConversation = 5
+        NpcConversation = 5,
+        FollowUp = 6
     }
 
     public enum DialogueFailureKind
@@ -114,6 +115,29 @@ namespace Hearthvale.LLM
         }
     }
 
+    public sealed class DialogueContext
+    {
+        public string Card { get; }
+        public int Affinity { get; }
+        public string Tone { get; }
+        public bool Working { get; }
+        public string FatigueBand { get; }
+        public string Refusal { get; }
+        public int? SilenceSeconds { get; }
+
+        public DialogueContext(string card, int affinity, string tone, bool working, string fatigueBand,
+            string refusal, int? silenceSeconds = null)
+        {
+            Card = card;
+            Affinity = affinity;
+            Tone = tone;
+            Working = working;
+            FatigueBand = fatigueBand;
+            Refusal = refusal;
+            SilenceSeconds = silenceSeconds;
+        }
+    }
+
     public sealed class LLMProviderRequest
     {
         public LLMProviderRequest(
@@ -122,7 +146,7 @@ namespace Hearthvale.LLM
             string playerUtterance,
             int attempt,
             string validationFeedbackCode,
-            IReadOnlyDictionary<string, string> requestPlaces = null)
+            IReadOnlyDictionary<string, string> requestPlaces = null, DialogueContext context = null)
         {
             Profile = profile;
             QuickOptionHint = quickOptionHint;
@@ -130,6 +154,18 @@ namespace Hearthvale.LLM
             Attempt = attempt;
             ValidationFeedbackCode = validationFeedbackCode;
             RequestPlaces = requestPlaces;
+            Context = context;
+        }
+
+        public DialogueContext Context { get; }
+        internal string EvaluationProvider { get; }
+        internal string EvaluationData { get; }
+
+        internal LLMProviderRequest(string provider, string data)
+        {
+            EvaluationProvider = provider;
+            EvaluationData = data;
+            Attempt = 1;
         }
 
         public LLMNpcProfile Profile { get; }
@@ -163,16 +199,18 @@ namespace Hearthvale.LLM
 
     public sealed class DialogueResponse
     {
-        public DialogueResponse(string text, DialogueIntent intent, string requestPlace = null)
+        public DialogueResponse(string text, DialogueIntent intent, string requestPlace = null, bool requestDeclined = false)
         {
             Text = text ?? string.Empty;
             Intent = intent;
             RequestPlace = requestPlace;
+            RequestDeclined = requestDeclined;
         }
 
         public string Text { get; }
         public DialogueIntent Intent { get; }
         public string RequestPlace { get; }
+        public bool RequestDeclined { get; }
     }
 
     internal sealed class DialogueOrigin
@@ -245,6 +283,7 @@ namespace Hearthvale.LLM
             ProviderKind = providerKind;
         }
 
+        public int? EvaluationDelta { get; internal set; }
         public ScheduledDialogueRequest Request { get; }
         public bool Succeeded { get; }
         public DialogueResponse Response { get; }
